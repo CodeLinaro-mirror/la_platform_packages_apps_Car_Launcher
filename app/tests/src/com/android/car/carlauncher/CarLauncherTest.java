@@ -36,6 +36,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 
 import android.app.Activity;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
@@ -58,6 +59,8 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
+
+import com.android.car.internal.common.UserHelperLite;
 
 import org.junit.After;
 import org.junit.Before;
@@ -101,6 +104,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
         session.spyStatic(AppLauncherUtils.class);
         session.spyStatic(CarLauncherUtils.class);
+        session.spyStatic(UserHelperLite.class);
     }
 
     @Rule
@@ -292,6 +296,40 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
+    public void onCreate_isHeadlessSystemUser_tosContentObserverIsNull() {
+        setupTosState(TOS_STATE_UNACCEPTED, NON_EMPTY_TOS_DISABLED_APPS);
+
+        // Simulate a headless system user to skip the Maps card initialization
+        doReturn(true).when(() -> UserHelperLite.isHeadlessSystemUser(anyInt()));
+
+        mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
+        mActivityScenario.moveToState(Lifecycle.State.RESUMED);
+
+        mActivityScenario.onActivity(activity -> {
+            // Content observer is not setup because maps card is not initialized for headless
+            // system user
+            assertNull(activity.mTosContentObserver);
+        });
+    }
+
+    @Test
+    public void onCreate_isNotHeadlessSystemUser_tosContentObserverIsNotNull() {
+        setupTosState(TOS_STATE_UNACCEPTED, NON_EMPTY_TOS_DISABLED_APPS);
+
+        // Simulate a non-headless system user to initialize the Maps card
+        doReturn(false).when(() -> UserHelperLite.isHeadlessSystemUser(anyInt()));
+
+        mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
+        mActivityScenario.moveToState(Lifecycle.State.RESUMED);
+
+        mActivityScenario.onActivity(activity -> {
+            // Content observer is setup because maps card is initialized for non-headless
+            // system user and TOS is not accepted
+            assertNotNull(activity.mTosContentObserver);
+        });
+    }
+
+    @Test
     public void onCreate_whenTosNotInitialized_tosContentObserverIsNotNull() {
         TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
         Settings.Secure.putInt(
@@ -439,6 +477,12 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         packages.add("com.android.car.maps");
         packages.add("com.android.car.assistant");
         return packages;
+    }
+
+    private void setupTosState(int tosState, String disabledApps) {
+        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, tosState);
+        Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
+                disabledApps);
     }
 
     private void setUpActivityScenario() {
