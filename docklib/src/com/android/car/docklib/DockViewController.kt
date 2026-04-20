@@ -258,9 +258,10 @@ open class DockViewController(
         try {
             // todo(b/312718542): hidden api(NotificationManager.getService()) usage
             return NotificationManager.getService()
-                .getActiveNotificationsWithAttribution(
+                .getActiveNotificationsWithAttributionForUser(
                     userContext.packageName,
-                    null
+                    null,
+                    userContext.userId
                 ).toList().filter {
                     it.notification.extras != null && it.notification.isMediaNotification
                 }.map { it.packageName }
