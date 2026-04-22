@@ -68,7 +68,7 @@ open class DockViewController(
         private val DEBUG = Build.isDebuggable()
     }
 
-    private val numItems = dockView.context.resources.getInteger(R.integer.config_numDockApps)
+    private val numItems = dockView.numApps
     private val car: Car
     private val dockViewWeakReference: WeakReference<DockView>
     private val dockViewModel: DockViewModel
