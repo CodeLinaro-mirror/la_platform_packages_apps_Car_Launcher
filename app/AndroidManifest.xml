@@ -166,7 +166,7 @@
             android:resumeWhilePausing="true">
             <meta-data android:name="distractionOptimized" android:value="true"/>
             <intent-filter>
-                <action android:name="com.android.car.carlauncher.recents.OPEN_RECENT_TASK_ACTION"/>
+                <action android:name="com.android.car.carlauncher.recents.CLOSE_RECENT_TASK_ACTION"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>

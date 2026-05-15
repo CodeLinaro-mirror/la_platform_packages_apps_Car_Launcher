@@ -16,7 +16,7 @@
 
 package com.android.car.carlauncher.recents;
 
-import static com.android.car.carlauncher.recents.CarRecentsActivity.OPEN_RECENT_TASK_ACTION;
+import static com.android.car.carlauncher.recents.CarRecentsActivity.CLOSE_RECENT_TASK_ACTION;
 
 import android.app.ActivityManager;
 import android.app.Service;
@@ -85,7 +85,7 @@ public class CarQuickStepService extends Service {
         intent.setComponent(mRecentsComponent);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (closeRecents) {
-            intent.setAction(OPEN_RECENT_TASK_ACTION);
+            intent.setAction(CLOSE_RECENT_TASK_ACTION);
         }
         startActivity(intent);
     }
