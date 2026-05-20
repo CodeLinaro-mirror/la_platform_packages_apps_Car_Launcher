@@ -177,4 +177,116 @@
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
+    <!-- Widget Picker Styles -->
+    <style name="WidgetPickerRoot">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:padding">24dp</item>
+        <item name="android:background">?attr/oemColorSurface</item>
+    </style>
+
+    <style name="WidgetPickerCreateButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:paddingHorizontal">32dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAppearance">?attr/oemTextAppearanceLabelLarge</item>
+        <item name="android:textColor">?attr/oemColorOnPrimary</item>
+        <item name="android:background">@drawable/widget_picker_create_button_bg</item>
+    </style>
+
+    <style name="WidgetPickerCategoryList">
+        <item name="android:layout_width">320dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_marginTop">32dp</item>
+        <item name="android:background">?attr/oemColorSurface</item>
+        <item name="android:scrollbars">none</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="WidgetPickerDivider">
+        <item name="android:layout_width">1dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_marginStart">24dp</item>
+        <item name="android:background">?attr/oemColorOutline</item>
+        <item name="android:alpha">0.2</item>
+    </style>
+
+    <style name="WidgetPickerPreviewList">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_marginStart">24dp</item>
+        <item name="android:background">?attr/oemColorSurfaceContainer</item>
+        <item name="android:scrollbars">vertical</item>
+    </style>
+
+    <style name="WidgetPickerFilterItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:paddingHorizontal">24dp</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:background">@drawable/widget_picker_filter_item_selectable_bg</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="WidgetPickerFilterItemIcon">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginEnd">20dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:clickable">false</item>
+        <item name="android:focusable">false</item>
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+
+    <style name="WidgetPickerFilterItemName">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/widget_picker_app_item_text_color</item>
+        <item name="android:textAppearance">?attr/oemTextAppearanceBodyMedium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:clickable">false</item>
+        <item name="android:focusable">false</item>
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+
+    <style name="WidgetPickerPreviewItem">
+        <item name="android:layout_width">220dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_margin">16dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+    </style>
+
+    <style name="WidgetPickerPreviewItemImage">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">180dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="WidgetPickerPreviewItemContainer">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">180dp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="WidgetPickerPreviewItemLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">?attr/oemColorOnSurface</item>
+        <item name="android:textAppearance">?attr/oemTextAppearanceBodySmall</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
 </resources>

@@ -147,6 +147,16 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".widgets.picker.WidgetPickerActivity"
+            android:theme="@style/ControlBarActivityTheme"
+            android:launchMode="singleInstance"
+            android:clearTaskOnLaunch="true"
+            android:stateNotNeeded="true"
+            android:resumeWhilePausing="true"
+            android:exported="true"
+            android:excludeFromRecents="true" />
+
         <service
             android:name=".recents.CarQuickStepService"
             android:permission="android.permission.STATUS_BAR_SERVICE"
