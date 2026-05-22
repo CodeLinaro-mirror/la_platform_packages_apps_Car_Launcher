@@ -26,7 +26,7 @@
         android:layout_height="match_parent"
         android:orientation="horizontal"
         android:divider="@drawable/widget_divider"
-        android:showDividers="beginning|middle|end">
+        android:showDividers="middle">
 
         <include layout="@layout/control_bar_container"
             android:id="@+id/card_container"
