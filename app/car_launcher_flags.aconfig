@@ -28,3 +28,10 @@ flag {
   description: "This flag controls whether the widgets are enabled in AAOS"
   bug: "514413673"
 }
+
+flag {
+  name: "enable_prism_appgrid_features"
+  namespace: "car_sys_exp"
+  description: "Gates the Prism AppGrid features, including dynamic search, category filter pills, and direct app store marketplace links."
+  bug: "517238969"
+}
