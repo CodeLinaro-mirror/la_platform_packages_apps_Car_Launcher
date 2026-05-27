@@ -14,7 +14,7 @@
     See the License for the specific language governing permissions and
     limitations under the License.
 -->
-<!-- Placeholder icon. Will be replaced dynamically with the store application icon. -->
+<!-- Placeholder icon. Will be replaced with the store application icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

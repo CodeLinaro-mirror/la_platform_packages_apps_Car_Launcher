@@ -39,9 +39,13 @@ import android.view.SurfaceControl
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.annotation.StringRes
+import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.asLiveData
@@ -54,6 +58,8 @@ import com.android.car.carlauncher.AppGridFragment.AppTypes.Companion.APP_TYPE_M
 import com.android.car.carlauncher.AppGridPageSnapper.AppGridPageSnapCallback
 import com.android.car.carlauncher.AppGridPageSnapper.PageSnapListener
 import com.android.car.carlauncher.AppGridViewModel.Companion.provideFactory
+import com.android.car.carlauncher.datasources.AppCategoryDataSource
+import com.android.car.carlauncher.datasources.AppCategoryDataSourceImpl
 import com.android.car.carlauncher.datasources.AppOrderDataSource
 import com.android.car.carlauncher.datasources.AppOrderProtoDataSourceImpl
 import com.android.car.carlauncher.datasources.ControlCenterMirroringDataSource
@@ -80,6 +86,7 @@ import com.android.car.carlauncher.recyclerview.AppGridItemAnimator
 import com.android.car.carlauncher.recyclerview.AppGridLayoutManager
 import com.android.car.carlauncher.recyclerview.AppItemViewHolder.AppItemDragCallback
 import com.android.car.carlauncher.recyclerview.AppItemViewHolder.AppItemDragListener
+import com.android.car.carlauncher.recyclerview.CategoryChipsAdapter
 import com.android.car.carlauncher.repositories.AppGridRepository
 import com.android.car.carlauncher.repositories.AppGridRepositoryImpl
 import com.android.car.carlauncher.repositories.appactions.AppLaunchProviderFactory
@@ -132,7 +139,12 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
         savedInstanceState: Bundle?
     ): View? {
         super.onCreateView(inflater, container, savedInstanceState)
-        return inflater.inflate(R.layout.app_grid_fragment, container, false)
+        val layoutId = if (Flags.enablePrismAppgridFeatures()) {
+            R.layout.app_grid_with_header
+        } else {
+            R.layout.app_grid_fragment
+        }
+        return inflater.inflate(layoutId, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -200,24 +212,39 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             }
         })
         appGridRecyclerView.adapter = adapter
+        appGridRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    dismissKeyboard()
+                }
+            }
+        })
 
         // set drag listener and global layout listener, which will dynamically adjust app grid
-        // height and width depending on device screen size. ize.
+        // height and width depending on device screen size.
         if (resources.getBoolean(R.bool.config_allow_reordering)) {
             appGridRecyclerView.setOnDragListener(AppGridDragListener())
         }
 
         // since some measurements for window size may not be available yet during onCreate or may
         // later change, we add a listener that redraws the app grid when window size changes.
+        // When Prism features are enabled, windowBackground (apps_grid_background) must
+        // remain vertical to stack the search bar and category bar on top of the grid.
+        // Only the inner gridContainer (apps_grid_container) is dynamically oriented.
         val windowBackground: LinearLayout = view.requireViewById(R.id.apps_grid_background)
-        windowBackground.orientation =
+        val gridContainer: LinearLayout = if (Flags.enablePrismAppgridFeatures()) {
+            view.requireViewById(R.id.apps_grid_container)
+        } else {
+            windowBackground
+        }
+        gridContainer.orientation =
             if (isHorizontal(pageOrientation)) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         val dimensionUpdateCallback = DimensionUpdateCallback()
         dimensionUpdateCallback.addListener(appGridRecyclerView)
         dimensionUpdateCallback.addListener(pageIndicator)
         dimensionUpdateCallback.addListener(this)
         paginationController =
-            PaginationController(windowBackground, dimensionUpdateCallback)
+            PaginationController(gridContainer, dimensionUpdateCallback)
 
         banner = view.requireViewById(R.id.tos_banner)
 
@@ -225,10 +252,15 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
 
         setupTosBanner()
 
+        if (Flags.enablePrismAppgridFeatures()) {
+            setupHeaderUi(view)
+        }
+
         dimensionUpdateCallback.addListener { _, _ ->
             // TODO(b/402879929): Await for the first pass of dimensionUpdateCallback before setting
             //  the list on the recycler view
-            appGridViewModel.getAppList().asLiveData().observe(
+            val appListFlow = appGridViewModel.getAppList()
+            appListFlow.asLiveData().observe(
                 viewLifecycleOwner
             ) { appItems: List<AppItem?>? ->
                 adapter.setLauncherItems(appItems)
@@ -245,6 +277,72 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             }
             // remove self after first callback is received.
             true
+        }
+    }
+
+    private fun setupHeaderUi(view: View) {
+        val searchBar: EditText = view.findViewById(R.id.search_bar)
+        val clearSearchButton: View = view.findViewById(R.id.clear_search_button)
+        clearSearchButton.setOnClickListener {
+            searchBar.text?.clear()
+        }
+        searchBar.addTextChangedListener { text ->
+            val query = text?.toString() ?: ""
+            appGridViewModel.updateSearchQuery(query)
+            clearSearchButton.visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+
+        val storeButton: View = view.findViewById(R.id.store_button)
+        val storeIconView: ImageView = view.findViewById(R.id.store_icon)
+        val packageManager = requireContext().packageManager
+        val marketplacePkgName = requireContext().resources.getString(
+            R.string.config_marketplace_pkg_name
+        )
+
+        val playStoreIntent = if (!marketplacePkgName.isNullOrEmpty()) {
+            packageManager.getLaunchIntentForPackage(marketplacePkgName)
+        } else {
+            null
+        }
+
+        if (playStoreIntent == null) {
+            storeButton.visibility = View.GONE
+        } else {
+            storeButton.visibility = View.VISIBLE
+            var storeIconDrawable = requireContext().getDrawable(R.drawable.ic_store)
+            try {
+                val appInfo = packageManager.getApplicationInfo(marketplacePkgName, 0)
+                storeIconDrawable = packageManager.getApplicationIcon(appInfo)
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.d(
+                    TAG,
+                    "Marketplace app $marketplacePkgName not installed, using fallback generic icon"
+                )
+            }
+            storeIconView.setImageDrawable(storeIconDrawable)
+
+            storeButton.setOnClickListener {
+                requireContext().startActivity(playStoreIntent)
+            }
+        }
+
+        val categoryRecyclerView: RecyclerView = view.findViewById(R.id.category_bar)
+        val categoryAdapter = CategoryChipsAdapter(
+            requireContext(),
+            appGridViewModel.selectedCategory.value
+        ) { selectedCategory ->
+            appGridViewModel.selectCategory(selectedCategory)
+        }
+        categoryRecyclerView.adapter = categoryAdapter
+
+        appGridViewModel.categories.asLiveData().observe(viewLifecycleOwner) { categories ->
+            categoryAdapter.setCategories(categories)
+        }
+
+        appGridViewModel.selectedCategory.asLiveData().observe(
+            viewLifecycleOwner
+        ) { selectedCategory ->
+            categoryAdapter.updateSelectedCategory(selectedCategory)
         }
     }
 
@@ -338,11 +436,20 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             }
         )
         val bgDispatcher = Default
+        val appCategoryDataSource: AppCategoryDataSource = AppCategoryDataSourceImpl(
+            packageManager,
+            bgDispatcher
+        )
         val repo: AppGridRepository = AppGridRepositoryImpl(
             launcherActivities, mediaTemplateApps,
             disabledApps, tosApps, controlCenterMirroringDataSource, uxRestrictionDataSource,
-            appOrderDataSource, packageManager, launchProviderFactory, appShortcutsFactory,
-            appContext.getSystemService(UserManager::class.java), bgDispatcher
+            appOrderDataSource,
+            appCategoryDataSource,
+            packageManager,
+            launchProviderFactory,
+            appShortcutsFactory,
+            appContext.getSystemService(UserManager::class.java),
+            bgDispatcher
         )
 
         appGridViewModel = ViewModelProvider(
@@ -478,9 +585,27 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
         }
     }
 
+    private fun dismissKeyboard() {
+        val view = view ?: return
+        val searchBar: EditText = view.findViewById(R.id.search_bar) ?: return
+        if (searchBar.hasFocus()) {
+            searchBar.clearFocus()
+            val imm = requireContext().getSystemService(InputMethodManager::class.java)
+            imm?.hideSoftInputFromWindow(searchBar.windowToken, 0)
+        }
+    }
+
     override fun onPause() {
         dismissShortcutPopup()
+        dismissKeyboard()
         super.onPause()
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (hidden) {
+            dismissKeyboard()
+        }
     }
 
     override fun onDestroy() {
