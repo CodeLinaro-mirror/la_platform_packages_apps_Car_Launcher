@@ -35,3 +35,10 @@ flag {
   description: "Gates the Prism AppGrid features, including dynamic search, category filter pills, and direct app store marketplace links."
   bug: "517238969"
 }
+
+flag {
+  name: "flexible_control_bar"
+  namespace: "car_sys_exp"
+  description: "Controls whether the new responsive flexible control bar is enabled"
+  bug: "510052221"
+}

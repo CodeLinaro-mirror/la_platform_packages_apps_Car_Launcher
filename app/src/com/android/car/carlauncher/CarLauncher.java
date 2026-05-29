@@ -51,6 +51,7 @@ import com.android.car.carlauncher.homescreen.audio.IntentHandler;
 import com.android.car.carlauncher.homescreen.audio.MediaLaunchHandler;
 import com.android.car.carlauncher.homescreen.audio.dialer.InCallIntentRouter;
 import com.android.car.carlauncher.homescreen.audio.media.MediaLaunchRouter;
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 import com.android.car.carlauncher.taskstack.TaskStackChangeListeners;
 import com.android.car.internal.common.UserHelperLite;
 import com.android.wm.shell.taskview.TaskView;
@@ -198,8 +199,13 @@ public class CarLauncher extends FragmentActivity {
             }
         }
 
-        MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mMediaMediaLaunchHandler);
-        InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
+        if (!Flags.flexibleControlBar()) {
+            // Legacy intent routers are registered only when the legacy UI is active.
+            // In the new responsive architecture (Flags.flexibleControlBar() == true),
+            // intent routing is handled reactively by Dialer and Media ViewModels in Task 1.
+            MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mMediaMediaLaunchHandler);
+            InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
+        }
 
         initializeCards();
     }
@@ -302,6 +308,17 @@ public class CarLauncher extends FragmentActivity {
                     long reflectionStartTime = System.currentTimeMillis();
                     HomeCardModule cardModule = (HomeCardModule)
                             Class.forName(providerClassName).newInstance();
+
+                    // Gate bottom card reflection loading
+                    if (Flags.flexibleControlBar()
+                            && cardModule.getCardResId() == R.id.bottom_card) {
+                        if (DEBUG) {
+                            Log.d(TAG, "Bypassing legacy bottom card reflection for "
+                                    + providerClassName);
+                        }
+                        continue;
+                    }
+
                     cardModule.setViewModelProvider(new ViewModelProvider(/* owner= */this));
                     mHomeCardModules.add(cardModule);
                     if (DEBUG) {
@@ -318,13 +335,20 @@ public class CarLauncher extends FragmentActivity {
         Stream.of(R.id.top_card, R.id.bottom_card).forEach(resId -> {
             View container = findViewById(resId);
             if (container == null) return;
-            boolean isRequired = mHomeCardModules.stream()
-                    .anyMatch(m -> m.getCardResId() == resId);
+            boolean isRequired;
+            if (resId == R.id.bottom_card && Flags.flexibleControlBar()) {
+                isRequired = true;
+            } else {
+                isRequired = mHomeCardModules.stream().anyMatch(m -> m.getCardResId() == resId);
+            }
             container.setVisibility(isRequired ? View.VISIBLE : View.GONE);
         });
         FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
         for (HomeCardModule cardModule : mHomeCardModules) {
             transaction.replace(cardModule.getCardResId(), cardModule.getCardView().getFragment());
+        }
+        if (Flags.flexibleControlBar()) {
+            transaction.replace(R.id.bottom_card, new FlexibleControlBarFragment());
         }
         transaction.commitNow();
     }
