@@ -143,7 +143,11 @@ open class DockViewModel(
     fun pinItem(component: ComponentName, indexToPin: Int? = null) {
         if (DEBUG) Log.d(TAG, "Pin Item, component: $component, indexToPin: $indexToPin")
         if (isItemExcluded(component)) {
-            if (DEBUG) Log.d(TAG, "Cannot pin excluded item: $component")
+            if (DEBUG) Log.d(TAG, "Pinned item is excluded")
+            return
+        }
+        if (!launcherActivities.contains(component) && !isMediaApp(component)) {
+            if (DEBUG) Log.d(TAG, "Pinned item is not launchable")
             return
         }
         val dockItem = createDockItem(
