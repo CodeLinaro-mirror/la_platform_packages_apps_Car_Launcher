@@ -29,16 +29,21 @@ import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.content.ComponentName;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 
 import com.google.common.util.concurrent.MoreExecutors;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -48,6 +53,10 @@ import java.util.concurrent.Executors;
 
 @RunWith(AndroidJUnit4.class)
 public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule =
+            DeviceFlagsValueProvider.createCheckFlagsRule();
+
     @Mock
     private AppWidgetManager mAppWidgetManager;
 
@@ -66,6 +75,7 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_WIDGETS)
     public void testLoadWidgetProviders() throws Exception {
         AppWidgetProviderInfo info1 = new AppWidgetProviderInfo();
         info1.provider = new ComponentName("com.pkg1", "com.pkg1.Provider");
