@@ -34,4 +34,7 @@ limitations under the License.
     <!-- Control bar media card panel animation duration in ms -->
     <integer name="control_bar_side_panel_animation_duration">500</integer>
     <integer name="control_bar_media_card_overflow_animation_duration">200</integer>
+
+    <!-- Number of columns for the widget picker -->
+    <integer name="widget_picker_columns">2</integer>
 </resources>

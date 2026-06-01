@@ -65,4 +65,10 @@
     <!-- MapTos strings -->
     <string name="map_tos_review_button_text">Maps is disabled. Terms of service not accepted</string>
     <string name="map_tos_review_button_distraction_optimized_text">Maps is disabled. Review after your drive.</string>
+
+    <!-- Widget Picker strings -->
+    <string name="widget_picker_title">Widgets</string>
+    <string name="create_widget">✨ Create</string>
+    <string name="widget_preview_description">Widget Preview</string>
+    <string name="widget_picker_filter_icon_description">Filter Icon</string>
 </resources>
