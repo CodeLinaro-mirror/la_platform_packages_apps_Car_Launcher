@@ -21,3 +21,10 @@ flag {
   description: "This flag controls the terms of service restriction experience"
   bug: "369672428"
 }
+
+flag {
+  name: "widgets"
+  namespace: "car_sys_exp"
+  description: "This flag controls whether the widgets are enabled in AAOS"
+  bug: "514413673"
+}

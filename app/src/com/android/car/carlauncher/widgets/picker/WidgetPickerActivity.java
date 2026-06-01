@@ -33,6 +33,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 
 import java.util.ArrayList;
@@ -82,6 +83,10 @@ public class WidgetPickerActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!Flags.widgets()) {
+            finish();
+            return;
+        }
         setContentView(R.layout.widget_picker_activity);
 
         mFilterRecyclerView = findViewById(R.id.widget_category_list);
