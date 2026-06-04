@@ -265,66 +265,67 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
     }
 
     private fun initViewModel() {
+        val appContext = requireContext().applicationContext
         val launcherActivities: LauncherActivitiesDataSource = LauncherActivitiesDataSourceImpl(
-            requireContext().packageManager,
-            requireContext().getSystemService(LauncherApps::class.java),
+            appContext.packageManager,
+            appContext.getSystemService(LauncherApps::class.java),
             { broadcastReceiver: BroadcastReceiver?, intentFilter: IntentFilter? ->
-                requireContext().registerReceiver(broadcastReceiver, intentFilter)
+                appContext.registerReceiver(broadcastReceiver, intentFilter)
             },
             { broadcastReceiver: BroadcastReceiver? ->
-                requireContext().unregisterReceiver(broadcastReceiver)
+                appContext.unregisterReceiver(broadcastReceiver)
             },
             Process.myUserHandle(),
-            requireContext().applicationContext.resources,
+            appContext.resources,
             Default
         )
         val mediaTemplateApps: MediaTemplateAppsDataSource = MediaTemplateAppsDataSourceImpl(
-            requireContext().packageManager,
-            requireContext().applicationContext,
+            appContext.packageManager,
+            appContext,
             Default
         )
         val disabledApps: DisabledAppsDataSource = DisabledAppsDataSourceImpl(
-            requireContext().contentResolver,
-            requireContext().packageManager,
+            appContext.contentResolver,
+            appContext.packageManager,
             IO
         )
         val tosApps: TosDataSource = TosDataSourceImpl(
-            requireContext().contentResolver,
-            requireContext().packageManager,
+            appContext.contentResolver,
+            appContext.packageManager,
             IO
         )
         val controlCenterMirroringDataSource: ControlCenterMirroringDataSource =
             ControlCenterMirroringDataSourceImpl(
-                requireContext().applicationContext.resources,
+                appContext.resources,
                 { intent: Intent, serviceConnection: MirroringServiceConnection, flags: Int ->
-                    requireContext().bindService(intent, serviceConnection, flags)
+                    appContext.bindService(intent, serviceConnection, flags)
                 },
                 { serviceConnection: MirroringServiceConnection ->
-                    requireContext().unbindService(serviceConnection)
+                    appContext.unbindService(serviceConnection)
                 },
-                requireContext().packageManager,
+                appContext.packageManager,
                 IO
             )
         val uxRestrictionDataSource: UXRestrictionDataSource = UXRestrictionDataSourceImpl(
-            requireContext(),
+            appContext,
             requireNotNull(car.getCarManager(CarUxRestrictionsManager::class.java)),
             requireNotNull(car.getCarManager(CarPackageManager::class.java)),
-            requireContext().getSystemService(MediaSessionManager::class.java),
-            requireContext().applicationContext.resources,
+            appContext.getSystemService(MediaSessionManager::class.java),
+            appContext.resources,
             Default
         )
         val appOrderDataSource: AppOrderDataSource = AppOrderProtoDataSourceImpl(
-            LauncherItemListSource(requireContext().filesDir, "order.data"),
+            LauncherItemListSource(appContext.filesDir, "order.data"),
             IO
         )
-        val packageManager: PackageManager = requireContext().packageManager
+        val packageManager: PackageManager = appContext.packageManager
         val launchProviderFactory = AppLaunchProviderFactory(
             requireNotNull(car.getCarManager(CarMediaManager::class.java)),
             mode.openMediaCenter,
             {
                 activity?.finish()
             },
-            requireContext().packageManager
+            appContext.packageManager
         )
 
         val appShortcutsFactory = AppShortcutsFactory(
@@ -341,7 +342,7 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             launcherActivities, mediaTemplateApps,
             disabledApps, tosApps, controlCenterMirroringDataSource, uxRestrictionDataSource,
             appOrderDataSource, packageManager, launchProviderFactory, appShortcutsFactory,
-            requireContext().getSystemService(UserManager::class.java), bgDispatcher
+            appContext.getSystemService(UserManager::class.java), bgDispatcher
         )
 
         appGridViewModel = ViewModelProvider(
