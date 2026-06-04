@@ -47,6 +47,7 @@ import com.android.car.carlauncher.homescreen.audio.IntentHandler;
 import com.android.car.carlauncher.homescreen.audio.MediaLaunchHandler;
 import com.android.car.carlauncher.homescreen.audio.dialer.InCallIntentRouter;
 import com.android.car.carlauncher.homescreen.audio.media.MediaLaunchRouter;
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 
@@ -167,10 +168,26 @@ public class WidgetHostActivity extends AppCompatActivity {
 
         setContentView(R.layout.widget_host_activity);
 
-        initializeCards();
-
-        MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mMediaMediaLaunchHandler);
-        InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
+        if (Flags.flexibleControlBar()) {
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.bottom_card, new FlexibleControlBarFragment())
+                    .commitNow();
+            // Ensure Card Containers are visible
+            View bottomCard = findViewById(R.id.bottom_card);
+            if (bottomCard != null) {
+                bottomCard.setVisibility(View.VISIBLE);
+            }
+            if (mCardContainer != null) {
+                mCardContainer.setVisibility(View.VISIBLE);
+            }
+        } else {
+            initializeCards();
+            // Legacy intent routers are registered only when the legacy UI is active.
+            // In the new responsive architecture (Flags.flexibleControlBar() == true),
+            // intent routing is handled reactively by Dialer and Media ViewModels in Task 1.
+            MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mMediaMediaLaunchHandler);
+            InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
+        }
 
         mUserManager = getSystemService(UserManager.class);
         mUserUnlocked = mUserManager.isUserUnlocked();
