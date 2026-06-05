@@ -20,25 +20,37 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.fragment.app.Fragment
 
 /**
- * Skeleton placeholder fragment for the Flexible Control Bar project.
- * Gated by the flexible_control_bar feature flag.
+ * A Fragment that hosts the Flexible Control Bar.
  */
 class FlexibleControlBarFragment : Fragment() {
+
+    private lateinit var adaptiveControlBar: AdaptiveControlBar
+    private var pendingIsDialer: Boolean? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val textView = TextView(requireContext()).apply {
-            text = "Flexible Control Bar (Feature Flag: Enabled)"
-            textSize = 18f
-            setPadding(32, 32, 32, 32)
+    ): View {
+        adaptiveControlBar = AdaptiveControlBar(requireContext())
+        pendingIsDialer?.let {
+            adaptiveControlBar.setDialerMode(it)
+            pendingIsDialer = null
         }
-        return textView
+        return adaptiveControlBar
+    }
+
+    /**
+     * Temporary helper method used by ControlBarDebugActivity to simulate toggling modes.
+     */
+    fun setDebugMode(isDialer: Boolean) {
+        if (this::adaptiveControlBar.isInitialized) {
+            adaptiveControlBar.setDialerMode(isDialer)
+        } else {
+            pendingIsDialer = isDialer
+        }
     }
 }

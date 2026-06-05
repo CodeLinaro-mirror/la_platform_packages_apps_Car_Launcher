@@ -157,6 +157,17 @@
             android:exported="true"
             android:excludeFromRecents="true" />
 
+        <activity
+            android:name=".homescreen.flexiblecontrolbar.ControlBarDebugActivity"
+            android:label="Control Bar Debug"
+            android:icon="@drawable/ic_launcher_home"
+            android:theme="@style/Theme.ControlBar"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="false">
+            <meta-data android:name="distractionOptimized" android:value="true"/>
+        </activity>
+
         <service
             android:name=".recents.CarQuickStepService"
             android:permission="android.permission.STATUS_BAR_SERVICE"
