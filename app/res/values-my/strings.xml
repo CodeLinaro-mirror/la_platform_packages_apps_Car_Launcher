@@ -39,4 +39,12 @@
     <string name="media_card_history_header_title" msgid="8337396297165848931">"မီဒီယာရင်းမြစ်"</string>
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"Maps ပိတ်ထားသည်။ ဝန်ဆောင်မှုစည်းမျဉ်းများကို လက်မခံပါ"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"Maps ပိတ်ထားသည်။ သင်ယာဉ်မောင်းပြီးနောက် စစ်ဆေးပါ။"</string>
+    <!-- no translation found for widget_picker_title (449760790234863837) -->
+    <skip />
+    <!-- no translation found for create_widget (4654097463314645462) -->
+    <skip />
+    <!-- no translation found for widget_preview_description (1245141919493692088) -->
+    <skip />
+    <!-- no translation found for widget_picker_filter_icon_description (916424504187237034) -->
+    <skip />
 </resources>
