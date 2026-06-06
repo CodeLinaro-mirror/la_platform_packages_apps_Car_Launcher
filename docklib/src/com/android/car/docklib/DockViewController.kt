@@ -68,7 +68,7 @@ open class DockViewController(
         private val DEBUG = Build.isDebuggable()
     }
 
-    private val numItems = dockView.context.resources.getInteger(R.integer.config_numDockApps)
+    private val numItems = dockView.numApps
     private val car: Car
     private val dockViewWeakReference: WeakReference<DockView>
     private val dockViewModel: DockViewModel
@@ -258,9 +258,10 @@ open class DockViewController(
         try {
             // todo(b/312718542): hidden api(NotificationManager.getService()) usage
             return NotificationManager.getService()
-                .getActiveNotificationsWithAttribution(
+                .getActiveNotificationsWithAttributionForUser(
                     userContext.packageName,
-                    null
+                    null,
+                    userContext.userId
                 ).toList().filter {
                     it.notification.extras != null && it.notification.isMediaNotification
                 }.map { it.packageName }

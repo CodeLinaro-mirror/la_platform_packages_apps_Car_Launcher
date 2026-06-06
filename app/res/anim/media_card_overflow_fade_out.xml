@@ -14,12 +14,7 @@
   ~ limitations under the License.
   -->
 
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape
-            android:shape="oval">
-            <solid android:color="?oemColorSurfaceContainerHighest"/>
-        </shape>
-    </item>
-    <item android:drawable="@drawable/button_ripple"/>
-</layer-list>
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="600"
+    android:fromAlpha="1.0"
+    android:toAlpha="0.0" />

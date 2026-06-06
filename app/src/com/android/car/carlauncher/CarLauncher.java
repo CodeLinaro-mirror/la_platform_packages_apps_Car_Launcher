@@ -51,6 +51,7 @@ import com.android.car.carlauncher.homescreen.audio.IntentHandler;
 import com.android.car.carlauncher.homescreen.audio.MediaLaunchHandler;
 import com.android.car.carlauncher.homescreen.audio.dialer.InCallIntentRouter;
 import com.android.car.carlauncher.homescreen.audio.media.MediaLaunchRouter;
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 import com.android.car.carlauncher.taskstack.TaskStackChangeListeners;
 import com.android.car.internal.common.UserHelperLite;
 import com.android.wm.shell.taskview.TaskView;
@@ -58,6 +59,7 @@ import com.android.wm.shell.taskview.TaskView;
 import com.google.common.annotations.VisibleForTesting;
 
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Basic Launcher for Android Automotive which demonstrates the use of {@link TaskView} to host
@@ -156,10 +158,7 @@ public class CarLauncher extends FragmentActivity {
         // visible background users.
         // For Passenger scenarios, replace the maps_card with AppGridActivity, as currently
         // there is no maps use-case for passengers.
-        // Note: for now MUMD/MUPAND are not using DEWD.
-        UserManager um = getSystemService(UserManager.class);
-        boolean isPassengerDisplay = getDisplayId() != Display.DEFAULT_DISPLAY
-                || um.isVisibleBackgroundUsersOnDefaultDisplaySupported();
+        boolean isPassengerDisplay = isPassengerDisplay();
 
         // Don't show the maps panel in multi window mode.
         // NOTE: CTS tests for split screen are not compatible with activity views on the
@@ -187,6 +186,7 @@ public class CarLauncher extends FragmentActivity {
                     mMapsCard = findViewById(R.id.maps_card);
                     if (mMapsCard != null) {
                         setupRemoteCarTaskView(mMapsCard);
+                        setupContentObserversForTos();
                     }
                 }
             } else {
@@ -199,12 +199,15 @@ public class CarLauncher extends FragmentActivity {
             }
         }
 
-        MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mMediaMediaLaunchHandler);
-        InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
+        if (!Flags.flexibleControlBar()) {
+            // Legacy intent routers are registered only when the legacy UI is active.
+            // In the new responsive architecture (Flags.flexibleControlBar() == true),
+            // intent routing is handled reactively by Dialer and Media ViewModels in Task 1.
+            MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mMediaMediaLaunchHandler);
+            InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
+        }
 
         initializeCards();
-
-        setupContentObserversForTos();
     }
 
     private void setupRemoteCarTaskView(ViewGroup parent) {
@@ -300,16 +303,22 @@ public class CarLauncher extends FragmentActivity {
         if (mHomeCardModules == null) {
             mHomeCardModules = new ArraySet<>();
             for (String providerClassName : getResources().getStringArray(
-                    R.array.config_homeCardModuleClasses)) {
+                    R.array.config_homeCardModuleClasses_vertical)) {
                 try {
                     long reflectionStartTime = System.currentTimeMillis();
                     HomeCardModule cardModule = (HomeCardModule)
                             Class.forName(providerClassName).newInstance();
-                    if (Flags.mediaCardFullscreen()) {
-                        if (cardModule.getCardResId() == R.id.top_card) {
-                            findViewById(R.id.top_card).setVisibility(View.GONE);
+
+                    // Gate bottom card reflection loading
+                    if (Flags.flexibleControlBar()
+                            && cardModule.getCardResId() == R.id.bottom_card) {
+                        if (DEBUG) {
+                            Log.d(TAG, "Bypassing legacy bottom card reflection for "
+                                    + providerClassName);
                         }
+                        continue;
                     }
+
                     cardModule.setViewModelProvider(new ViewModelProvider(/* owner= */this));
                     mHomeCardModules.add(cardModule);
                     if (DEBUG) {
@@ -323,9 +332,23 @@ public class CarLauncher extends FragmentActivity {
                 }
             }
         }
+        Stream.of(R.id.top_card, R.id.bottom_card).forEach(resId -> {
+            View container = findViewById(resId);
+            if (container == null) return;
+            boolean isRequired;
+            if (resId == R.id.bottom_card && Flags.flexibleControlBar()) {
+                isRequired = true;
+            } else {
+                isRequired = mHomeCardModules.stream().anyMatch(m -> m.getCardResId() == resId);
+            }
+            container.setVisibility(isRequired ? View.VISIBLE : View.GONE);
+        });
         FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
         for (HomeCardModule cardModule : mHomeCardModules) {
             transaction.replace(cardModule.getCardResId(), cardModule.getCardView().getFragment());
+        }
+        if (Flags.flexibleControlBar()) {
+            transaction.replace(R.id.bottom_card, new FlexibleControlBarFragment());
         }
         transaction.commitNow();
     }
@@ -408,8 +431,16 @@ public class CarLauncher extends FragmentActivity {
                 mTosContentObserver);
     }
 
+    /** Returns {@code true} if the launcher is currently running on a passenger display. */
+    private boolean isPassengerDisplay() {
+        UserManager um = getSystemService(UserManager.class);
+        return getDisplayId() != Display.DEFAULT_DISPLAY
+                || um.isVisibleBackgroundUsersOnDefaultDisplaySupported();
+    }
+
     /** Returns {@code true} if the declarative launcher configuration is active. */
     private boolean isDewdActive() {
-        return getResources().getBoolean(R.bool.config_useDewdLauncher);
+        // Note: for now, passengers do not support dewd
+        return !isPassengerDisplay() && getResources().getBoolean(R.bool.config_useDewdLauncher);
     }
 }

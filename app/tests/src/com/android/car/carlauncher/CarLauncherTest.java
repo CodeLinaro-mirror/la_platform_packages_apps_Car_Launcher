@@ -36,10 +36,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 
 import android.app.Activity;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -58,10 +60,14 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import com.android.car.internal.common.UserHelperLite;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.ExternalResource;
+import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 
 import java.net.URISyntaxException;
@@ -90,11 +96,45 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     // TOS disabled app list is empty when TOS has been accepted or uninitialized.
     private static final String EMPTY_TOS_DISABLED_APPS = "";
 
+    private static final int TOS_STATE_UNINITIALIZED = 0;
+    private static final int TOS_STATE_UNACCEPTED = 1;
+    private static final int TOS_STATE_ACCEPTED = 2;
+
     @Override
     protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
         session.spyStatic(AppLauncherUtils.class);
         session.spyStatic(CarLauncherUtils.class);
+        session.spyStatic(UserHelperLite.class);
     }
+
+    @Rule
+    public final TestRule mTosSettingsRule = new ExternalResource() {
+        private int mInitialTosState;
+        private String mInitialTosDisabledApps;
+
+        @Override
+        protected void before() {
+            ContentResolver cr = mContext.getContentResolver();
+            mInitialTosState = Settings.Secure.getInt(
+                    cr, KEY_USER_TOS_ACCEPTED, TOS_STATE_UNINITIALIZED);
+            mInitialTosDisabledApps = Settings.Secure.getString(
+                    cr, KEY_UNACCEPTED_TOS_DISABLED_APPS);
+
+            // Force an accepted state by default for tests.
+            Settings.Secure.putInt(cr, KEY_USER_TOS_ACCEPTED, TOS_STATE_ACCEPTED);
+            Settings.Secure.putString(
+                    cr, KEY_UNACCEPTED_TOS_DISABLED_APPS, EMPTY_TOS_DISABLED_APPS);
+        }
+
+        @Override
+        protected void after() {
+            ContentResolver cr = mContext.getContentResolver();
+            Settings.Secure.putInt(
+                    cr, KEY_USER_TOS_ACCEPTED, mInitialTosState);
+            Settings.Secure.putString(
+                    cr, KEY_UNACCEPTED_TOS_DISABLED_APPS, mInitialTosDisabledApps);
+        }
+    };
 
     @Before
     public void setUp() {
@@ -177,8 +217,12 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
                 .when(() -> CarLauncherUtils.getTosMapIntent(any()));
         doReturn(tosDisabledPackages())
                 .when(() -> AppLauncherUtils.getTosDisabledPackages(any()));
-        // Enable the TestMapActivity
-        TestMapActivity.enableActivity(mContext, true);
+        // Mock maps intent to avoid using TestMapActivity
+        Intent testMapsIntent = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_APP_MAPS);
+        testMapsIntent.setComponent(
+                new ComponentName("com.example.maps", "com.example.maps.MapsActivity"));
+        doReturn(testMapsIntent).when(() -> CarLauncherUtils.getMapsIntent(any()));
 
         mActivityScenario = ActivityScenario.launch(CarLauncher.class);
 
@@ -193,8 +237,6 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
                     mapIntent.getComponent().getClassName());
         });
 
-        // Cleanup - Disable TestMapActivity
-        TestMapActivity.enableActivity(mContext, false);
     }
 
     @Test
@@ -204,8 +246,12 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
                 .when(() -> CarLauncherUtils.isSmallCanvasOptimizedMapIntentConfigured(any()));
         doReturn(createIntentFromString(TOS_MAP_INTENT))
                 .when(() -> CarLauncherUtils.getTosMapIntent(any()));
-        // Enable the TestMapActivity
-        TestMapActivity.enableActivity(mContext, true);
+        // Mock maps intent to avoid using TestMapActivity
+        Intent testMapsIntent = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_APP_MAPS);
+        testMapsIntent.setComponent(
+                new ComponentName("com.example.maps", "com.example.maps.MapsActivity"));
+        doReturn(testMapsIntent).when(() -> CarLauncherUtils.getMapsIntent(any()));
 
         mActivityScenario = ActivityScenario.launch(CarLauncher.class);
 
@@ -217,14 +263,12 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
                     mapIntent.getComponent().getClassName());
         });
 
-        // Cleanup - Disable TestMapActivity
-        TestMapActivity.enableActivity(mContext, false);
     }
 
     @Test
     public void onCreate_whenTosAccepted_tosContentObserverIsNull() {
-        TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 2);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_ACCEPTED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 EMPTY_TOS_DISABLED_APPS);
 
@@ -239,8 +283,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
 
     @Test
     public void onCreate_whenTosNotAccepted_tosContentObserverIsNotNull() {
-        TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 1);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNACCEPTED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 NON_EMPTY_TOS_DISABLED_APPS);
 
@@ -254,9 +298,43 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
+    public void onCreate_isHeadlessSystemUser_tosContentObserverIsNull() {
+        setupTosState(TOS_STATE_UNACCEPTED, NON_EMPTY_TOS_DISABLED_APPS);
+
+        // Simulate a headless system user to skip the Maps card initialization
+        doReturn(true).when(() -> UserHelperLite.isHeadlessSystemUser(anyInt()));
+
+        mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
+        mActivityScenario.moveToState(Lifecycle.State.RESUMED);
+
+        mActivityScenario.onActivity(activity -> {
+            // Content observer is not setup because maps card is not initialized for headless
+            // system user
+            assertNull(activity.mTosContentObserver);
+        });
+    }
+
+    @Test
+    public void onCreate_isNotHeadlessSystemUser_tosContentObserverIsNotNull() {
+        setupTosState(TOS_STATE_UNACCEPTED, NON_EMPTY_TOS_DISABLED_APPS);
+
+        // Simulate a non-headless system user to initialize the Maps card
+        doReturn(false).when(() -> UserHelperLite.isHeadlessSystemUser(anyInt()));
+
+        mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
+        mActivityScenario.moveToState(Lifecycle.State.RESUMED);
+
+        mActivityScenario.onActivity(activity -> {
+            // Content observer is setup because maps card is initialized for non-headless
+            // system user and TOS is not accepted
+            assertNotNull(activity.mTosContentObserver);
+        });
+    }
+
+    @Test
     public void onCreate_whenTosNotInitialized_tosContentObserverIsNotNull() {
-        TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 0);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNINITIALIZED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 EMPTY_TOS_DISABLED_APPS);
 
@@ -271,8 +349,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
 
     @Test
     public void recreate_afterTosIsAccepted_tosStateContentObserverIsNull() {
-        TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 0);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNINITIALIZED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 NON_EMPTY_TOS_DISABLED_APPS);
 
@@ -282,7 +360,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
             assertNotNull(activity.mTosContentObserver); // Content observer is setup
 
             // Accept TOS
-            Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 2);
+            Settings.Secure.putInt(
+                    mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_ACCEPTED);
             Settings.Secure.putString(mContext.getContentResolver(),
                     KEY_UNACCEPTED_TOS_DISABLED_APPS, EMPTY_TOS_DISABLED_APPS);
             activity.mTosContentObserver.onChange(true);
@@ -304,7 +383,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     @Test
     public void recreate_afterTosIsInitialized_tosStateContentObserverIsNotNull() {
         TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 0);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNINITIALIZED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 EMPTY_TOS_DISABLED_APPS);
 
@@ -314,7 +394,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
             assertNotNull(activity.mTosContentObserver); // Content observer is setup
 
             // Initialize TOS
-            Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 1);
+            Settings.Secure.putInt(
+                    mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNACCEPTED);
             Settings.Secure.putString(mContext.getContentResolver(),
                     KEY_UNACCEPTED_TOS_DISABLED_APPS, NON_EMPTY_TOS_DISABLED_APPS);
             activity.mTosContentObserver.onChange(true);
@@ -327,7 +408,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     @Test
     public void recreate_afterTosIsInitialized_releaseTaskView() {
         TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 0);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNINITIALIZED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 EMPTY_TOS_DISABLED_APPS);
 
@@ -340,7 +422,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
             assertNotNull(oldMapsIntent);
 
             // Initialize TOS
-            Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 1);
+            Settings.Secure.putInt(
+                    mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNACCEPTED);
             Settings.Secure.putString(mContext.getContentResolver(),
                     KEY_UNACCEPTED_TOS_DISABLED_APPS, NON_EMPTY_TOS_DISABLED_APPS);
             activity.mTosContentObserver.onChange(true);
@@ -355,7 +438,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
     @Test
     public void recreate_afterTosIsAccepted_releaseTaskView() {
         TestableContext mContext = new TestableContext(InstrumentationRegistry.getContext());
-        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 1);
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_UNACCEPTED);
         Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
                 NON_EMPTY_TOS_DISABLED_APPS);
 
@@ -368,7 +452,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
             assertNotNull(oldMapsIntent);
 
             // Accept TOS
-            Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, 2);
+            Settings.Secure.putInt(
+                    mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, TOS_STATE_ACCEPTED);
             Settings.Secure.putString(mContext.getContentResolver(),
                     KEY_UNACCEPTED_TOS_DISABLED_APPS, EMPTY_TOS_DISABLED_APPS);
             activity.mTosContentObserver.onChange(true);
@@ -392,6 +477,12 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         packages.add("com.android.car.maps");
         packages.add("com.android.car.assistant");
         return packages;
+    }
+
+    private void setupTosState(int tosState, String disabledApps) {
+        Settings.Secure.putInt(mContext.getContentResolver(), KEY_USER_TOS_ACCEPTED, tosState);
+        Settings.Secure.putString(mContext.getContentResolver(), KEY_UNACCEPTED_TOS_DISABLED_APPS,
+                disabledApps);
     }
 
     private void setUpActivityScenario() {
