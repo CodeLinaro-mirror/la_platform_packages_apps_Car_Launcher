@@ -56,4 +56,11 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
         val heightDp = (h / density).toInt()
         sizeTextView.text = "Size: $w x $h px ($widthDp x $heightDp dp)"
     }
+
+    fun bindDialerControls(
+        viewModel: ReactiveDialerViewModel,
+        lifecycleOwner: androidx.lifecycle.LifecycleOwner
+    ) {
+        // Stub for future dialer implementation
+    }
 }

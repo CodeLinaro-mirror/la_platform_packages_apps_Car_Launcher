@@ -1,0 +1,221 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.car.carlauncher.homescreen.flexiblecontrolbar
+
+import android.app.ActivityOptions
+import android.app.Application
+import android.content.Context
+import android.graphics.drawable.Drawable
+import android.util.Log
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MediatorLiveData
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.android.car.media.common.MediaItemMetadata
+import com.android.car.media.common.playback.PlaybackProgress
+import com.android.car.media.common.playback.PlaybackViewModel
+import com.android.car.media.common.source.MediaSource
+import com.android.car.media.common.source.MediaSourceViewModel
+
+data class MediaUiState(
+    val title: CharSequence?,
+    val subtitle: CharSequence?,
+    val isPlaying: Boolean,
+    val canSkipNext: Boolean,
+    val canSkipPrev: Boolean,
+    val hasError: Boolean,
+    val artworkRef: MediaItemMetadata.ArtworkRef?,
+    val appIcon: Drawable?
+)
+
+/**
+ * Pure Reactive MVVM Engine for Media Controls.
+ * Directly observes the car-media-common PlaybackViewModel to produce a clean MediaUiState.
+ * Ensures perfect architectural consistency with the ReactiveDialerViewModel.
+ */
+class ReactiveMediaViewModel(
+    application: Application,
+    val playbackViewModel: PlaybackViewModel,
+    val mediaSourceViewModel: MediaSourceViewModel
+) : AndroidViewModel(application) {
+
+    val mediaUiStateLiveData = MediatorLiveData<MediaUiState>().apply {
+        var currentMetadata: MediaItemMetadata? = null
+        var currentPlaybackState: PlaybackViewModel.PlaybackStateWrapper? = null
+        var currentSource: MediaSource? = null
+
+        val updateState = {
+            val newState = MediaUiState(
+                title = currentMetadata?.title,
+                subtitle = currentMetadata?.subtitle,
+                isPlaying = currentPlaybackState?.isPlaying ?: false,
+                canSkipNext = currentPlaybackState?.isSkipNextEnabled ?: false,
+                canSkipPrev = currentPlaybackState?.isSkipPreviousEnabled ?: false,
+                hasError = currentPlaybackState?.errorMessage != null,
+                artworkRef = currentMetadata?.artworkKey,
+                appIcon = currentSource?.icon
+            )
+            logDebug("Emitting new MediaUiState: $newState")
+            value = newState
+        }
+
+        addSource(playbackViewModel.metadata) { metadata ->
+            currentMetadata = metadata
+            updateState()
+        }
+
+        addSource(playbackViewModel.playbackStateWrapper) { stateWrapper ->
+            currentPlaybackState = stateWrapper
+            updateState()
+        }
+
+        addSource(mediaSourceViewModel.primaryMediaSource) { source ->
+            currentSource = source
+            updateState()
+        }
+    }
+
+    fun playPause() {
+        logInfo("playPause() invoked")
+        val controller = playbackViewModel.playbackController.value ?: run {
+            logWarn("playPause failed: controller is null")
+            return
+        }
+        val state = playbackViewModel.playbackStateWrapper.value ?: run {
+            logWarn("playPause failed: state is null")
+            return
+        }
+        if (state.isPlaying) {
+            logInfo("Executing pause()")
+            controller.pause()
+        } else {
+            logInfo("Executing play()")
+            controller.play()
+        }
+    }
+
+    fun skipNext() {
+        logInfo("skipNext() invoked")
+        val controller = playbackViewModel.playbackController.value ?: run {
+            logWarn("Cannot skip next: playbackController is null")
+            return
+        }
+        controller.skipToNext()
+    }
+
+    fun skipPrev() {
+        logInfo("skipPrev() invoked")
+        val controller = playbackViewModel.playbackController.value ?: run {
+            logWarn("Cannot skip previous: playbackController is null")
+            return
+        }
+        controller.skipToPrevious()
+    }
+
+    fun openMediaApp(context: Context) {
+        logInfo("openMediaApp() invoked to launch active media source")
+        val source = mediaSourceViewModel.primaryMediaSource.value
+        val packageName = source?.packageName
+        val intent = if (!packageName.isNullOrEmpty()) {
+            context.packageManager.getLaunchIntentForPackage(packageName)
+        } else {
+            null
+        }
+
+        intent?.let { nonNullIntent ->
+            val options = ActivityOptions.makeBasic()
+            context.display?.let { options.setLaunchDisplayId(it.displayId) }
+            context.startActivity(nonNullIntent, options.toBundle())
+            logDebug("Launched active media source cleanly via package manager intent.")
+        } ?: run {
+            // Fallback cleanly to standard default system media player package
+            logWarn("MediaSource package intent is null! Falling back to system media player.")
+            val mediaIntent = context.packageManager
+                .getLaunchIntentForPackage(DEFAULT_MEDIA_PACKAGE)
+            mediaIntent?.let { fallbackIntent ->
+                val options = ActivityOptions.makeBasic()
+                context.display?.let { options.setLaunchDisplayId(it.displayId) }
+                context.startActivity(fallbackIntent, options.toBundle())
+            } ?: Log.e(TAG, "Failed to resolve fallback media launch intent!")
+        }
+    }
+
+    val progressLiveData: LiveData<PlaybackProgress>
+        get() = playbackViewModel.progress
+
+    fun seekTo(fraction: Double) {
+        logInfo("seekTo() invoked with fraction: $fraction")
+        val controller = playbackViewModel.playbackController.value ?: run {
+            logWarn("Cannot seek: playbackController is null")
+            return
+        }
+        val progress = playbackViewModel.progress.value ?: run {
+            logWarn("Cannot seek: progress is null")
+            return
+        }
+        val maxProgress = progress.maxProgress
+        if (maxProgress > 0) {
+            val realPos = (maxProgress * fraction).toLong()
+            logInfo("Executing seekTo: $realPos ms / $maxProgress ms")
+            controller.seekTo(realPos)
+        } else {
+            logWarn("Cannot seek: maxProgress is 0 or negative")
+        }
+    }
+
+    private fun logInfo(msg: String) {
+        if (INFO) {
+            Log.i(TAG, msg)
+        }
+    }
+
+    private fun logWarn(msg: String) {
+        Log.w(TAG, msg)
+    }
+
+    private fun logDebug(msg: String) {
+        if (DEBUG) {
+            Log.d(TAG, msg)
+        }
+    }
+
+    class Factory(
+        private val application: Application,
+        private val playbackViewModel: PlaybackViewModel,
+        private val mediaSourceViewModel: MediaSourceViewModel
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(ReactiveMediaViewModel::class.java)) {
+                @Suppress("UNCHECKED_CAST")
+                return ReactiveMediaViewModel(
+                    application,
+                    playbackViewModel,
+                    mediaSourceViewModel
+                ) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
+    }
+
+    companion object {
+        private const val TAG = "ReactiveMediaViewModel"
+        private const val DEFAULT_MEDIA_PACKAGE = "com.android.car.media"
+        private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
+        private val INFO = Log.isLoggable(TAG, Log.INFO)
+    }
+}

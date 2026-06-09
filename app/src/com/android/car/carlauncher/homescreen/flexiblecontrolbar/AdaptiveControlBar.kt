@@ -18,6 +18,7 @@ package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Context
 import android.util.AttributeSet
+import android.util.Log
 import android.view.View
 import android.widget.FrameLayout
 import com.android.car.carlauncher.R
@@ -32,8 +33,8 @@ class AdaptiveControlBar @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    private val mediaView: AdaptiveMediaControlBarView
-    private val dialerView: AdaptiveDialerControlBarView
+    val mediaView: AdaptiveMediaControlBarView
+    val dialerView: AdaptiveDialerControlBarView
 
     init {
         // Apply standard background
@@ -51,16 +52,33 @@ class AdaptiveControlBar @JvmOverloads constructor(
         addView(dialerView)
     }
 
+    private fun logInfo(msg: String) {
+        if (INFO) {
+            Log.i(TAG, msg)
+        }
+    }
+
+    private fun logDebug(msg: String) {
+        if (DEBUG) {
+            Log.d(TAG, msg)
+        }
+    }
+
     /**
      * Switches the active view between Media and Dialer.
      */
     fun setDialerMode(isDialer: Boolean) {
-        if (isDialer) {
-            dialerView.visibility = View.VISIBLE
-            mediaView.visibility = View.GONE
-        } else {
-            dialerView.visibility = View.GONE
-            mediaView.visibility = View.VISIBLE
-        }
+        val targetDialerVisibility = if (isDialer) View.VISIBLE else View.GONE
+        if (dialerView.visibility == targetDialerVisibility) return
+
+        logInfo("setDialerMode: $isDialer. Updating panel visibility.")
+        dialerView.visibility = targetDialerVisibility
+        mediaView.visibility = if (isDialer) View.GONE else View.VISIBLE
+    }
+
+    companion object {
+        private const val TAG = "AdaptiveControlBar"
+        private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
+        private val INFO = Log.isLoggable(TAG, Log.INFO)
     }
 }
