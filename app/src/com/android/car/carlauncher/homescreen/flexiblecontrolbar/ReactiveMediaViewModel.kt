@@ -46,7 +46,7 @@ data class MediaUiState(
 /**
  * Pure Reactive MVVM Engine for Media Controls.
  * Directly observes the car-media-common PlaybackViewModel to produce a clean MediaUiState.
- * Ensures perfect architectural consistency with the ReactiveDialerViewModel.
+ * Ensures perfect architectural consistency with the DialerViewModel.
  */
 class ReactiveMediaViewModel(
     application: Application,
@@ -141,9 +141,9 @@ class ReactiveMediaViewModel(
             val options = ActivityOptions.makeBasic()
             context.display?.let { options.setLaunchDisplayId(it.displayId) }
             context.startActivity(nonNullIntent, options.toBundle())
-            logDebug("Launched active media source cleanly via package manager intent.")
+            logDebug("Launched active media source via package manager intent.")
         } ?: run {
-            // Fallback cleanly to standard default system media player package
+            // Fallback to default system media player.
             logWarn("MediaSource package intent is null! Falling back to system media player.")
             val mediaIntent = context.packageManager
                 .getLaunchIntentForPackage(DEFAULT_MEDIA_PACKAGE)

@@ -17,6 +17,7 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -57,11 +58,10 @@ class FlexibleControlBarFragment : Fragment() {
         val app = requireActivity().application
         val mode = android.car.media.CarMediaManager.MEDIA_SOURCE_MODE_PLAYBACK
 
-        // Retrieve ViewModel instances statically passing correct playback mode
+        // Retrieve ViewModel instances.
         val mediaSourceVM = MediaSourceViewModel.get(app, mode)
         val playbackVM = PlaybackViewModel.get(app, mode)
 
-        // Instantiate the custom reactive media view model
         val mediaVM = ViewModelProvider(
             this,
             ReactiveMediaViewModel.Factory(app, playbackVM, mediaSourceVM)
@@ -86,11 +86,46 @@ class FlexibleControlBarFragment : Fragment() {
     }
 
     private fun setupDialerBindings() {
-        // Instantiate the stub dialer view model
-        val dialerVM = ViewModelProvider(this).get(ReactiveDialerViewModel::class.java)
+        val dialerViewModel = ViewModelProvider(
+            this,
+            DialerViewModel.Factory(requireActivity().application)
+        ).get(DialerViewModel::class.java)
+        val dialerView = adaptiveControlBar.dialerView
 
-        // Observe Dialer Primary Call stream to route active visibility priority
-        dialerVM.primaryCallLiveData.observe(viewLifecycleOwner) { call ->
+        dialerView.onHangUpClickListener = { dialerViewModel.disconnectCall() }
+        dialerView.onMuteClickListener = {
+            // Optimistic UI update: toggle the visual state immediately to mask IPC latency
+            dialerView.setCallAudioState(!dialerView.isMuted)
+            dialerViewModel.toggleMute()
+        }
+        val launchDialpad: () -> Unit = {
+            dialerViewModel.openDialpad(requireContext())
+        }
+        dialerView.onDialpadClickListener = launchDialpad
+        dialerView.onAppIconClickListener = launchDialpad
+
+        dialerViewModel.getDefaultDialerPackage(requireContext())?.let { pkg ->
+            try {
+                val icon = requireContext().packageManager.getApplicationIcon(pkg)
+                dialerView.setAppIcon(icon)
+            } catch (e: Exception) {
+                Log.e("FlexibleControlBar", "Failed to load default dialer app icon", e)
+            }
+        }
+
+        dialerViewModel.dialerUiStateLiveData.observe(viewLifecycleOwner) { state ->
+            if (state != null) dialerView.setDialerUiState(state)
+        }
+
+        dialerViewModel.callAudioStateLiveData.observe(viewLifecycleOwner) { audioState ->
+            if (audioState != null) {
+                @Suppress("DEPRECATION")
+                dialerView.setCallAudioState(audioState.isMuted)
+            }
+        }
+
+        // Observe Dialer Primary Call stream.
+        dialerViewModel.primaryCallLiveData.observe(viewLifecycleOwner) { call ->
             adaptiveControlBar.setDialerMode(call != null)
         }
     }

@@ -77,7 +77,6 @@
     <string name="control_bar_debug_dialer_mode">Dialer Mode</string>
     <string name="control_bar_debug_width_format">Width: %1$ddp</string>
     <string name="control_bar_debug_height_format">Height: %1$ddp</string>
-
     <!-- Control Bar Placeholder Strings -->
     <string name="control_bar_placeholder_title">Control Bar</string>
     <string name="control_bar_placeholder_initializing">Initializing size...</string>
@@ -95,4 +94,9 @@
     <string name="widget_pinning_dialog_text">Do you want to add %1$s (from %2$s) to your home screen?</string>
     <string name="widget_pinning_dialog_add">Add</string>
     <string name="widget_pinning_dialog_cancel">Cancel</string>
+
+    <!-- Dialer Control Bar content descriptions -->
+    <string name="control_bar_dialer_hang_up_description">End Call</string>
+    <string name="control_bar_dialer_mute_description">Mute</string>
+    <string name="control_bar_dialer_dialpad_description">Keypad</string>
 </resources>

@@ -17,19 +17,24 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Context
+import android.graphics.drawable.Drawable
+import android.os.SystemClock
+import android.telecom.Call
 import android.util.AttributeSet
 import android.view.LayoutInflater
+import android.view.View
+import android.widget.Chronometer
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
 import com.android.car.carlauncher.R
+import com.android.car.telephony.common.TelecomUtils
+import com.google.android.material.imageview.ShapeableImageView
 
 /**
- * A skeleton implementation of the Adaptive Dialer Control Bar View.
- * Displays its current measured dimensions in pixels and DP for debugging.
- *
- * NOTE: Kept separate from AdaptiveMediaControlBarView. Although structurally
- * identical during layout sweeps, their functional implementations (album art/media controls
- * vs dialer/ongoing call metadata) will diverge significantly.
+ * View for the Adaptive Dialer Control Bar.
+ * Displays contact details, active call timer, and interactive call controls.
  */
 class AdaptiveDialerControlBarView @JvmOverloads constructor(
     context: Context,
@@ -37,30 +42,121 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    private val titleTextView: TextView
-    private val sizeTextView: TextView
+    private val profileAvatar: ShapeableImageView
+    private val callerName: TextView
+    private val phoneNumber: TextView
+    private val callDuration: Chronometer
+    private val appIcon: ImageView
+    private val buttonHangUp: ImageButton
+    private val buttonMute: ImageButton
+    private val buttonDialpad: ImageButton
 
     init {
         val view = LayoutInflater.from(context)
-            .inflate(R.layout.adaptive_control_bar_placeholder, this, true)
-        titleTextView = view.findViewById(R.id.title_text_view)
-        sizeTextView = view.findViewById(R.id.size_text_view)
-        titleTextView.text = "Dialer Control Bar"
-        sizeTextView.text = "Initializing..."
+            .inflate(R.layout.adaptive_dialer_control_bar, this, true)
+
+        profileAvatar = view.findViewById(R.id.profile_avatar)
+        callerName = view.findViewById(R.id.caller_name)
+        phoneNumber = view.findViewById(R.id.phone_number)
+        callDuration = view.findViewById(R.id.call_duration)
+        appIcon = view.findViewById(R.id.app_icon)
+        buttonHangUp = view.findViewById(R.id.button_hang_up)
+        buttonMute = view.findViewById(R.id.button_mute)
+        buttonDialpad = view.findViewById(R.id.button_dialpad)
+
+        appIcon.setOnClickListener { onAppIconClickListener?.invoke() }
+        buttonHangUp.setOnClickListener { onHangUpClickListener?.invoke() }
+        buttonMute.setOnClickListener { onMuteClickListener?.invoke() }
+        buttonDialpad.setOnClickListener { onDialpadClickListener?.invoke() }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        val density = resources.displayMetrics.density
-        val widthDp = (w / density).toInt()
-        val heightDp = (h / density).toInt()
-        sizeTextView.text = "Size: $w x $h px ($widthDp x $heightDp dp)"
+    var onAppIconClickListener: (() -> Unit)? = null
+    var onHangUpClickListener: (() -> Unit)? = null
+    var onMuteClickListener: (() -> Unit)? = null
+    var onDialpadClickListener: (() -> Unit)? = null
+
+    fun setAppIcon(icon: Drawable?) {
+        appIcon.setImageDrawable(icon)
     }
 
-    fun bindDialerControls(
-        viewModel: ReactiveDialerViewModel,
-        lifecycleOwner: androidx.lifecycle.LifecycleOwner
-    ) {
-        // Stub for future dialer implementation
+    val isMuted: Boolean
+        get() = buttonMute.isSelected
+
+    fun setCallAudioState(isMuted: Boolean) {
+        buttonMute.isSelected = isMuted
+    }
+
+    fun setDialerUiState(state: DialerUiState) {
+        val rawNumber = state.call?.details?.handle?.schemeSpecificPart
+        if (state.name.isEmpty()) {
+            // Unknown caller: show number as the primary name
+            callerName.visibility = View.VISIBLE
+            if (rawNumber != null) {
+                callerName.text = TelecomUtils.getFormattedNumber(context, rawNumber)
+            } else {
+                callerName.text = state.status
+            }
+            phoneNumber.visibility = View.GONE
+            phoneNumber.text = ""
+        } else {
+            // Known caller: show name as primary, number/status as secondary
+            callerName.visibility = View.VISIBLE
+            callerName.text = state.name
+
+            phoneNumber.visibility = View.VISIBLE
+            if (rawNumber != null && state.name != rawNumber) {
+                phoneNumber.text = TelecomUtils.getFormattedNumber(context, rawNumber)
+            } else {
+                phoneNumber.text = state.status
+            }
+        }
+
+        // Set Avatar image
+        if (state.avatar != null) {
+            profileAvatar.setImageBitmap(state.avatar)
+        } else {
+            val initials = if (state.name.isEmpty()) {
+                ""
+            } else {
+                TelecomUtils.getInitials(state.name)
+            }
+            val placeholderDrawable = TelecomUtils.createLetterTile(
+                context,
+                initials,
+                state.name
+            )
+            profileAvatar.setImageDrawable(placeholderDrawable)
+        }
+
+        // Bind active call chronometer timer
+        val details = state.call?.details
+        if (details != null && details.state == Call.STATE_ACTIVE) {
+            callDuration.visibility = View.VISIBLE
+            val connectTime = details.connectTimeMillis
+            val elapsedMillis = System.currentTimeMillis() - connectTime
+            callDuration.base = SystemClock.elapsedRealtime() - elapsedMillis
+            callDuration.start()
+        } else {
+            callDuration.stop()
+            callDuration.visibility = View.GONE
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val h = View.MeasureSpec.getSize(heightMeasureSpec)
+        val hideThresholdPx = resources.getDimensionPixelSize(
+            R.dimen.control_bar_dialer_avatar_hide_threshold
+        )
+
+        if (h < hideThresholdPx) {
+            profileAvatar.visibility = View.GONE
+        } else {
+            profileAvatar.visibility = View.VISIBLE
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    companion object {
+        private const val TAG = "AdaptiveDialerView"
     }
 }
