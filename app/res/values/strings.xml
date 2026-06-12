@@ -71,4 +71,10 @@
     <string name="create_widget">✨ Create</string>
     <string name="widget_preview_description">Widget Preview</string>
     <string name="widget_picker_filter_icon_description">Filter Icon</string>
+
+    <!-- Debug Resizer Playground Strings -->
+    <string name="control_bar_debug_title">Responsive Control Bar Playground</string>
+    <string name="control_bar_debug_dialer_mode">Dialer Mode</string>
+    <string name="control_bar_debug_width_format">Width: %1$ddp</string>
+    <string name="control_bar_debug_height_format">Height: %1$ddp</string>
 </resources>
