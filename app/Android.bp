@@ -17,18 +17,17 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-genrule {
-    name: "statslog-carlauncher-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module carlauncher" +
-        " --javaPackage com.android.car.carlauncher --javaClass CarLauncherStatsLog",
-    out: ["com/android/car/carlauncher/CarLauncherStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-carlauncher",
+    module_name: "carlauncher",
+    package_name: "com.android.car.carlauncher",
+    class_name: "CarLauncherStatsLog",
+    sdk_version: "system_current",
 }
 
 carlauncher_srcs = [
     "src/**/*.java",
     "src/**/*.kt",
-    ":statslog-carlauncher-java-gen",
 ]
 
 android_library {
@@ -54,6 +53,7 @@ android_library {
         "SystemUISharedLib",
         "android.car.cluster.navigation",
         "oem-token-lib",
+        "statslog-carlauncher",
     ],
 
     libs: [
