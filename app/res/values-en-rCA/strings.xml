@@ -43,4 +43,8 @@
     <string name="create_widget" msgid="4654097463314645462">"✨ Create"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"Widget Preview"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"Filter Icon"</string>
+    <string name="control_bar_debug_title" msgid="1983342149631149548">"Responsive Control Bar Playground"</string>
+    <string name="control_bar_debug_dialer_mode" msgid="2592078052162531629">"Dialer Mode"</string>
+    <string name="control_bar_debug_width_format" msgid="3677494656412751007">"Width: %1$ddp"</string>
+    <string name="control_bar_debug_height_format" msgid="9127482513434615159">"Height: %1$ddp"</string>
 </resources>
