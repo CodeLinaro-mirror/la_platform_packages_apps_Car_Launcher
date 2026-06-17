@@ -35,7 +35,6 @@ import android.os.RemoteException
 import android.os.UserHandle
 import android.util.Log
 import androidx.core.content.getSystemService
-import com.android.car.carlauncher.Flags
 import com.android.car.docklib.data.DockProtoDataController
 import com.android.car.docklib.events.DockEventsReceiver
 import com.android.car.docklib.events.DockPackageChangeReceiver
@@ -156,9 +155,9 @@ open class DockViewController(
 
         mediaSessionManager =
             userContext.getSystemService(MediaSessionManager::class.java) as MediaSessionManager
-        if (Flags.mediaSessionCard() && userContext.resources.getBoolean(
+        if (userContext.resources.getBoolean(
                 com.android.car.carlaunchercommon.R.bool
-                .config_enableMediaSessionAppsWhileDriving)) {
+                    .config_enableMediaSessionAppsWhileDriving)) {
             handleMediaSessionChange(mediaSessionManager.getActiveSessionsForUser(
                 /* notificationListener= */
                 null,
