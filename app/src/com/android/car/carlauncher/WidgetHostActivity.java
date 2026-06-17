@@ -27,7 +27,6 @@ import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.os.UserManager;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -51,6 +50,7 @@ import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebug
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
+import com.android.car.carlauncher.widgets.WidgetHostViewModel;
 
 import java.util.HashMap;
 import java.util.List;
@@ -99,25 +99,10 @@ public class WidgetHostActivity extends AppCompatActivity {
     };
     private int mWidgetMediaCardSize;
     private AppWidgetManager mAppWidgetManager;
-    private UserManager mUserManager;
     private boolean mUserUnlocked;
     private boolean mIsLayoutComplete;
     private boolean mWidgetsLoaded;
-
-    private final BroadcastReceiver mUserUnlockedReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (intent == null || !Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
-                return;
-            }
-            if (DEBUG) {
-                Log.d(TAG, "User unlocked, attempting to load widgets");
-            }
-            mUserUnlocked = true;
-            tryLoadWidgets();
-            unregisterReceiver(mUserUnlockedReceiver);
-        }
-    };
+    private WidgetHostViewModel mViewModel;
 
     private void tryLoadWidgets() {
         if (!mUserUnlocked) {
@@ -194,14 +179,8 @@ public class WidgetHostActivity extends AppCompatActivity {
             InCallIntentRouter.getInstance().registerInCallIntentHandler(mIntentHandler);
         }
 
-        mUserManager = getSystemService(UserManager.class);
-        mUserUnlocked = mUserManager.isUserUnlocked();
-        if (!mUserUnlocked) {
-            if (DEBUG) {
-                Log.d(TAG, "User locked, waiting for unlock");
-            }
-            registerReceiver(mUserUnlockedReceiver, new IntentFilter(Intent.ACTION_USER_UNLOCKED));
-        }
+        mViewModel = new ViewModelProvider(this).get(WidgetHostViewModel.class);
+
 
         mAppWidgetManager = AppWidgetManager.getInstance(this);
         mAppWidgetHost = new CarAppWidgetHost(this,
@@ -219,6 +198,13 @@ public class WidgetHostActivity extends AppCompatActivity {
         mWidgetVerticalMargin = (int) getResources().getDimension(R.dimen.widget_vertical_margin);
 
         mScrollViewBg = getResources().getDrawable(R.drawable.scroll_view_background, getTheme());
+
+        mViewModel.getUserUnlocked().observe(this, unlocked -> {
+            if (Boolean.TRUE.equals(unlocked)) {
+                mUserUnlocked = true;
+                tryLoadWidgets();
+            }
+        });
 
         mCardContainer.getViewTreeObserver().addOnGlobalLayoutListener(
                 new ViewTreeObserver.OnGlobalLayoutListener() {
@@ -249,13 +235,7 @@ public class WidgetHostActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (!mWidgetsLoaded && !mUserUnlocked) {
-            try {
-                unregisterReceiver(mUserUnlockedReceiver);
-            } catch (IllegalArgumentException e) {
-                // Receiver was already unregistered or not registered
-            }
-        }
+
         mAppWidgetInfoMap.forEach((id, info) -> mAppWidgetHost.deleteAppWidgetId(id));
         mAppWidgetInfoMap.clear();
     }

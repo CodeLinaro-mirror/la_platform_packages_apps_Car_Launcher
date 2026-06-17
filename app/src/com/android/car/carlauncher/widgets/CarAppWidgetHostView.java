@@ -26,6 +26,7 @@ import android.util.SizeF;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.RemoteViews;
 
 import com.android.car.carlauncher.R;
@@ -71,6 +72,13 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
                 / mScaleFactor);
         mHeight = Math.round((info.maxResizeHeight > 0 ? Math.min(height, info.maxResizeHeight)
                 : height) / mScaleFactor);
+
+        ViewGroup.LayoutParams lp = getLayoutParams();
+        if (lp != null) {
+            lp.width = mWidth;
+            lp.height = mHeight;
+            setLayoutParams(lp);
+        }
 
         Bundle options = new Bundle();
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, mWidth);
@@ -118,10 +126,16 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
             removeAllViews();
             prepareView(view);
 
-            LayoutParams lp = (LayoutParams) getLayoutParams();
-            lp.width = mWidth;
-            lp.height = mHeight;
-            lp.gravity = Gravity.CENTER;
+            ViewGroup.LayoutParams lp = getLayoutParams();
+            if (lp == null) {
+                lp = new LayoutParams(mWidth, mHeight);
+            } else {
+                lp.width = mWidth;
+                lp.height = mHeight;
+            }
+            if (lp instanceof LayoutParams) {
+                ((LayoutParams) lp).gravity = Gravity.CENTER;
+            }
             setLayoutParams(lp);
 
             addView(view);
