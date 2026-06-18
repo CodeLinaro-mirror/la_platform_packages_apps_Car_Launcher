@@ -106,8 +106,8 @@
                 <LinearLayout
                     android:id="@+id/store_button"
                     android:layout_width="wrap_content"
-                    android:layout_height="56dp"
-                    android:layout_marginStart="24dp"
+                    android:layout_height="72dp"
+                    android:layout_marginStart="12dp"
                     android:background="@drawable/store_button_background"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
@@ -118,19 +118,22 @@
 
                     <ImageView
                         android:id="@+id/store_icon"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_gravity="center_vertical"
                         android:src="@drawable/ic_store"
                         android:contentDescription="@null" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
                         android:layout_marginStart="12dp"
                         android:text="@string/store_button_text"
-                        android:textColor="?attr/oemColorOnPrimaryContainer"
+                        android:textColor="?attr/oemColorOnPrimary"
                         android:textAppearance="?attr/oemTextAppearanceTitleSmall"
-                        android:fontFamily="sans-serif-medium" />
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false" />
                 </LinearLayout>
             </LinearLayout>
 

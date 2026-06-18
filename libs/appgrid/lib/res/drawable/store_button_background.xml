@@ -15,6 +15,6 @@
     limitations under the License.
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="?oemShapeCornerFull"/>
-    <solid android:color="?oemColorPrimaryContainer"/>
+    <corners android:radius="?attr/oemShapeCornerFull"/>
+    <solid android:color="?attr/oemColorPrimary"/>
 </shape>
