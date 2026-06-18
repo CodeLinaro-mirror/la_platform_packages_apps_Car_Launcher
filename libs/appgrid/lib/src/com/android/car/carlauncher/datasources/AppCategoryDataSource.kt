@@ -101,6 +101,10 @@ class AppCategoryDataSourceImpl(
                     Intent(Intent.ACTION_MAIN).addCategory(CAR_APP_NAVIGATION_CATEGORY),
                     false
                 ) +
+                queryPackages(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MAPS),
+                    false
+                ) +
                 queryPackages(Intent(NAVIGATE_ACTION), false)
 
             val communicationApps =
