@@ -1,0 +1,59 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.car.carlauncher.widgets.host;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
+import androidx.recyclerview.widget.AsyncListDiffer;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.Objects;
+
+/**
+ * Custom AsyncListDiffer that encapsulates list diffing and item comparison rules for WidgetItems.
+ */
+public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
+    @VisibleForTesting
+    static final DiffUtil.ItemCallback<WidgetItem> DIFF_CALLBACK =
+            new DiffUtil.ItemCallback<>() {
+                @Override
+                public boolean areItemsTheSame(@NonNull WidgetItem oldItem,
+                        @NonNull WidgetItem newItem) {
+                    if (!oldItem.type().equals(newItem.type())) {
+                        return false;
+                    }
+                    if (oldItem.type().equals(WidgetItem.Type.MEDIA_CARD)) {
+                        return true;
+                    }
+                    return oldItem.widgetId() == newItem.widgetId();
+                }
+
+                @Override
+                public boolean areContentsTheSame(@NonNull WidgetItem oldItem,
+                        @NonNull WidgetItem newItem) {
+                    if (oldItem.type().equals(WidgetItem.Type.MEDIA_CARD)) {
+                        return true;
+                    }
+                    return Objects.equals(oldItem.widgetView(), newItem.widgetView());
+                }
+            };
+
+    public WidgetsDiffer(@NonNull RecyclerView.Adapter adapter) {
+        super(adapter, DIFF_CALLBACK);
+    }
+}
