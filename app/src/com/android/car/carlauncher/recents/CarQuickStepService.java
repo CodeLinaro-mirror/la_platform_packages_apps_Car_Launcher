@@ -256,5 +256,10 @@ public class CarQuickStepService extends Service {
         public void invokeContextualSearch(int entryPoint, ContextualSearchConfig config) {
             // no-op
         }
+
+        @Override
+        public void closeSystemDialogs(int displayId) {
+            // no-op
+        }
     }
 }
