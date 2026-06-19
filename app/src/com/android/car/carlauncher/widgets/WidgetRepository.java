@@ -20,6 +20,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 
+import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
@@ -44,7 +45,7 @@ public class WidgetRepository {
     private final MutableLiveData<List<WidgetConfiguration>> mWidgets =
             new MutableLiveData<>(new ArrayList<>());
 
-    private WidgetRepository(Context context) {
+    private WidgetRepository(@NonNull Context context) {
         mContext = context.getApplicationContext();
         loadInitialWidgets();
     }
@@ -52,7 +53,7 @@ public class WidgetRepository {
     /**
      * Gets the singleton instance of WidgetRepository.
      */
-    public static synchronized WidgetRepository getInstance(Context context) {
+    public static synchronized WidgetRepository getInstance(@NonNull Context context) {
         if (sInstance == null) {
             sInstance = new WidgetRepository(context);
         }
@@ -69,7 +70,7 @@ public class WidgetRepository {
     /**
      * Removes a widget configuration.
      */
-    public synchronized void removeWidget(String configId) {
+    public synchronized void removeWidget(@NonNull String configId) {
         if (mWidgetIdToConfigMap.remove(configId) != null) {
             mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
         }
@@ -78,7 +79,7 @@ public class WidgetRepository {
     /**
      * Updates the appWidgetId for a given configuration.
      */
-    public synchronized void updateWidgetId(String configId, int appWidgetId) {
+    public synchronized void updateWidgetId(@NonNull String configId, int appWidgetId) {
         WidgetConfiguration config = mWidgetIdToConfigMap.get(configId);
         if (config != null) {
             mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(

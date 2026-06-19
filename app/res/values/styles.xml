@@ -289,4 +289,17 @@
         <item name="android:ellipsize">end</item>
     </style>
 
+    <style name="WidgetContainerItemBase">
+        <item name="android:paddingStart">@dimen/widget_horizontal_margin</item>
+        <item name="android:paddingEnd">@dimen/widget_horizontal_margin</item>
+        <item name="android:paddingTop">@dimen/widget_vertical_margin</item>
+        <item name="android:paddingBottom">@dimen/widget_vertical_margin</item>
+        <item name="android:layout_gravity">center</item>
+    </style>
+
+    <style name="WidgetContainerItem" parent="WidgetContainerItemBase">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/widget_height</item>
+    </style>
+
 </resources>
