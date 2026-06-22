@@ -302,4 +302,33 @@
         <item name="android:layout_height">@dimen/widget_height</item>
     </style>
 
+    <!-- Widget Placeholder Styles -->
+    <style name="WidgetPlaceholderContainer">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/scroll_view_background</item>
+        <item name="android:padding">16dp</item>
+    </style>
+
+    <style name="WidgetPlaceholderIcon">
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:layout_marginBottom">12dp</item>
+    </style>
+
+    <style name="WidgetPlaceholderTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/oemTextAppearanceBodyMedium</item>
+        <item name="android:layout_marginBottom">4dp</item>
+    </style>
+
+    <style name="WidgetPlaceholderSubtitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/oemTextAppearanceBodySmall</item>
+    </style>
+
 </resources>

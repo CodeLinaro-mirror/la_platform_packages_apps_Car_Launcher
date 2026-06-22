@@ -90,7 +90,6 @@ public class WidgetHostActivity extends AppCompatActivity {
             mCarAppWidgetHost = new CarAppWidgetHost(this, getResources().getInteger(
                     R.integer.config_appwidget_host_id));
             mWidgetFlowController = createWidgetFlowController();
-            getLifecycle().addObserver(mWidgetFlowController);
 
             mViewModel = acquireViewModel();
             mViewModel.getActiveWidgets().observe(this, widgets -> {
