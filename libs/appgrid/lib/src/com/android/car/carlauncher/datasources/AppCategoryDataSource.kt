@@ -74,6 +74,7 @@ class AppCategoryDataSourceImpl(
         private const val CAR_APP_SERVICE_INTERFACE = "androidx.car.app.CarAppService"
         private const val CAR_APP_NAVIGATION_CATEGORY = "androidx.car.app.category.NAVIGATION"
         private const val CAR_APP_CALLING_CATEGORY = "androidx.car.app.category.CALLING"
+        private const val CAR_APP_MESSAGING_CATEGORY = "androidx.car.app.category.MESSAGING"
         private const val NAVIGATE_ACTION = "android.intent.action.NAVIGATE"
     }
 
@@ -114,6 +115,18 @@ class AppCategoryDataSourceImpl(
                 ) +
                 queryPackages(
                     Intent(Intent.ACTION_MAIN).addCategory(CAR_APP_CALLING_CATEGORY),
+                    false
+                ) +
+                queryPackages(
+                    Intent(CAR_APP_SERVICE_INTERFACE).addCategory(CAR_APP_MESSAGING_CATEGORY),
+                    true
+                ) +
+                queryPackages(
+                    Intent(Intent.ACTION_MAIN).addCategory(CAR_APP_MESSAGING_CATEGORY),
+                    false
+                ) +
+                queryPackages(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
                     false
                 ) +
                 queryPackages(Intent(Intent.ACTION_DIAL), false) +
