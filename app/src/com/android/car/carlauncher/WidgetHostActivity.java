@@ -50,7 +50,7 @@ import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebug
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
-import com.android.car.carlauncher.widgets.WidgetHostViewModel;
+import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 
 import java.util.HashMap;
 import java.util.List;
