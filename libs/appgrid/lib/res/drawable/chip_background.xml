@@ -19,7 +19,7 @@
     <item android:state_selected="true">
         <shape android:shape="rectangle">
             <corners android:radius="?oemShapeCornerFull"/>
-            <solid android:color="?oemColorPrimary"/>
+            <solid android:color="?attr/oemColorPrimaryContainer"/>
         </shape>
     </item>
     <!-- Default state styling -->

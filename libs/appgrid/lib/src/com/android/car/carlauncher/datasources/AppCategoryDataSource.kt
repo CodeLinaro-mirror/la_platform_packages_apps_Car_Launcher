@@ -32,19 +32,19 @@ sealed class Category(
     @StringRes val nameRes: Int,
     @DrawableRes val iconRes: Int
 ) {
-    object All : Category("ALL", R.string.category_all, android.R.drawable.ic_menu_view)
-    object Media : Category("MEDIA", R.string.category_media, android.R.drawable.ic_media_play)
+    object All : Category("ALL", R.string.category_all, R.drawable.ic_all_apps)
+    object Media : Category("MEDIA", R.string.category_media, R.drawable.ic_media_music)
     object Navigation : Category(
         "NAVIGATION",
         R.string.category_navigation,
-        android.R.drawable.ic_menu_mapmode
+        R.drawable.ic_navigation_pin
     )
     object Communication : Category(
         "COMMUNICATION",
         R.string.category_communication,
-        android.R.drawable.ic_menu_send
+        R.drawable.ic_communication_chat
     )
-    object Games : Category("GAMES", R.string.category_games, android.R.drawable.ic_menu_gallery)
+    object Games : Category("GAMES", R.string.category_games, R.drawable.ic_games_controller)
 
     companion object {
         val values: List<Category> by lazy {
