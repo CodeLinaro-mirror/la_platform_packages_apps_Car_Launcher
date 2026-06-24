@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.car.carlauncher.widgets;
+package com.android.car.carlauncher.widgets.host;
 
 import android.app.Application;
 import android.content.BroadcastReceiver;
@@ -30,6 +30,8 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.android.car.carlauncher.widgets.WidgetConfiguration;
+import com.android.car.carlauncher.widgets.WidgetRepository;
 
 import com.google.common.annotations.VisibleForTesting;
 

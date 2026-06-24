@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.car.carlauncher.widgets;
+package com.android.car.carlauncher.widgets.host;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSession;
@@ -35,6 +35,8 @@ import androidx.lifecycle.Observer;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.widgets.WidgetConfiguration;
+import com.android.car.carlauncher.widgets.WidgetRepository;
 
 import org.junit.After;
 import org.junit.Before;
