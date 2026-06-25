@@ -20,11 +20,13 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.util.Log;
 
 import com.google.common.annotations.VisibleForTesting;
 
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -47,8 +49,10 @@ public class CarLauncherUtils {
         Intent defaultIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MAPS);
         defaultIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PackageManager pm = context.getPackageManager();
+
+        // Resolve default activity to respect user preference among preferred apps.
+        // We do NOT call setComponent() here to avoid launching unverified third-party apps.
         ComponentName defaultActivity = defaultIntent.resolveActivity(pm);
-        defaultIntent.setComponent(defaultActivity);
 
         for (String intentUri : context.getResources().getStringArray(
                 R.array.config_homeCardPreferredMapActivities)) {
@@ -69,6 +73,37 @@ public class CarLauncherUtils {
                 return maybeReplaceWithTosMapIntent(context, preferredIntent);
             }
         }
+
+        // Fallback: force system app to prevent hijacking
+        List<ResolveInfo> providers = pm.queryIntentActivities(defaultIntent,
+                PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY);
+
+        if (providers == null || providers.isEmpty()) {
+            Log.e(TAG, "No system map activities found");
+            return maybeReplaceWithTosMapIntent(context, defaultIntent);
+        }
+
+        ComponentName targetComponent = null;
+        if (defaultActivity != null) {
+            for (ResolveInfo provider : providers) {
+                if (provider.activityInfo.packageName.equals(
+                        defaultActivity.getPackageName())) {
+                    targetComponent = defaultActivity;
+                    break;
+                }
+            }
+        }
+
+        if (targetComponent == null) {
+            // If default is not a system app (or not found), but we have system apps,
+            // pick the first one.
+            targetComponent = new ComponentName(
+                    providers.get(0).activityInfo.packageName,
+                    providers.get(0).activityInfo.name);
+        }
+
+        defaultIntent.setComponent(targetComponent);
+
         return maybeReplaceWithTosMapIntent(context, defaultIntent);
     }
 
