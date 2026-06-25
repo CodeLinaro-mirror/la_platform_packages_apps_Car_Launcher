@@ -175,6 +175,34 @@
     <dimen name="control_bar_media_card_history_item_width_inactive">220dp</dimen>
     <dimen name="control_bar_media_card_subtitle_top_margin">8dp</dimen>
     <dimen name="control_bar_media_card_playback_button_icon_padding">20dp</dimen>
+    <dimen name="control_bar_additional_panel_size">88dp</dimen>
+    <dimen name="control_bar_additional_button_size">56dp</dimen>
 
     <dimen name="car_panel_border_width">3dp</dimen>
+
+    <!-- Flexible Control Bar Breakpoints -->
+    <!-- Aspect ratio threshold to trigger landscape mode -->
+    <item name="control_bar_aspect_ratio_threshold" format="float" type="dimen">2.0</item>
+
+    <!-- Portrait progressive height thresholds -->
+    <dimen name="control_bar_portrait_small_height_threshold">320dp</dimen>
+    <dimen name="control_bar_portrait_medium_height_threshold">440dp</dimen>
+    <dimen name="control_bar_dialer_avatar_height_threshold">312dp</dimen>
+
+    <!-- Landscape progressive width thresholds -->
+    <dimen name="control_bar_landscape_narrow_width_threshold">580dp</dimen>
+    <dimen name="control_bar_landscape_medium_width_threshold">830dp</dimen>
+
+    <!-- SeekBar thresholds -->
+    <dimen name="control_bar_seekbar_timer_width_threshold">400dp</dimen>
+
+    <!-- Flexible Control Bar Sizing Allocations -->
+    <!-- Portrait small core controls height -->
+    <dimen name="control_bar_portrait_small_core_controls_height">88dp</dimen>
+
+    <!-- Core controls minimum height -->
+    <dimen name="control_bar_core_controls_min_height">108dp</dimen>
+
+    <!-- SeekBar track thickness -->
+    <dimen name="control_bar_seekbar_track_thickness">4dp</dimen>
 </resources>

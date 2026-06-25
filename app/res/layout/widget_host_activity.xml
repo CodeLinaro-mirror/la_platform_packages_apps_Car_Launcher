@@ -29,7 +29,7 @@
         android:showDividers="middle" >
 
         <include layout="@layout/control_bar_container"
-            android:id="@+id/card_container"
+            android:id="@+id/home_card_container"
             android:layout_width="match_parent"
             android:layout_height="@dimen/widget_media_card_size"/>
 

@@ -21,9 +21,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
+import com.android.car.media.common.playback.PlaybackViewModel
+import com.android.car.media.common.source.MediaSourceViewModel
 
 /**
  * A Fragment that hosts the Flexible Control Bar.
+ * Retrieves reactive ViewModels and binds them to the control bar layout.
  */
 class FlexibleControlBarFragment : Fragment() {
 
@@ -41,6 +45,54 @@ class FlexibleControlBarFragment : Fragment() {
             pendingIsDialer = null
         }
         return adaptiveControlBar
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        setupMediaBindings()
+        setupDialerBindings()
+    }
+
+    private fun setupMediaBindings() {
+        val app = requireActivity().application
+        val mode = android.car.media.CarMediaManager.MEDIA_SOURCE_MODE_PLAYBACK
+
+        // Retrieve ViewModel instances statically passing correct playback mode
+        val mediaSourceVM = MediaSourceViewModel.get(app, mode)
+        val playbackVM = PlaybackViewModel.get(app, mode)
+
+        // Instantiate the custom reactive media view model
+        val mediaVM = ViewModelProvider(
+            this,
+            ReactiveMediaViewModel.Factory(app, playbackVM, mediaSourceVM)
+        ).get(ReactiveMediaViewModel::class.java)
+
+        // 1. Observe Media UI State and Progress
+        mediaVM.mediaUiStateLiveData.observe(viewLifecycleOwner) { state ->
+            adaptiveControlBar.mediaView.setMediaUiState(state)
+        }
+        mediaVM.progressLiveData.observe(viewLifecycleOwner) { progress ->
+            adaptiveControlBar.mediaView.setMediaProgress(progress)
+        }
+
+        // 2. Bind Media interaction callbacks
+        adaptiveControlBar.mediaView.onPlayPauseClickListener = { mediaVM.playPause() }
+        adaptiveControlBar.mediaView.onSkipNextClickListener = { mediaVM.skipNext() }
+        adaptiveControlBar.mediaView.onSkipPrevClickListener = { mediaVM.skipPrev() }
+        adaptiveControlBar.mediaView.onCardClickListener = {
+            mediaVM.openMediaApp(requireContext())
+        }
+        adaptiveControlBar.mediaView.onSeekListener = { fraction -> mediaVM.seekTo(fraction) }
+    }
+
+    private fun setupDialerBindings() {
+        // Instantiate the stub dialer view model
+        val dialerVM = ViewModelProvider(this).get(ReactiveDialerViewModel::class.java)
+
+        // Observe Dialer Primary Call stream to route active visibility priority
+        dialerVM.primaryCallLiveData.observe(viewLifecycleOwner) { call ->
+            adaptiveControlBar.setDialerMode(call != null)
+        }
     }
 
     /**

@@ -59,7 +59,7 @@
                 <LinearLayout
                     android:id="@+id/search_bar_container"
                     android:layout_width="0dp"
-                    android:layout_height="56dp"
+                    android:layout_height="72dp"
                     android:layout_weight="1"
                     android:background="@drawable/search_bar_background"
                     android:orientation="horizontal"
@@ -68,10 +68,11 @@
                     android:paddingEnd="24dp">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_gravity="center_vertical"
                         android:src="@drawable/ic_search_black"
-                        android:tint="?attr/oemColorOnSurfaceVariant"
+                        android:tint="?attr/oemColorOnSecondaryContainer"
                         android:contentDescription="@null" />
 
                     <EditText
@@ -88,6 +89,8 @@
                         android:textAppearance="?attr/oemTextAppearanceBodyLarge"
                         android:textColor="?attr/oemColorOnSurface"
                         android:textColorHint="?attr/oemColorOnSurfaceVariant"
+                        android:gravity="center_vertical"
+                        android:includeFontPadding="false"
                         android:imeOptions="actionSearch" />
 
                     <ImageView
@@ -148,12 +151,6 @@
                 android:orientation="horizontal"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
-            <!-- Horizontal Divider Line -->
-            <View
-                style="@style/HorizontalLineDivider"
-                android:layout_marginStart="@dimen/app_grid_margin_horizontal"
-                android:layout_marginEnd="@dimen/app_grid_margin_horizontal"
-                android:layout_marginBottom="28dp" />
 
             <!-- Container for Grid and Page Indicator -->
             <LinearLayout
