@@ -77,6 +77,23 @@ public class WidgetRepository {
     }
 
     /**
+     * Adds a new widget configuration.
+     */
+    public synchronized void addWidget(@NonNull ComponentName provider) {
+        addWidget(provider, AppWidgetManager.INVALID_APPWIDGET_ID);
+    }
+
+    /**
+     * Adds a new widget configuration with a specific appWidgetId.
+     */
+    public synchronized void addWidget(@NonNull ComponentName provider, int appWidgetId) {
+        String id = UUID.randomUUID().toString();
+        mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
+                id, provider, appWidgetId));
+        mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+    }
+
+    /**
      * Updates the appWidgetId for a given configuration.
      */
     public synchronized void updateWidgetId(@NonNull String configId, int appWidgetId) {

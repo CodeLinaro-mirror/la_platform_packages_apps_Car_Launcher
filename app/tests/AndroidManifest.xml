@@ -32,6 +32,13 @@
         <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeTargetActivity"
             android:theme="@style/TestActivityTheme">
         </activity>
+        <activity android:name="com.android.car.carlauncher.widgets.picker.WidgetPickerActivityTest$TestCreateWidgetActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.android.car.widgets.ACTION_CREATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="com.android.car.carlauncher.CarLauncherTest$TestMapActivity"
             android:enabled="false"

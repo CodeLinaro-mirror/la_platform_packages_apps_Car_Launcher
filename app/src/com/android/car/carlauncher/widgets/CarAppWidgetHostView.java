@@ -19,6 +19,7 @@ package com.android.car.carlauncher.widgets;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -120,6 +121,11 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     @Override
     public void updateAppWidget(RemoteViews remoteViews) {
         if (remoteViews != null) {
+            AppWidgetProviderInfo info = getAppWidgetInfo();
+            if (info != null) {
+                CarRemoteComposeApplier.applyCarRemoteComposePlayer(remoteViews,
+                        info.provider.getPackageName());
+            }
             Context contextToUse = Token.createOemStyledContext(getRemoteContext());
             View view = remoteViews.apply(contextToUse, this);
 

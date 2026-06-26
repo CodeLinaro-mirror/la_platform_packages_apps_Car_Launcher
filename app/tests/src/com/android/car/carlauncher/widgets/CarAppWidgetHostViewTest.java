@@ -16,16 +16,23 @@
 
 package com.android.car.carlauncher.widgets;
 
+import static com.android.dx.mockito.inline.extended.ExtendedMockito.verify;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.appwidget.AppWidgetProviderInfo;
+import android.car.test.mocks.AbstractExtendedMockitoTestCase;
+import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -45,11 +52,16 @@ import org.junit.runner.RunWith;
  * Tests for {@link CarAppWidgetHostView} to verify LayoutParams handling.
  */
 @RunWith(AndroidJUnit4.class)
-public class CarAppWidgetHostViewTest {
+public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
     private static final int WIDGET_SIZE = 100;
 
     private Context mContext;
     private CarAppWidgetHostView mCarAppWidgetHostView;
+
+    @Override
+    protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
+        session.spyStatic(CarRemoteComposeApplier.class);
+    }
 
     @Before
     public void setUp() {
@@ -86,9 +98,23 @@ public class CarAppWidgetHostViewTest {
                 /* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
     }
 
+    @Test
+    public void testUpdateAppWidget_callsRemoteComposeApplier() {
+        bindWidget(/* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
+        RemoteViews mockRemoteViews = createMockRemoteViews();
+
+        mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
+
+        verify(() -> CarRemoteComposeApplier.applyCarRemoteComposePlayer(
+                eq(mockRemoteViews), eq("com.example.widget")));
+    }
+
     private void bindWidget(int width, int height) {
         AppWidgetProviderInfo info = new AppWidgetProviderInfo();
         info.provider = new ComponentName("com.example.widget", "com.example.widget.Provider");
+        info.providerInfo = new ActivityInfo();
+        info.providerInfo.applicationInfo = new ApplicationInfo();
+        mCarAppWidgetHostView.setAppWidget(1, info);
         mCarAppWidgetHostView.bind(info, width, height);
     }
 

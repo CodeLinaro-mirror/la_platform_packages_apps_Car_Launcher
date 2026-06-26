@@ -21,67 +21,122 @@ import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
+import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.content.ComponentName;
-import android.content.pm.ActivityInfo;
-import android.content.pm.ApplicationInfo;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
+import android.view.View;
 
+import androidx.annotation.NonNull;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.intent.Intents;
+import androidx.test.espresso.intent.matcher.IntentMatchers;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.WidgetConstants;
 
-import com.google.common.util.concurrent.MoreExecutors;
-
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mock;
+import org.mockito.Mockito;
 
-import java.util.Arrays;
-import java.util.concurrent.Executors;
+import java.util.ArrayList;
+import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
 public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
+    public static class TestCreateWidgetActivity extends Activity {
+    }
     @Rule
-    public final CheckFlagsRule mCheckFlagsRule =
-            DeviceFlagsValueProvider.createCheckFlagsRule();
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
-    @Mock
+    private WidgetPickerViewModel mMockViewModel;
     private AppWidgetManager mAppWidgetManager;
+    private AppWidgetHost mAppWidgetHost;
+    private MutableLiveData<List<WidgetFilterItem>> mFilterItems;
+    private MutableLiveData<List<WidgetPreviewItem>> mPreviewItems;
+    private MutableLiveData<ComponentName> mCreateActivityComponent;
 
     @Override
     protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
         session.spyStatic(AppWidgetManager.class);
-        session.spyStatic(Executors.class);
     }
 
     @Before
     public void setUp() throws Exception {
+        mMockViewModel = Mockito.mock(WidgetPickerViewModel.class);
+        mAppWidgetManager = Mockito.mock(AppWidgetManager.class);
+        mAppWidgetHost = Mockito.mock(AppWidgetHost.class);
+
+        mFilterItems = new MutableLiveData<>(new ArrayList<>());
+        mPreviewItems = new MutableLiveData<>(new ArrayList<>());
+        mCreateActivityComponent = new MutableLiveData<>(null);
+
+        when(mMockViewModel.getFilterItems()).thenReturn(mFilterItems);
+        when(mMockViewModel.getPreviewItems()).thenReturn(mPreviewItems);
+        when(mMockViewModel.getCreateActivityComponent()).thenReturn(mCreateActivityComponent);
+
         doReturn(mAppWidgetManager)
                 .when(() -> AppWidgetManager.getInstance(any()));
-        doReturn(MoreExecutors.newDirectExecutorService())
-                .when(() -> Executors.newSingleThreadExecutor());
+        when(mAppWidgetHost.allocateAppWidgetId()).thenReturn(100);
+        when(mAppWidgetManager.bindAppWidgetIdIfAllowed(anyInt(), any())).thenReturn(true);
+
+        // Stub getInstalledProviders to return a provider for our test component
+        AppWidgetProviderInfo providerInfo = new AppWidgetProviderInfo();
+        providerInfo.provider = new ComponentName("com.android.car.carlauncher.test",
+                "com.android.car.carlauncher.test.Provider");
+        providerInfo.configure = new ComponentName("com.android.car.carlauncher.test",
+                TestCreateWidgetActivity.class.getName());
+        when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(providerInfo));
+        when(mMockViewModel.getProviderForConfig(any())).thenReturn(providerInfo);
+
+        WidgetPickerActivity.sTestFactory = new ViewModelProvider.Factory() {
+            @NonNull
+            @Override
+            public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
+                return (T) mMockViewModel;
+            }
+        };
+        WidgetPickerActivity.sTestAppWidgetHost = mAppWidgetHost;
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        WidgetPickerActivity.sTestFactory = null;
+        WidgetPickerActivity.sTestAppWidgetHost = null;
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_WIDGETS)
+    @DisableFlags(Flags.FLAG_WIDGETS)
+    public void testActivityFinishesWhenFlagDisabled() {
+        try (ActivityScenario<WidgetPickerActivity> scenario =
+                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+            assertThat(scenario.getState()).isEqualTo(Lifecycle.State.DESTROYED);
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGETS)
     public void testLoadWidgetProviders() throws Exception {
-        AppWidgetProviderInfo info1 = new AppWidgetProviderInfo();
-        info1.provider = new ComponentName("com.pkg1", "com.pkg1.Provider");
-        info1.providerInfo = new ActivityInfo();
-        info1.providerInfo.applicationInfo = new ApplicationInfo();
-        when(mAppWidgetManager.getInstalledProviders()).thenReturn(Arrays.asList(info1));
+        WidgetFilterItem filterItem = new WidgetFilterItem("App 1", null, "com.pkg1");
+        mFilterItems.postValue(List.of(filterItem));
 
         try (ActivityScenario<WidgetPickerActivity> scenario =
                      ActivityScenario.launch(WidgetPickerActivity.class)) {
@@ -91,7 +146,65 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
                 RecyclerView.Adapter adapter = filterRecyclerView.getAdapter();
                 assertThat(adapter).isNotNull();
                 assertThat(adapter.getItemCount()).isEqualTo(1);
+
+                View createButton = activity.findViewById(R.id.create_button);
+                assertThat(createButton.getVisibility()).isEqualTo(View.GONE);
             });
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGETS)
+    public void testLoadWidgetProviders_filtersCustomWidget() throws Exception {
+        WidgetFilterItem filterItem = new WidgetFilterItem("App 1", null, "com.pkg1");
+        mFilterItems.postValue(List.of(filterItem));
+        mCreateActivityComponent.postValue(
+                new ComponentName("com.pkg.create", "com.pkg.create.CreateActivity"));
+
+        try (ActivityScenario<WidgetPickerActivity> scenario =
+                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+
+            scenario.onActivity(activity -> {
+                RecyclerView filterRecyclerView = activity.findViewById(R.id.widget_category_list);
+                RecyclerView.Adapter adapter = filterRecyclerView.getAdapter();
+                assertThat(adapter).isNotNull();
+                assertThat(adapter.getItemCount()).isEqualTo(1);
+
+                View createButton = activity.findViewById(R.id.create_button);
+                assertThat(createButton.getVisibility()).isEqualTo(View.VISIBLE);
+            });
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGETS)
+    public void testCreateButton_launchesActionCreate() throws Exception {
+        ComponentName createComponent = new ComponentName("com.android.car.carlauncher.test",
+                TestCreateWidgetActivity.class.getName());
+        mCreateActivityComponent.postValue(createComponent);
+
+        try (ActivityScenario<WidgetPickerActivity> scenario =
+                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+
+            Intents.init();
+            try {
+                scenario.onActivity(activity -> {
+                    View createButton = activity.findViewById(R.id.create_button);
+                    assertThat(createButton.getVisibility()).isEqualTo(View.VISIBLE);
+                    createButton.performClick();
+                    createButton.performClick();
+                });
+                Intents.intended(IntentMatchers.hasAction(WidgetConstants.ACTION_CREATE));
+                Intents.intended(IntentMatchers.hasComponent(createComponent));
+                Intents.intended(IntentMatchers.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 100));
+
+                Mockito.verify(mAppWidgetHost).allocateAppWidgetId();
+                Mockito.verify(mAppWidgetManager).bindAppWidgetIdIfAllowed(
+                        100, new ComponentName("com.android.car.carlauncher.test",
+                                "com.android.car.carlauncher.test.Provider"));
+            } finally {
+                Intents.release();
+            }
         }
     }
 }
