@@ -71,7 +71,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
      * Can contain either real CarAppWidgetHostView or PendingWidgetView placeholders.
      */
     private final Map<String, WidgetItem> mActiveWidgets = new HashMap<>();
-    private final WidgetItem mMediaCardItem = WidgetItem.createMediaCard();
+    private final WidgetItem mMediaCardItem = new WidgetItem.MediaCardItem();
+    private final WidgetItem mAddWidgetButtonItem = new WidgetItem.AddWidgetButtonItem();
 
     private final BaseWidgetManager.Callback mBindCallback = new BaseWidgetManager.Callback() {
         @Override
@@ -112,16 +113,14 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
         mAppWidgetManager = AppWidgetManager.getInstance(activity);
         mWidgetRepository = WidgetRepository.getInstance(activity);
 
-        mBindManager = new WidgetBindManager(mBindCallback);
-        mConfigManager = new WidgetConfigManager(mConfigCallback);
+        mBindManager = new WidgetBindManager(activity, mBindCallback);
+        mConfigManager = new WidgetConfigManager(activity, mConfigCallback);
 
         mWidgetWidth = (int) activity.getResources().getDimension(R.dimen.widget_width);
         mWidgetHeight = (int) activity.getResources().getDimension(R.dimen.widget_height);
 
         // Automatically wire up lifecycle and viewmodel observations
         activity.getLifecycle().addObserver(this);
-        activity.getLifecycle().addObserver(mBindManager);
-        activity.getLifecycle().addObserver(mConfigManager);
     }
 
     @VisibleForTesting
@@ -184,8 +183,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
 
         for (String configId : obsoleteConfigIds) {
             WidgetItem item = mActiveWidgets.remove(configId);
-            if (item != null && item.type() == WidgetItem.Type.WIDGET) {
-                mAppWidgetHost.deleteAppWidgetId(item.widgetId());
+            if (item instanceof WidgetItem.AppWidgetItem appWidget) {
+                mAppWidgetHost.deleteAppWidgetId(appWidget.widgetId());
             }
         }
     }
@@ -282,7 +281,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
             return;
         }
         hostView.bind(info, mWidgetWidth, mWidgetHeight);
-        mActiveWidgets.put(widgetConfigId, WidgetItem.createWidget(appWidgetId, hostView));
+        mActiveWidgets.put(widgetConfigId, new WidgetItem.AppWidgetItem(appWidgetId, hostView));
         if (mWidgetRepository.getWidgets() != null
                 && mWidgetRepository.getWidgets().getValue() != null) {
             publishOrderedItems(mWidgetRepository.getWidgets().getValue());
@@ -297,7 +296,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
         PendingWidgetView placeholder = new PendingWidgetView(mContext, appWidgetId, widgetConfigId,
                 info, state);
         placeholder.setOnClickListener(v -> handlePlaceholderClick(placeholder));
-        mActiveWidgets.put(widgetConfigId, WidgetItem.createWidget(appWidgetId, placeholder));
+        mActiveWidgets.put(widgetConfigId, new WidgetItem.AppWidgetItem(appWidgetId, placeholder));
         if (mWidgetRepository.getWidgets() != null
                 && mWidgetRepository.getWidgets().getValue() != null) {
             publishOrderedItems(mWidgetRepository.getWidgets().getValue());
@@ -337,6 +336,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
                 newList.add(item);
             }
         }
+        newList.add(mAddWidgetButtonItem);
         mAdapter.setItems(newList);
     }
 

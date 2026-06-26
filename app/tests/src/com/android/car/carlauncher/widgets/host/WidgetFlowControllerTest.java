@@ -98,12 +98,13 @@ public final class WidgetFlowControllerTest {
     }
 
     @Test
-    public void testSyncWidgets_withEmptyList_publishesOnlyMediaCard() {
+    public void testSyncWidgets_withEmptyList_publishesBaseItems() {
         mController.syncWidgets(Collections.emptyList());
 
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 1
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                list.size() == 2
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -122,11 +123,12 @@ public final class WidgetFlowControllerTest {
         verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(appWidgetId));
         verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 2
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
-                && list.get(1).type() == WidgetItem.Type.WIDGET
-                && list.get(1).widgetId() == appWidgetId
-                && list.get(1).widgetView() == mMockHostView
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.widgetId() == appWidgetId
+                && widget.widgetView() == mMockHostView
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -149,11 +151,12 @@ public final class WidgetFlowControllerTest {
         verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
         verify(mMockWidgetRepository).updateWidgetId(configId, newAppWidgetId);
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 2
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
-                && list.get(1).type() == WidgetItem.Type.WIDGET
-                && list.get(1).widgetId() == newAppWidgetId
-                && list.get(1).widgetView() == mMockHostView
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.widgetId() == newAppWidgetId
+                && widget.widgetView() == mMockHostView
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -175,13 +178,14 @@ public final class WidgetFlowControllerTest {
         verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
 
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 2
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
-                && list.get(1).type() == WidgetItem.Type.WIDGET
-                && list.get(1).widgetId() == newAppWidgetId
-                && list.get(1).widgetView() instanceof PendingWidgetView
-                && ((PendingWidgetView) list.get(1).widgetView()).getState()
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.widgetId() == newAppWidgetId
+                && widget.widgetView() instanceof PendingWidgetView
+                && ((PendingWidgetView) widget.widgetView()).getState()
                         == PendingWidgetView.State.NEEDS_BIND
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -207,13 +211,14 @@ public final class WidgetFlowControllerTest {
         verify(mMockConfigManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
 
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 2
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
-                && list.get(1).type() == WidgetItem.Type.WIDGET
-                && list.get(1).widgetId() == newAppWidgetId
-                && list.get(1).widgetView() instanceof PendingWidgetView
-                && ((PendingWidgetView) list.get(1).widgetView()).getState()
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.widgetId() == newAppWidgetId
+                && widget.widgetView() instanceof PendingWidgetView
+                && ((PendingWidgetView) widget.widgetView()).getState()
                         == PendingWidgetView.State.NEEDS_CONFIG
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -237,11 +242,12 @@ public final class WidgetFlowControllerTest {
         org.mockito.Mockito.verifyNoInteractions(mMockConfigManager);
         verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 2
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
-                && list.get(1).type() == WidgetItem.Type.WIDGET
-                && list.get(1).widgetId() == appWidgetId
-                && list.get(1).widgetView() == mMockHostView
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.widgetId() == appWidgetId
+                && widget.widgetView() == mMockHostView
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -262,8 +268,9 @@ public final class WidgetFlowControllerTest {
 
         verify(mMockAppWidgetHost).deleteAppWidgetId(appWidgetId1);
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 1
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                list.size() == 2
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 
@@ -320,8 +327,9 @@ public final class WidgetFlowControllerTest {
 
         // Verify UI is immediately refreshed and placeholder is dropped
         verify(mMockAdapter).setItems(argThat(list ->
-                list.size() == 1
-                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                list.size() == 2
+                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
 }

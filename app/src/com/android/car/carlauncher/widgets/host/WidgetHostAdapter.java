@@ -37,20 +37,32 @@ import java.util.List;
 public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private static final int TYPE_MEDIA_CARD = 0;
     private static final int TYPE_WIDGET = 1;
+    private static final int TYPE_ADD_WIDGET_BUTTON = 2;
+
+
+    /** Listener for "Add Widget" button clicks. */
+    public interface OnAddWidgetClickListener {
+        /** Called when the "Add Widget" button is clicked. */
+        void onAddWidgetClick();
+    }
 
     private final Context mContext;
     private final HomeCardManager mHomeCardManager;
     private final WidgetsDiffer mDiffer;
+    private final OnAddWidgetClickListener mAddWidgetClickListener;
 
-    public WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager) {
-        this(context, homeCardManager, null);
+    public WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager,
+            @NonNull OnAddWidgetClickListener addWidgetClickListener) {
+        this(context, homeCardManager, addWidgetClickListener, null);
     }
 
     @VisibleForTesting
     WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager,
+            @NonNull OnAddWidgetClickListener addWidgetClickListener,
             WidgetsDiffer differ) {
         mContext = context;
         mHomeCardManager = homeCardManager;
+        mAddWidgetClickListener = addWidgetClickListener;
         mDiffer = (differ != null) ? differ : new WidgetsDiffer(this);
     }
 
@@ -68,8 +80,15 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     @Override
     public int getItemViewType(int position) {
-        return mDiffer.getCurrentList().get(position).type() == WidgetItem.Type.MEDIA_CARD
-                ? TYPE_MEDIA_CARD : TYPE_WIDGET;
+        WidgetItem item = mDiffer.getCurrentList().get(position);
+        if (item instanceof WidgetItem.MediaCardItem) {
+            return TYPE_MEDIA_CARD;
+        } else if (item instanceof WidgetItem.AddWidgetButtonItem) {
+            return TYPE_ADD_WIDGET_BUTTON;
+        } else if (item instanceof WidgetItem.AppWidgetItem) {
+            return TYPE_WIDGET;
+        }
+        throw new IllegalArgumentException("Unknown item type: " + item.getClass().getName());
     }
 
     @NonNull
@@ -79,6 +98,9 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         if (viewType == TYPE_MEDIA_CARD) {
             View view = inflater.inflate(R.layout.control_bar_container, parent, false);
             return new MediaCardViewHolder(view);
+        } else if (viewType == TYPE_ADD_WIDGET_BUTTON) {
+            View view = inflater.inflate(R.layout.widget_add_button_item, parent, false);
+            return new AddWidgetViewHolder(view);
         } else {
             View view = inflater.inflate(R.layout.widget_container_item, parent, false);
             return new WidgetViewHolder(view);
@@ -87,10 +109,16 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        if (getItemViewType(position) == TYPE_WIDGET) {
-            WidgetItem item = mDiffer.getCurrentList().get(position);
+        WidgetItem item = mDiffer.getCurrentList().get(position);
+        if (item instanceof WidgetItem.AppWidgetItem appWidget) {
             WidgetViewHolder widgetHolder = (WidgetViewHolder) holder;
-            widgetHolder.bind(item.widgetView());
+            widgetHolder.bind(appWidget.widgetView());
+        } else if (item instanceof WidgetItem.AddWidgetButtonItem) {
+            holder.itemView.setOnClickListener(v -> {
+                if (mAddWidgetClickListener != null) {
+                    mAddWidgetClickListener.onAddWidgetClick();
+                }
+            });
         }
     }
 
@@ -118,5 +146,15 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         MediaCardViewHolder mediaHolder = (MediaCardViewHolder) holder;
         mediaHolder.setInitialized(false);
         mHomeCardManager.unbindContainer();
+    }
+
+    /**
+     * ViewHolder for the Add Widget button.
+     */
+    @VisibleForTesting
+    static class AddWidgetViewHolder extends RecyclerView.ViewHolder {
+        AddWidgetViewHolder(@NonNull View itemView) {
+            super(itemView);
+        }
     }
 }

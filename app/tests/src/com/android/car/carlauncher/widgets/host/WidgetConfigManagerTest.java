@@ -25,6 +25,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Intent;
 
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Before;
@@ -38,7 +39,8 @@ public class WidgetConfigManagerTest {
 
     @Before
     public void setUp() {
-        mManager = new WidgetConfigManager(mock(BaseWidgetManager.Callback.class));
+        mManager = new WidgetConfigManager(ApplicationProvider.getApplicationContext(),
+                mock(BaseWidgetManager.Callback.class));
 
         mInfo = new AppWidgetProviderInfo();
         mInfo.provider = new ComponentName("com.android.car.carlauncher", "FakeProvider");

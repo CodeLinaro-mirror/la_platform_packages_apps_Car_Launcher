@@ -21,6 +21,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
 import android.util.Log;
 import android.view.ViewTreeObserver;
 
@@ -36,6 +39,8 @@ import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
+import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
+import com.android.car.carlauncher.widgets.picker.WidgetPickerActivity;
 
 import java.util.List;
 
@@ -67,6 +72,16 @@ public class WidgetHostActivity extends AppCompatActivity {
     private RecyclerView mRecyclerView;
     private WidgetHostAdapter mAdapter;
 
+    private final ResultReceiver mPickerReceiver =
+            new ResultReceiver(new Handler(Looper.getMainLooper())) {
+                @Override
+                protected void onReceiveResult(int resultCode, Bundle resultData) {
+                    if (DEBUG) {
+                        Log.d(TAG, "Picker result received via trampoline: " + resultCode);
+                    }
+                }
+            };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -83,7 +98,7 @@ public class WidgetHostActivity extends AppCompatActivity {
 
         // Initialize UI elements and RecyclerView
         mRecyclerView = findViewById(R.id.widget_recycler_view);
-        mAdapter = new WidgetHostAdapter(this, mHomeCardManager);
+        mAdapter = new WidgetHostAdapter(this, mHomeCardManager, this::launchWidgetPicker);
         mRecyclerView.setAdapter(mAdapter);
 
         if (Flags.widgets()) {
@@ -111,7 +126,7 @@ public class WidgetHostActivity extends AppCompatActivity {
                         }
                     });
         } else {
-            mAdapter.setItems(List.of(WidgetItem.createMediaCard()));
+            mAdapter.setItems(List.of(new WidgetItem.MediaCardItem()));
         }
     }
 
@@ -136,5 +151,13 @@ public class WidgetHostActivity extends AppCompatActivity {
     @VisibleForTesting
     WidgetHostViewModel acquireViewModel() {
         return new ViewModelProvider(this).get(WidgetHostViewModel.class);
+    }
+
+    private void launchWidgetPicker() {
+        Intent pickerIntent = new Intent(this, WidgetPickerActivity.class);
+        Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
+                this, pickerIntent, mPickerReceiver);
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(trampolineIntent);
     }
 }
