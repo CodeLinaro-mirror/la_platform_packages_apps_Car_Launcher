@@ -89,4 +89,10 @@
     <string name="widget_placeholder_title">Widget Setup Required</string>
     <string name="widget_placeholder_icon_desc">Widget setup required icon</string>
     <string name="add_widget_text">Add Widget</string>
+
+    <!-- Widget Pinning Dialog Strings -->
+    <string name="widget_pinning_dialog_title">Pin widget to Home?</string>
+    <string name="widget_pinning_dialog_text">Do you want to add %1$s (from %2$s) to your home screen?</string>
+    <string name="widget_pinning_dialog_add">Add</string>
+    <string name="widget_pinning_dialog_cancel">Cancel</string>
 </resources>

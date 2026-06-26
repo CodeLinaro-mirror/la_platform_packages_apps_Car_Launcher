@@ -20,6 +20,7 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
@@ -80,11 +81,21 @@ public class WidgetRepository {
     }
 
     /**
+     * Adds a newly pinned widget configuration.
+     */
+    public synchronized void addPinnedWidget(@NonNull ComponentName provider, int appWidgetId) {
+        String id = UUID.randomUUID().toString();
+        mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
+                id, provider, appWidgetId));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+    }
+
+    /**
      * Removes a widget configuration.
      */
     public synchronized void removeWidget(@NonNull String configId) {
         if (mWidgetIdToConfigMap.remove(configId) != null) {
-            mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+            setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
             saveWidgetsToStorage();
         }
     }
@@ -103,7 +114,7 @@ public class WidgetRepository {
         String id = UUID.randomUUID().toString();
         mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
                 id, provider, appWidgetId));
-        mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
         saveWidgetsToStorage();
     }
 
@@ -115,7 +126,7 @@ public class WidgetRepository {
         if (config != null) {
             mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(
                     config.id(), config.provider(), appWidgetId));
-            mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+            setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
             saveWidgetsToStorage();
         }
     }
@@ -133,7 +144,7 @@ public class WidgetRepository {
                         id, componentName, AppWidgetManager.INVALID_APPWIDGET_ID));
             }
         }
-        mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
         saveWidgetsToStorage();
     }
 
@@ -149,7 +160,7 @@ public class WidgetRepository {
                 .map(this::deserialize)
                 .filter(Objects::nonNull)
                 .forEach(config -> mWidgetIdToConfigMap.put(config.id(), config));
-        mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
     }
 
     private synchronized void saveWidgetsToStorage() {
@@ -186,5 +197,13 @@ public class WidgetRepository {
     @VisibleForTesting
     public static synchronized void resetInstance() {
         sInstance = null;
+    }
+
+    private void setWidgetsValue(List<WidgetConfiguration> value) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            mWidgets.setValue(value);
+        } else {
+            mWidgets.postValue(value);
+        }
     }
 }
