@@ -16,61 +16,121 @@
 
 package com.android.car.carlauncher;
 
-import static com.google.common.truth.Truth.assertThat;
+import static org.junit.Assert.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
+import android.car.Car;
+import android.car.media.CarMediaManager;
+import android.car.test.mocks.AbstractExtendedMockitoTestCase;
+import android.platform.test.flag.junit.SetFlagsRule;
 
+import androidx.annotation.NonNull;
+import androidx.lifecycle.MutableLiveData;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.widgets.WidgetConfiguration;
+import com.android.car.carlauncher.widgets.host.WidgetFlowController;
+import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
+
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+
+import java.util.Collections;
+import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
-public final class WidgetHostActivityTest {
+public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCase {
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
+    @Mock
+    private Car mMockCar;
+    @Mock
+    private CarMediaManager mMockCarMediaManager;
+
+    // Static mocks to be injected into our TestWidgetHostActivity subclass
+    public static WidgetFlowController sMockController;
+    public static WidgetHostViewModel sMockViewModel;
+    private static MutableLiveData<List<WidgetConfiguration>> sActiveWidgetsLiveData;
+
+    @Override
+    protected void onSessionBuilder(@NonNull CustomMockitoSessionBuilder builder) {
+        builder.mockStatic(Car.class);
+    }
+
+    @Before
+    public void setUp() {
+        MockitoAnnotations.initMocks(this);
+        mSetFlagsRule.enableFlags(Flags.FLAG_WIDGETS);
+        when(Car.createCar(any())).thenReturn(mMockCar);
+        when(mMockCar.getCarManager(Car.CAR_MEDIA_SERVICE)).thenReturn(mMockCarMediaManager);
+
+        // Initialize mocks and live data for each test run
+        sMockController = mock(WidgetFlowController.class);
+        sMockViewModel = mock(WidgetHostViewModel.class);
+        sActiveWidgetsLiveData = new MutableLiveData<>();
+        when(sMockViewModel.getActiveWidgets()).thenReturn(sActiveWidgetsLiveData);
+    }
 
     @Test
-    public void testAddWidgetView_addsToContainer() {
-        int widgetId = 99;
-        int index = 0;
-        try (ActivityScenario<WidgetHostActivity> scenario =
-                     ActivityScenario.launch(WidgetHostActivity.class)) {
-            scenario.onActivity(activity -> {
-                LinearLayout container = activity.findViewById(R.id.widget_container);
-                int initialChildCount = container.getChildCount();
+    public void testSyncWidgets_calledOnActiveWidgetsUpdate() {
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
 
-                View dummyView = new View(activity);
-                activity.addWidgetView(widgetId, dummyView, index);
+            assertNotNull(sMockController);
+            assertNotNull(sMockViewModel);
 
-                assertThat(container.getChildCount()).isEqualTo(initialChildCount + 1);
-                FrameLayout addedContainer = (FrameLayout) container.getChildAt(index);
-                assertThat(addedContainer.getChildCount()).isEqualTo(1);
-                assertThat(addedContainer.getChildAt(0)).isEqualTo(dummyView);
-            });
+            // Simulate an update from the ViewModel's active widgets LiveData
+            List<WidgetConfiguration> widgets = Collections.emptyList();
+            scenario.onActivity(activity -> sActiveWidgetsLiveData.setValue(widgets));
+
+            // Verify that the controller's syncWidgets was called with the update
+            verify(sMockController).syncWidgets(widgets);
         }
     }
 
     @Test
-    public void testRemoveWidgetView_removesFromContainer() {
-        int widgetId = 99;
-        int index = 0;
-        try (ActivityScenario<WidgetHostActivity> scenario =
-                     ActivityScenario.launch(WidgetHostActivity.class)) {
+    public void testSetLayoutComplete_calledOnGlobalLayout() {
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+
+            assertNotNull(sMockViewModel);
+
+            // Trigger a global layout pass on the RecyclerView
             scenario.onActivity(activity -> {
-                LinearLayout container = activity.findViewById(R.id.widget_container);
-                View dummyView = new View(activity);
-
-                activity.addWidgetView(widgetId, dummyView, index);
-
-                int childCountAfterAdd = container.getChildCount();
-
-                int removedIndex = activity.removeWidgetView(view -> view == dummyView);
-
-                assertThat(removedIndex).isEqualTo(index);
-                assertThat(container.getChildCount()).isEqualTo(childCountAfterAdd - 1);
+                RecyclerView recyclerView = activity.findViewById(R.id.widget_recycler_view);
+                recyclerView.getViewTreeObserver().dispatchOnGlobalLayout();
             });
+
+            // Verify that the ViewModel was notified that layout is complete
+            verify(sMockViewModel).setLayoutComplete(true);
+        }
+    }
+
+    /**
+     * Test subclass of WidgetHostActivity that overrides the dependency creation methods
+     * to return our pre-configured mock instances. Must be public static so that the
+     * Android framework can instantiate it.
+     */
+    public static class TestWidgetHostActivity extends WidgetHostActivity {
+        @Override
+        protected WidgetFlowController createWidgetFlowController() {
+            return sMockController;
+        }
+
+        @Override
+        protected WidgetHostViewModel acquireViewModel() {
+            return sMockViewModel;
         }
     }
 }

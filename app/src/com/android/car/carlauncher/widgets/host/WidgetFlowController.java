@@ -34,6 +34,7 @@ import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +56,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
     private final Context mContext;
-    private final WidgetHostViewDelegate mDelegate;
+    private final WidgetHostAdapter mAdapter;
     private final CarAppWidgetHost mAppWidgetHost;
     private final AppWidgetManager mAppWidgetManager;
     private final WidgetRepository mWidgetRepository;
@@ -64,30 +65,24 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
     private final int mWidgetHeight;
 
     /**
-     * An in-memory cache mapping active AppWidget IDs to their resolved
-     * {@link AppWidgetProviderInfo}. This prevents redundant system IPC calls.
+     * Cache of active WidgetItems mapped by their configuration ID.
      */
-    private final Map<Integer, AppWidgetProviderInfo> mAppWidgetIdToInfoMap = new HashMap<>();
+    private final Map<String, WidgetItem> mActiveWidgets = new HashMap<>();
+    private final WidgetItem mMediaCardItem = WidgetItem.createMediaCard();
 
-    /**
-     * Cache used to track the binding state of each widget configuration, enabling
-     * detection of structural layout changes.
-     */
-    private final Map<String, Integer> mConfigIdToAppWidgetIdMap = new HashMap<>();
-
-    public WidgetFlowController(FragmentActivity activity, WidgetHostViewDelegate delegate,
+    public WidgetFlowController(FragmentActivity activity, WidgetHostAdapter adapter,
             CarAppWidgetHost appWidgetHost) {
-        this(activity.getApplicationContext(), delegate, appWidgetHost,
+        this(activity, adapter, appWidgetHost,
                 AppWidgetManager.getInstance(activity),
                 WidgetRepository.getInstance(activity));
     }
 
     @VisibleForTesting
-    WidgetFlowController(Context context, WidgetHostViewDelegate delegate,
+    WidgetFlowController(Context context, WidgetHostAdapter adapter,
             CarAppWidgetHost appWidgetHost, AppWidgetManager appWidgetManager,
             WidgetRepository widgetRepository) {
         mContext = context;
-        mDelegate = delegate;
+        mAdapter = adapter;
         mAppWidgetManager = appWidgetManager;
         mWidgetRepository = widgetRepository;
         mAppWidgetHost = appWidgetHost;
@@ -108,7 +103,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
 
     @Override
     public void onDestroy(@NonNull LifecycleOwner owner) {
-        mAppWidgetIdToInfoMap.clear();
+        mActiveWidgets.clear();
         owner.getLifecycle().removeObserver(this);
     }
 
@@ -117,153 +112,106 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
      * Obsolete widgets not present in the new configuration list will be removed,
      * and missing widgets will be bound and loaded.
      *
-     * @param widgetConfigurations the updated list of widget configurations to display.
+     * @param newConfigs the updated list of widget configurations to display.
      */
-    public void syncWidgets(List<WidgetConfiguration> widgetConfigurations) {
-        if (!hasLayoutChanged(widgetConfigurations)) {
-            if (DEBUG) {
-                Log.d(TAG, "Sync widgets skipped; layout has not changed structurally.");
-            }
-            return;
-        }
-        removeObsoleteWidgets(widgetConfigurations);
-        processWidgets(widgetConfigurations);
+    public void syncWidgets(List<WidgetConfiguration> newConfigs) {
+        removeObsoleteWidgets(newConfigs);
+        processAndAllocateNewWidgets(newConfigs);
+        publishOrderedItems(newConfigs);
     }
 
     /**
-     * Iterates over widget configurations, allocates widget IDs for new ones, and
-     * initiates loading/binding logic.
-     *
-     * @param widgetConfigurations the list of configurations to process.
+     * Identifies and removes active widgets that are no longer requested.
      */
-    private void processWidgets(List<WidgetConfiguration> widgetConfigurations) {
+    private void removeObsoleteWidgets(List<WidgetConfiguration> newConfigs) {
+        Set<String> newConfigIds = newConfigs.stream()
+                .map(WidgetConfiguration::id)
+                .collect(Collectors.toSet());
+
+        Set<String> obsoleteConfigIds = mActiveWidgets.keySet().stream()
+                .filter(id -> !newConfigIds.contains(id))
+                .collect(Collectors.toSet());
+
+        for (String configId : obsoleteConfigIds) {
+            WidgetItem item = mActiveWidgets.remove(configId);
+            if (item != null && item.type() == WidgetItem.Type.WIDGET) {
+                mAppWidgetHost.deleteAppWidgetId(item.widgetId());
+            }
+        }
+    }
+
+    /**
+     * Processes new configurations, allocating and binding system resources for any new widgets.
+     */
+    private void processAndAllocateNewWidgets(List<WidgetConfiguration> newConfigs) {
         Map<ComponentName, AppWidgetProviderInfo> providerCmpToInfoMap = getInstalledProviders();
 
-        for (WidgetConfiguration widgetConfiguration : widgetConfigurations) {
-            ComponentName configProviderCmp = widgetConfiguration.provider();
-            AppWidgetProviderInfo info = providerCmpToInfoMap.get(configProviderCmp);
+        for (WidgetConfiguration config : newConfigs) {
+            if (mActiveWidgets.containsKey(config.id())) {
+                continue;
+            }
+            ComponentName providerCmp = config.provider();
+            AppWidgetProviderInfo info = providerCmpToInfoMap.get(providerCmp);
             if (info == null) {
-                Log.e(TAG, "AppWidget not found for provider component: " + configProviderCmp);
+                Log.e(TAG, "AppWidget not found for provider component: " + providerCmp);
                 continue;
             }
 
-            int appWidgetId = widgetConfiguration.appWidgetId();
+            int appWidgetId = config.appWidgetId();
             boolean isNewWidget = (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID);
-            if (DEBUG) {
-                Log.d(TAG, "processWidgets: configId=" + widgetConfiguration.id()
-                        + ", configAppWidgetId=" + appWidgetId + ", isNewWidget=" + isNewWidget);
-            }
             if (isNewWidget) {
                 appWidgetId = mAppWidgetHost.allocateAppWidgetId();
-                if (DEBUG) {
-                    Log.d(TAG, "processWidgets: Allocated new widgetId=" + appWidgetId);
+            }
+
+            AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
+            boolean isAlreadyBound = boundInfo != null && boundInfo.provider.equals(info.provider);
+            if (!isAlreadyBound) {
+                boolean isBound = mAppWidgetManager.bindAppWidgetIdIfAllowed(
+                        appWidgetId, info.provider);
+                if (!isBound) {
+                    if (DEBUG) {
+                        Log.d(TAG, "Widget bind not allowed; dropping request for ID: "
+                                + appWidgetId);
+                    }
+                    continue;
                 }
             }
 
-            mConfigIdToAppWidgetIdMap.put(widgetConfiguration.id(), appWidgetId);
-
-            if (isNewWidget || !mAppWidgetIdToInfoMap.containsKey(appWidgetId)) {
-                mAppWidgetIdToInfoMap.put(appWidgetId, info);
-                setupNewWidget(appWidgetId, info, widgetConfiguration.id());
-            }
-        }
-    }
-
-    /**
-     * Attempts to load or bind a widget. If the widget is already bound, it proceeds directly to
-     * layout rendering. If binding permission is missing, it triggers the binder flow.
-     *
-     * @param appWidgetId the system-allocated widget ID.
-     * @param info        metadata of the widget provider.
-     * @param widgetConfigId    the configuration ID associated with the widget.
-     */
-    private void setupNewWidget(int appWidgetId, AppWidgetProviderInfo info,
-            String widgetConfigId) {
-        AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
-        boolean isAlreadyBound = boundInfo != null && boundInfo.provider.equals(info.provider);
-
-        if (!isAlreadyBound) {
-            boolean isBound = mAppWidgetManager.bindAppWidgetIdIfAllowed(
-                    appWidgetId, info.provider);
-            if (!isBound) {
+            if (info.configure != null) {
                 if (DEBUG) {
-                    Log.d(TAG, "Widget bind not allowed; dropping request for ID: "
+                    Log.d(TAG, "Widget requires configuration; dropping request for ID: "
                             + appWidgetId);
                 }
-                // TODO: b/526671289 - Add support for binding widgets in follow-up CLs.
-                return;
+                continue;
             }
-        }
 
-        if (info.configure != null) {
-            if (DEBUG) {
-                Log.d(TAG, "Widget requires configuration; dropping request for ID: "
-                        + appWidgetId);
+            if (isNewWidget) {
+                mWidgetRepository.updateWidgetId(config.id(), appWidgetId);
             }
-            // TODO: b/526671289 - Add support for configuring widgets in follow-up CLs.
-            return;
-        }
 
-        mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
-        inflateAndRenderHostView(appWidgetId, info);
-    }
-
-    /**
-     * Inflates the host view for the widget, binds context layout dimensions, and
-     * registers it with the view delegate.
-     *
-     * @param appWidgetId the system-allocated widget ID.
-     * @param info        metadata of the widget provider.
-     */
-    private void inflateAndRenderHostView(int appWidgetId, AppWidgetProviderInfo info) {
-        int index = mDelegate.removeWidgetView(view ->
-                view instanceof CarAppWidgetHostView
-                        && ((CarAppWidgetHostView) view).getAppWidgetId() == appWidgetId
-        );
-
-        CarAppWidgetHostView hostView = (CarAppWidgetHostView) mAppWidgetHost.createView(
-                mContext, appWidgetId, info);
-        if (hostView == null) {
-            if (DEBUG) {
-                Log.e(TAG, "AppWidgetHostView is null; with ID: " + appWidgetId
-                        + " from provider: " + info.provider);
+            CarAppWidgetHostView hostView = (CarAppWidgetHostView) mAppWidgetHost.createView(
+                    mContext, appWidgetId, info);
+            if (hostView != null) {
+                hostView.bind(info, mWidgetWidth, mWidgetHeight);
+                mActiveWidgets.put(config.id(), WidgetItem.createWidget(appWidgetId, hostView));
             }
-            return;
-        }
-        hostView.bind(info, mWidgetWidth, mWidgetHeight);
-        mDelegate.addWidgetView(appWidgetId, hostView, index);
-        if (DEBUG) {
-            Log.d(TAG, "Added widget with ID: " + appWidgetId + " from provider: " + info.provider
-                    + " at index: " + index);
         }
     }
 
     /**
-     * Compares the current active widgets in host views with the list of requested configuration,
-     * and deletes any widgets that are no longer requested.
-     *
-     * @param activeConfigs the list of widget configurations that are active.
+     * Builds a unified, ordered list of active WidgetItems and publishes it to the adapter.
      */
-    private void removeObsoleteWidgets(List<WidgetConfiguration> activeConfigs) {
-        Set<String> activeConfigIds = activeConfigs.stream()
-                .map(WidgetConfiguration::id)
-                .collect(Collectors.toSet());
-        mConfigIdToAppWidgetIdMap.keySet().retainAll(activeConfigIds);
-
-        Set<Integer> activeAppWidgetIds = activeConfigs.stream()
-                .map(WidgetConfiguration::appWidgetId)
-                .filter(id -> id != AppWidgetManager.INVALID_APPWIDGET_ID)
-                .collect(Collectors.toSet());
-        Set<Integer> appWidgetIdsToRemove = mAppWidgetIdToInfoMap.keySet().stream()
-                .filter(appWidgetId -> !activeAppWidgetIds.contains(appWidgetId))
-                .collect(Collectors.toSet());
-        for (int appWidgetId : appWidgetIdsToRemove) {
-            mAppWidgetHost.deleteAppWidgetId(appWidgetId);
-            mAppWidgetIdToInfoMap.remove(appWidgetId);
-            mDelegate.removeWidgetView(view ->
-                    view instanceof CarAppWidgetHostView
-                            && ((CarAppWidgetHostView) view).getAppWidgetId() == appWidgetId);
+    private void publishOrderedItems(List<WidgetConfiguration> newConfigs) {
+        List<WidgetItem> newList = new ArrayList<>();
+        newList.add(mMediaCardItem);
+        for (WidgetConfiguration config : newConfigs) {
+            WidgetItem item = mActiveWidgets.get(config.id());
+            if (item != null) {
+                newList.add(item);
+            }
         }
+
+        mAdapter.setItems(newList);
     }
 
     private Map<ComponentName, AppWidgetProviderInfo> getInstalledProviders() {
@@ -273,23 +221,5 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
             providerCmpToInfoMap.put(provider.provider, provider);
         }
         return providerCmpToInfoMap;
-    }
-
-    private boolean hasLayoutChanged(List<WidgetConfiguration> newConfigs) {
-        if (newConfigs.size() != mConfigIdToAppWidgetIdMap.size()) {
-            return true;
-        }
-        for (WidgetConfiguration config : newConfigs) {
-            Integer activeAppWidgetId = mConfigIdToAppWidgetIdMap.get(config.id());
-            if (activeAppWidgetId == null) {
-                return true;
-            }
-            int incomingAppWidgetId = config.appWidgetId();
-            if (incomingAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID
-                    && incomingAppWidgetId != activeAppWidgetId) {
-                return true;
-            }
-        }
-        return false;
     }
 }

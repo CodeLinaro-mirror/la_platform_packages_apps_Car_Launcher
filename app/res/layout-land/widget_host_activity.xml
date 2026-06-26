@@ -14,26 +14,12 @@
   See the License for the specific language governing permissions and
   limitations under the License.
   -->
-<com.android.car.carlauncher.ui.SnappingHorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/scroll_view"
+<androidx.recyclerview.widget.RecyclerView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/widget_recycler_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
-
-    <LinearLayout
-        android:id="@+id/widget_container"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:divider="@drawable/widget_divider"
-        android:showDividers="middle">
-
-        <include layout="@layout/control_bar_container"
-            android:id="@+id/home_card_container"
-            android:layout_width="@dimen/widget_media_card_size"
-            android:layout_height="match_parent"
-            />
-
-    </LinearLayout>
-
-</com.android.car.carlauncher.ui.SnappingHorizontalScrollView>
+    android:scrollbars="horizontal"
+    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+    android:orientation="horizontal" />

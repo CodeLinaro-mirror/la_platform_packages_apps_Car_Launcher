@@ -22,8 +22,11 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.annotation.NonNull;
 import androidx.collection.ArraySet;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -45,17 +48,66 @@ public class HomeCardManager {
     private static final String TAG = "HomeCardManager";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
-    private Set<HomeCardModule> mHomeCardModules;
+    private final Set<HomeCardModule> mHomeCardModules;
+    private final FragmentManager mFragmentManager;
+    private final FlexibleControlBarFragment mFlexibleControlBarFragment;
+
+    public HomeCardManager(FragmentActivity activity) {
+        mFragmentManager = activity.getSupportFragmentManager();
+        registerRouters(activity);
+        if (!Flags.flexibleControlBar()) {
+            mHomeCardModules = getHomeCardModules(activity);
+            mFlexibleControlBarFragment = null;
+        } else {
+            mHomeCardModules = Set.of();
+            mFlexibleControlBarFragment = new FlexibleControlBarFragment();
+        }
+    }
 
     /**
-     * Initializes and displays the home cards.
-     *
-     * @param activity The hosting activity.
-     * @param cardContainer The container view for the cards.
+     * Binds the manager to the provided view container, performing fragment transactions.
+     * Call this when the ViewHolder's view is attached to the window.
      */
-    public void initialize(FragmentActivity activity, ViewGroup cardContainer) {
-        updateCards(activity, cardContainer);
-        registerRouters(activity);
+    public void bindContainer(@NonNull ViewGroup cardContainer) {
+        View bottomCard = cardContainer.findViewById(R.id.bottom_card);
+        FragmentTransaction transaction = mFragmentManager.beginTransaction();
+
+        if (Flags.flexibleControlBar()) {
+            transaction.replace(R.id.bottom_card, mFlexibleControlBarFragment);
+            // Ensure Card Containers are visible
+            bottomCard.setVisibility(View.VISIBLE);
+            cardContainer.setVisibility(View.VISIBLE);
+            transaction.commitNowAllowingStateLoss();
+            return;
+        }
+
+        // legacy setup:
+        boolean hasBottomCard = mHomeCardModules.stream().peek(cardModule -> {
+            if (cardModule.getCardResId() == R.id.top_card) {
+                Log.e(TAG, "Top card is not supported in widget host.");
+            }
+        }).anyMatch(cardModule -> cardModule.getCardResId() == R.id.bottom_card);
+
+        bottomCard.setVisibility(hasBottomCard ? View.VISIBLE : View.GONE);
+        cardContainer.setVisibility(hasBottomCard ? View.VISIBLE : View.GONE);
+
+        for (HomeCardModule cardModule : mHomeCardModules) {
+            transaction.replace(cardModule.getCardResId(), cardModule.getCardView().getFragment());
+        }
+        transaction.commitNowAllowingStateLoss();
+    }
+
+    /**
+     * Unbinds the manager from the container, cleaning up active fragments.
+     * Call this when the ViewHolder's view is detached from the window.
+     */
+    public void unbindContainer() {
+        Fragment fragment = mFragmentManager.findFragmentById(R.id.bottom_card);
+        if (fragment != null) {
+            mFragmentManager.beginTransaction()
+                    .remove(fragment)
+                    .commitNowAllowingStateLoss();
+        }
     }
 
     private void registerRouters(FragmentActivity activity) {
@@ -82,47 +134,6 @@ public class HomeCardManager {
         };
         MediaLaunchRouter.getInstance().registerMediaLaunchHandler(mediaLaunchHandler);
         InCallIntentRouter.getInstance().registerInCallIntentHandler(intentHandler);
-    }
-
-    private void updateCards(FragmentActivity activity, ViewGroup cardContainer) {
-        View bottomCard = activity.findViewById(R.id.bottom_card);
-        FragmentTransaction transaction = activity.getSupportFragmentManager().beginTransaction();
-
-        if (Flags.flexibleControlBar()) {
-            transaction.replace(R.id.bottom_card, new FlexibleControlBarFragment());
-            // Ensure Card Containers are visible
-            if (bottomCard != null) {
-                bottomCard.setVisibility(View.VISIBLE);
-            }
-            if (cardContainer != null) {
-                cardContainer.setVisibility(View.VISIBLE);
-            }
-            transaction.commitNow();
-            return;
-        }
-
-        // legacy setup:
-        if (mHomeCardModules == null) {
-            mHomeCardModules = getHomeCardModules(activity);
-        }
-
-        boolean hasBottomCard = mHomeCardModules.stream().peek(cardModule -> {
-            if (cardModule.getCardResId() == R.id.top_card) {
-                Log.e(TAG, "Top card is not supported in widget host.");
-            }
-        }).anyMatch(cardModule -> cardModule.getCardResId() == R.id.bottom_card);
-
-        if (bottomCard != null) {
-            bottomCard.setVisibility(hasBottomCard ? View.VISIBLE : View.GONE);
-        }
-        if (cardContainer != null) {
-            cardContainer.setVisibility(hasBottomCard ? View.VISIBLE : View.GONE);
-        }
-
-        for (HomeCardModule cardModule : mHomeCardModules) {
-            transaction.replace(cardModule.getCardResId(), cardModule.getCardView().getFragment());
-        }
-        transaction.commitNow();
     }
 
     private Set<HomeCardModule> getHomeCardModules(FragmentActivity activity) {

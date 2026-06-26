@@ -34,7 +34,7 @@
             android:textColor="?oemColorOnSurface"
             android:textSize="18sp"
             android:textStyle="bold"
-            android:text="Control Bar" />
+            android:text="@string/control_bar_placeholder_title" />
 
         <TextView
             android:id="@+id/size_text_view"
@@ -44,7 +44,7 @@
             android:gravity="center"
             android:textColor="?oemColorOnSurfaceVariant"
             android:textSize="14sp"
-            android:text="Initializing size..." />
+            android:text="@string/control_bar_placeholder_initializing" />
 
     </LinearLayout>
 </FrameLayout>

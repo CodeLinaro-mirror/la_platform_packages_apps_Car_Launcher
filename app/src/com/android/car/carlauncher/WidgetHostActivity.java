@@ -22,30 +22,27 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
-import com.android.car.carlauncher.widgets.host.WidgetHostViewDelegate;
+import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
+import com.android.car.carlauncher.widgets.host.WidgetItem;
 
-import java.util.function.Predicate;
+import java.util.List;
 
 /**
  * Launcher activity that shows the control bar fragment & a list of app widgets.
- * Implements WidgetHostViewDelegate to handle UI layout and presentation.
  */
-public class WidgetHostActivity extends AppCompatActivity implements WidgetHostViewDelegate {
+public class WidgetHostActivity extends AppCompatActivity {
     private static final String TAG = "WidgetHostActivity";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
@@ -66,8 +63,9 @@ public class WidgetHostActivity extends AppCompatActivity implements WidgetHostV
     private WidgetFlowController mWidgetFlowController;
     private CarAppWidgetHost mCarAppWidgetHost;
 
-    private LinearLayout mWidgetContainer;
-    private ViewGroup mHomeCardContainer;
+    // UI elements and dimensions
+    private RecyclerView mRecyclerView;
+    private WidgetHostAdapter mAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,30 +78,32 @@ public class WidgetHostActivity extends AppCompatActivity implements WidgetHostV
         getTheme().applyStyle(R.style.CarLauncherActivityThemeOverlay, true);
         setContentView(R.layout.widget_host_activity);
 
-        mWidgetContainer = findViewById(R.id.widget_container);
-        mHomeCardContainer = findViewById(R.id.home_card_container);
+        // Initialize Home Cards Manager
+        mHomeCardManager = new HomeCardManager(this);
 
-        mHomeCardManager = new HomeCardManager();
-        mHomeCardManager.initialize(this, mHomeCardContainer);
+        // Initialize UI elements and RecyclerView
+        mRecyclerView = findViewById(R.id.widget_recycler_view);
+        mAdapter = new WidgetHostAdapter(this, mHomeCardManager);
+        mRecyclerView.setAdapter(mAdapter);
 
         if (Flags.widgets()) {
             mCarAppWidgetHost = new CarAppWidgetHost(this, getResources().getInteger(
                     R.integer.config_appwidget_host_id));
-            mWidgetFlowController = new WidgetFlowController(this, this, mCarAppWidgetHost);
+            mWidgetFlowController = createWidgetFlowController();
             getLifecycle().addObserver(mWidgetFlowController);
 
-            mViewModel = new ViewModelProvider(this).get(WidgetHostViewModel.class);
+            mViewModel = acquireViewModel();
             mViewModel.getActiveWidgets().observe(this, widgets -> {
                 if (widgets != null) {
                     mWidgetFlowController.syncWidgets(widgets);
                 }
             });
 
-            mHomeCardContainer.getViewTreeObserver().addOnGlobalLayoutListener(
+            mRecyclerView.getViewTreeObserver().addOnGlobalLayoutListener(
                     new ViewTreeObserver.OnGlobalLayoutListener() {
                         @Override
                         public void onGlobalLayout() {
-                            mHomeCardContainer.getViewTreeObserver()
+                            mRecyclerView.getViewTreeObserver()
                                     .removeOnGlobalLayoutListener(this);
                             if (DEBUG) {
                                 Log.d(TAG, "Layout complete, updating ViewModel");
@@ -111,6 +111,8 @@ public class WidgetHostActivity extends AppCompatActivity implements WidgetHostV
                             mViewModel.setLayoutComplete(true);
                         }
                     });
+        } else {
+            mAdapter.setItems(List.of(WidgetItem.createMediaCard()));
         }
     }
 
@@ -127,30 +129,13 @@ public class WidgetHostActivity extends AppCompatActivity implements WidgetHostV
         unregisterReceiver(mConfigurationChangeReceiver);
     }
 
-    @Override
-    public void addWidgetView(int widgetId, View hostView, int index) {
-        FrameLayout container = (FrameLayout) LayoutInflater.from(this).inflate(
-                R.layout.widget_container_item, mWidgetContainer, false);
-        mWidgetContainer.addView(container, index);
-        container.addView(hostView);
+    @VisibleForTesting
+    WidgetFlowController createWidgetFlowController() {
+        return new WidgetFlowController(this, mAdapter, mCarAppWidgetHost);
     }
 
-    @Override
-    public int removeWidgetView(Predicate<View> shouldRemove) {
-        for (int i = 0; i < mWidgetContainer.getChildCount(); i++) {
-            View child = mWidgetContainer.getChildAt(i);
-            if (!(child instanceof FrameLayout)) {
-                continue;
-            }
-            FrameLayout container = (FrameLayout) child;
-            if (container.getChildCount() <= 0) {
-                continue;
-            }
-            if (shouldRemove.test(container.getChildAt(0))) {
-                mWidgetContainer.removeViewAt(i);
-                return i;
-            }
-        }
-        return -1;
+    @VisibleForTesting
+    WidgetHostViewModel acquireViewModel() {
+        return new ViewModelProvider(this).get(WidgetHostViewModel.class);
     }
 }
