@@ -18,6 +18,7 @@ package com.android.car.carlauncher.widgets.host;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
@@ -60,7 +61,7 @@ public final class WidgetFlowControllerTest {
     @Mock
     private Lifecycle mMockLifecycle;
     @Mock
-    private WidgetHostViewDelegate mMockDelegate;
+    private WidgetHostAdapter mMockAdapter;
     @Mock
     private AppWidgetManager mMockAppWidgetManager;
     @Mock
@@ -87,15 +88,19 @@ public final class WidgetFlowControllerTest {
         installedProviders.add(mInfo1);
         when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(installedProviders);
 
-        mController = new WidgetFlowController(mMockContext, mMockDelegate,
+        mController = new WidgetFlowController(mMockContext, mMockAdapter,
                 mMockAppWidgetHost, mMockAppWidgetManager, mMockWidgetRepository);
+        clearInvocations(mMockAdapter);
     }
 
     @Test
-    public void testSyncWidgets_withEmptyList_doesNothing() {
+    public void testSyncWidgets_withEmptyList_publishesOnlyMediaCard() {
         mController.syncWidgets(Collections.emptyList());
 
-        verify(mMockDelegate, never()).addWidgetView(anyInt(), any(), anyInt());
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 1
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+        ));
     }
 
     @Test
@@ -107,13 +112,18 @@ public final class WidgetFlowControllerTest {
         when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
         when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
                 .thenReturn(mMockHostView);
-        when(mMockDelegate.removeWidgetView(any())).thenReturn(0);
 
         mController.syncWidgets(configs);
 
-        verify(mMockWidgetRepository).updateWidgetId(configId, appWidgetId);
+        verify(mMockWidgetRepository, never()).updateWidgetId(any(), anyInt());
         verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
-        verify(mMockDelegate).addWidgetView(eq(appWidgetId), eq(mMockHostView), eq(0));
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 2
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                && list.get(1).type() == WidgetItem.Type.WIDGET
+                && list.get(1).widgetId() == appWidgetId
+                && list.get(1).widgetView() == mMockHostView
+        ));
     }
 
     @Test
@@ -128,14 +138,19 @@ public final class WidgetFlowControllerTest {
                 .thenReturn(true);
         when(mMockAppWidgetHost.createView(any(), eq(newAppWidgetId), eq(mInfo1)))
                 .thenReturn(mMockHostView);
-        when(mMockDelegate.removeWidgetView(any())).thenReturn(0);
 
         mController.syncWidgets(configs);
 
         verify(mMockAppWidgetHost).allocateAppWidgetId();
         verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
         verify(mMockWidgetRepository).updateWidgetId(configId, newAppWidgetId);
-        verify(mMockDelegate).addWidgetView(eq(newAppWidgetId), eq(mMockHostView), eq(0));
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 2
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                && list.get(1).type() == WidgetItem.Type.WIDGET
+                && list.get(1).widgetId() == newAppWidgetId
+                && list.get(1).widgetView() == mMockHostView
+        ));
     }
 
     @Test
@@ -150,11 +165,14 @@ public final class WidgetFlowControllerTest {
                 .thenReturn(mMockHostView);
 
         mController.syncWidgets(configs1);
-        clearInvocations(mMockDelegate);
+        clearInvocations(mMockAdapter);
         mController.syncWidgets(Collections.emptyList());
 
         verify(mMockAppWidgetHost).deleteAppWidgetId(appWidgetId1);
-        verify(mMockDelegate).removeWidgetView(any());
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 1
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+        ));
     }
 
     @Test

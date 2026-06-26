@@ -77,4 +77,8 @@
     <string name="control_bar_debug_dialer_mode">Dialer Mode</string>
     <string name="control_bar_debug_width_format">Width: %1$ddp</string>
     <string name="control_bar_debug_height_format">Height: %1$ddp</string>
+
+    <!-- Control Bar Placeholder Strings -->
+    <string name="control_bar_placeholder_title">Control Bar</string>
+    <string name="control_bar_placeholder_initializing">Initializing size...</string>
 </resources>
