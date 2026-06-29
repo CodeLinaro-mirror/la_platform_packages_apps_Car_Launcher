@@ -28,6 +28,7 @@
 
     <!-- Whether the app grid should snap to pages or scroll smoothly -->
     <bool name="config_enable_page_snapping">true</bool>
+    <bool name="config_enable_page_snapping" android:featureFlag="com.android.car.carlauncher.enable_prism_appgrid_features">false</bool>
 
     <!-- Whether the app grid should use @dimen/app_grid_width and @dimen/app_grid_height.
     If this is set to false, app grid will fill the available space, If this is set to true, exact

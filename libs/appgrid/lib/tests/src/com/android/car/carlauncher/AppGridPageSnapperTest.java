@@ -48,6 +48,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import com.android.car.carlauncher.pagination.PageMeasurementHelper.GridDimensions;
+import com.android.car.carlauncher.pagination.PageMeasurementHelper.PageDimensions;
 import androidx.recyclerview.R;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -81,10 +83,14 @@ public class AppGridPageSnapperTest {
     public ActivityScenarioRule<TestActivity> mActivityRule = new ActivityScenarioRule<>(
             TestActivity.class);
 
-    @Before
-    public void setUp() {
+    private void assumeSnappingEnabled() {
         Context context = ApplicationProvider.getApplicationContext();
         Assume.assumeTrue(context.getResources().getBoolean(R.bool.config_enable_page_snapping));
+    }
+
+    private void assumeSnappingDisabled() {
+        Context context = ApplicationProvider.getApplicationContext();
+        Assume.assumeFalse(context.getResources().getBoolean(R.bool.config_enable_page_snapping));
     }
 
     @After
@@ -101,6 +107,7 @@ public class AppGridPageSnapperTest {
 
     @Test
     public void testScrollToNextPage() {
+        assumeSnappingEnabled();
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
@@ -149,6 +156,7 @@ public class AppGridPageSnapperTest {
 
     @Test
     public void testSwipeRightAndStayOnCurrentPage() {
+        assumeSnappingEnabled();
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
@@ -199,6 +207,7 @@ public class AppGridPageSnapperTest {
 
     @Test
     public void testScrollToPrevPage() {
+        assumeSnappingEnabled();
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
@@ -273,6 +282,7 @@ public class AppGridPageSnapperTest {
 
     @Test
     public void testScrollLeftAndStayOnCurrentPage() {
+        assumeSnappingEnabled();
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
@@ -333,6 +343,7 @@ public class AppGridPageSnapperTest {
 
     @Test
     public void testOnFlingRight() {
+        assumeSnappingEnabled();
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
@@ -376,6 +387,7 @@ public class AppGridPageSnapperTest {
 
     @Test
     public void testOnFlingLeft() {
+        assumeSnappingEnabled();
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
@@ -604,6 +616,32 @@ public class AppGridPageSnapperTest {
             event[0].set(MotionEvent.obtain(downTime, eventTime + stepCount + 1,
                     MotionEvent.ACTION_UP, finalXEnd, finalYEnd, 0));
             activity.findViewById(R.id.list).dispatchTouchEvent(event[0].get());
+        });
+    }
+
+    @Test
+    public void testPageSnappingDisabled_noDecorationAdded() {
+        assumeSnappingDisabled();
+        mActivityRule.getScenario().onActivity(
+                activity -> activity.setContentView(R.xml.empty_test_activity));
+        onView(withId(R.id.list)).check(matches(isDisplayed()));
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
+
+        mActivityRule.getScenario().onActivity(activity -> {
+            AppGridRecyclerView rv = activity.requireViewById(R.id.list);
+            GridLayoutManager gridLayoutManager = new GridLayoutManager(activity, 3,
+                    GridLayoutManager.HORIZONTAL, false);
+            rv.setLayoutManager(gridLayoutManager);
+            rv.setAdapter(adapter);
+
+            // Trigger layout/dimensions update
+            PageDimensions pageDimens = new PageDimensions(1000, 800, 100, 100, 50, 50,
+                    1080, 960);
+            GridDimensions gridDimens = new GridDimensions(900, 700, 180, 233, 3, 5);
+            rv.onDimensionsUpdated(pageDimens, gridDimens);
+
+            // Check that PageMarginDecoration is NOT added
+            org.junit.Assert.assertEquals(0, rv.getItemDecorationCount());
         });
     }
 }
