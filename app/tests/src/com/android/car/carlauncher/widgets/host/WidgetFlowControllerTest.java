@@ -21,7 +21,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,10 +29,11 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.res.Resources;
+import android.content.pm.ActivityInfo;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
@@ -53,10 +54,6 @@ import java.util.List;
 @RunWith(AndroidJUnit4.class)
 public final class WidgetFlowControllerTest {
     @Mock
-    private Context mMockContext;
-    @Mock
-    private Resources mMockResources;
-    @Mock
     private LifecycleOwner mMockLifecycleOwner;
     @Mock
     private Lifecycle mMockLifecycle;
@@ -70,6 +67,10 @@ public final class WidgetFlowControllerTest {
     private CarAppWidgetHost mMockAppWidgetHost;
     @Mock
     private CarAppWidgetHostView mMockHostView;
+    @Mock
+    private WidgetBindManager mMockBindManager;
+    @Mock
+    private WidgetConfigManager mMockConfigManager;
 
     private WidgetFlowController mController;
     private ComponentName mProvider1;
@@ -78,18 +79,21 @@ public final class WidgetFlowControllerTest {
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
-        when(mMockContext.getResources()).thenReturn(mMockResources);
-        when(mMockResources.getDimension(anyInt())).thenReturn(100f);
+        Context context = spy(ApplicationProvider.getApplicationContext());
 
         mProvider1 = new ComponentName("com.android.car.carlauncher", ".TestProvider1");
         mInfo1 = new AppWidgetProviderInfo();
         mInfo1.provider = mProvider1;
+        mInfo1.providerInfo = new ActivityInfo();
+        mInfo1.providerInfo.nonLocalizedLabel = "Test Widget Label";
+
         List<AppWidgetProviderInfo> installedProviders = new ArrayList<>();
         installedProviders.add(mInfo1);
         when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(installedProviders);
 
-        mController = new WidgetFlowController(mMockContext, mMockAdapter,
-                mMockAppWidgetHost, mMockAppWidgetManager, mMockWidgetRepository);
+        mController = new WidgetFlowController(context, mMockAdapter,
+                mMockAppWidgetHost, mMockAppWidgetManager, mMockWidgetRepository,
+                mMockBindManager, mMockConfigManager);
         clearInvocations(mMockAdapter);
     }
 
@@ -115,7 +119,7 @@ public final class WidgetFlowControllerTest {
 
         mController.syncWidgets(configs);
 
-        verify(mMockWidgetRepository, never()).updateWidgetId(any(), anyInt());
+        verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(appWidgetId));
         verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 2
@@ -149,6 +153,94 @@ public final class WidgetFlowControllerTest {
                 && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
                 && list.get(1).type() == WidgetItem.Type.WIDGET
                 && list.get(1).widgetId() == newAppWidgetId
+                && list.get(1).widgetView() == mMockHostView
+        ));
+    }
+
+    @Test
+    public void testSyncWidgets_newWidget_bindNotAllowed_rendersPlaceholder() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(false);
+
+        mController.syncWidgets(configs);
+
+        verify(mMockAppWidgetHost).allocateAppWidgetId();
+        verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
+
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 2
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                && list.get(1).type() == WidgetItem.Type.WIDGET
+                && list.get(1).widgetId() == newAppWidgetId
+                && list.get(1).widgetView() instanceof PendingWidgetView
+                && ((PendingWidgetView) list.get(1).widgetView()).getState()
+                        == PendingWidgetView.State.NEEDS_BIND
+        ));
+    }
+
+    @Test
+    public void testSyncWidgets_newWidget_requiresConfiguration_rendersPlaceholder() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(true);
+
+        mController.syncWidgets(configs);
+
+        verify(mMockAppWidgetHost).allocateAppWidgetId();
+        verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
+        verify(mMockConfigManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
+
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 2
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                && list.get(1).type() == WidgetItem.Type.WIDGET
+                && list.get(1).widgetId() == newAppWidgetId
+                && list.get(1).widgetView() instanceof PendingWidgetView
+                && ((PendingWidgetView) list.get(1).widgetView()).getState()
+                        == PendingWidgetView.State.NEEDS_CONFIG
+        ));
+    }
+
+    @Test
+    public void testSyncWidgets_alreadyConfiguredWidget_rendersLiveViewDirectly() {
+        int appWidgetId = 123;
+        String configId = "config_1";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        mController.syncWidgets(configs);
+
+        verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(appWidgetId));
+        org.mockito.Mockito.verifyNoInteractions(mMockConfigManager);
+        verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 2
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+                && list.get(1).type() == WidgetItem.Type.WIDGET
+                && list.get(1).widgetId() == appWidgetId
                 && list.get(1).widgetView() == mMockHostView
         ));
     }
@@ -196,5 +288,40 @@ public final class WidgetFlowControllerTest {
         mController.onDestroy(mMockLifecycleOwner);
 
         verify(mMockLifecycle).removeObserver(mController);
+    }
+
+    @Test
+    public void testCleanUpFailedWidget_removesFromRepoAndActiveWidgetsAndRefreshesUI() {
+        int appWidgetId = 123;
+        String configId = "config_1";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        // First sync to populate mActiveWidgets and adapter items
+        mController.syncWidgets(configs);
+
+        // Configure repository mock to return empty list of widgets
+        androidx.lifecycle.LiveData<List<WidgetConfiguration>> mockLiveData =
+                org.mockito.Mockito.mock(androidx.lifecycle.LiveData.class);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(mockLiveData);
+        when(mockLiveData.getValue()).thenReturn(Collections.emptyList());
+
+        clearInvocations(mMockAdapter);
+
+        // Trigger cleanup
+        mController.cleanUpFailedWidget(appWidgetId, configId);
+
+        // Verify repository and host cleanup
+        verify(mMockWidgetRepository).removeWidget(configId);
+        verify(mMockAppWidgetHost).deleteAppWidgetId(appWidgetId);
+
+        // Verify UI is immediately refreshed and placeholder is dropped
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 1
+                && list.get(0).type() == WidgetItem.Type.MEDIA_CARD
+        ));
     }
 }

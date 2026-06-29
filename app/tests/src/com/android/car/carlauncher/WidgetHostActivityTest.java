@@ -17,8 +17,10 @@
 package com.android.car.carlauncher;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -117,12 +119,62 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         }
     }
 
+    @Test
+    public void testWidgetsFlagDisabled_doesNotInteractWithWidgetComponents() {
+        // Arrange
+        mSetFlagsRule.disableFlags(Flags.FLAG_WIDGETS);
+
+        // Act
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+
+            // Assert
+            verify(sMockViewModel, never()).getActiveWidgets();
+        }
+    }
+
+    @Test
+    public void testWidgetsFlagEnabled_observesActiveWidgets() {
+        // Arrange
+        // FLAG_WIDGETS is enabled in setUp()
+
+        // Act
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+
+            // Assert
+            verify(sMockViewModel).getActiveWidgets();
+        }
+    }
+
+    @Test
+    public void testWidgetsFlagDisabled_setsMediaCardInAdapter() {
+        // Arrange
+        mSetFlagsRule.disableFlags(Flags.FLAG_WIDGETS);
+        int[] itemCount = new int[1];
+
+        // Act
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+            scenario.onActivity(activity -> {
+                RecyclerView recyclerView = activity.findViewById(R.id.widget_recycler_view);
+                if (recyclerView != null && recyclerView.getAdapter() != null) {
+                    itemCount[0] = recyclerView.getAdapter().getItemCount();
+                }
+            });
+        }
+
+        // Assert
+        assertTrue("Adapter should contain the fallback media card", itemCount[0] > 0);
+    }
+
     /**
      * Test subclass of WidgetHostActivity that overrides the dependency creation methods
      * to return our pre-configured mock instances. Must be public static so that the
      * Android framework can instantiate it.
      */
     public static class TestWidgetHostActivity extends WidgetHostActivity {
+
         @Override
         protected WidgetFlowController createWidgetFlowController() {
             return sMockController;
