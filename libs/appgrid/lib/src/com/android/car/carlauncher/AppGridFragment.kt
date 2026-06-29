@@ -176,11 +176,13 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             AppGridLayoutManager(requireContext(), pageOrientation)
         appGridRecyclerView.layoutManager = layoutManager
 
-        val pageSnapper = AppGridPageSnapper(
-            requireContext(),
-            snapCallback
-        )
-        pageSnapper.attachToRecyclerView(appGridRecyclerView)
+        if (resources.getBoolean(R.bool.config_enable_page_snapping)) {
+            val pageSnapper = AppGridPageSnapper(
+                requireContext(),
+                snapCallback
+            )
+            pageSnapper.attachToRecyclerView(appGridRecyclerView)
+        }
 
         appGridRecyclerView.itemAnimator = AppGridItemAnimator()
 

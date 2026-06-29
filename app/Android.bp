@@ -66,6 +66,9 @@ android_library {
     manifest: "AndroidManifest.xml",
     // TODO(b/319708040): re-enable use_resource_processor
     use_resource_processor: false,
+    flags_packages: [
+        "car_launcher_flags",
+    ],
 }
 
 android_app {
@@ -110,6 +113,9 @@ android_app {
     },
     // TODO(b/319708040): re-enable use_resource_processor
     use_resource_processor: false,
+    flags_packages: [
+        "car_launcher_flags",
+    ],
 }
 
 aconfig_declarations {
