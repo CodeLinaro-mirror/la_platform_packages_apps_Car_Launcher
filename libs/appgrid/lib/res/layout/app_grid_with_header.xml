@@ -89,6 +89,7 @@
                         android:textAppearance="?attr/oemTextAppearanceBodyLarge"
                         android:textColor="?attr/oemColorOnSurface"
                         android:textColorHint="?attr/oemColorOnSurfaceVariant"
+                        android:textCursorDrawable="@null"
                         android:gravity="center_vertical"
                         android:includeFontPadding="false"
                         android:imeOptions="actionSearch" />
