@@ -51,8 +51,8 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginStart="@dimen/app_grid_margin_horizontal"
-                android:layout_marginEnd="@dimen/app_grid_margin_horizontal"
+                android:layout_marginStart="@dimen/app_grid_header_margin_horizontal"
+                android:layout_marginEnd="@dimen/app_grid_header_margin_horizontal"
                 android:layout_marginBottom="28dp">
 
                 <!-- Search Bar Container -->
@@ -147,8 +147,8 @@
                 android:id="@+id/category_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/app_grid_margin_horizontal"
-                android:layout_marginEnd="@dimen/app_grid_margin_horizontal"
+                android:layout_marginStart="@dimen/app_grid_header_margin_horizontal"
+                android:layout_marginEnd="@dimen/app_grid_header_margin_horizontal"
                 android:layout_marginBottom="28dp"
                 android:orientation="horizontal"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />

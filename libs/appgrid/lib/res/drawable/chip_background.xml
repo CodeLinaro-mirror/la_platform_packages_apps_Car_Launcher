@@ -26,8 +26,7 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="?oemShapeCornerFull"/>
-            <solid android:color="?oemColorSurfaceContainerHigh"/>
-            <stroke android:width="2dp" android:color="?oemColorOutline"/>
+            <solid android:color="@android:color/transparent"/>
         </shape>
     </item>
 </selector>
