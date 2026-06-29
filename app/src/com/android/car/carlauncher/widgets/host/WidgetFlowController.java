@@ -48,8 +48,8 @@ import java.util.stream.Collectors;
  * This controller interacts with {@link WidgetRepository} to retrieve the list of
  * persistent widget configurations. It orchestrates the binding of widget IDs through the
  * {@link WidgetBindManager} and runs the corresponding widget configuration activities
- * via {@link WidgetConfigManager}. Ultimately, it delegates UI layout and actual host view
- * attachment to the {@link WidgetHostViewDelegate}.
+ * via {@link WidgetConfigManager}. Ultimately, it updates the {@link WidgetHostAdapter}
+ * with the ordered list of active host views or placeholders.
  */
 public class WidgetFlowController implements DefaultLifecycleObserver {
     private static final String TAG = "WidgetFlowController";
@@ -60,32 +60,82 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
     private final CarAppWidgetHost mAppWidgetHost;
     private final AppWidgetManager mAppWidgetManager;
     private final WidgetRepository mWidgetRepository;
+    private final WidgetBindManager mBindManager;
+    private final WidgetConfigManager mConfigManager;
 
     private final int mWidgetWidth;
     private final int mWidgetHeight;
 
     /**
      * Cache of active WidgetItems mapped by their configuration ID.
+     * Can contain either real CarAppWidgetHostView or PendingWidgetView placeholders.
      */
     private final Map<String, WidgetItem> mActiveWidgets = new HashMap<>();
     private final WidgetItem mMediaCardItem = WidgetItem.createMediaCard();
 
-    public WidgetFlowController(FragmentActivity activity, WidgetHostAdapter adapter,
-            CarAppWidgetHost appWidgetHost) {
-        this(activity, adapter, appWidgetHost,
-                AppWidgetManager.getInstance(activity),
-                WidgetRepository.getInstance(activity));
+    private final BaseWidgetManager.Callback mBindCallback = new BaseWidgetManager.Callback() {
+        @Override
+        public void onSuccess(int appWidgetId, @NonNull AppWidgetProviderInfo info,
+                @NonNull String widgetConfigId) {
+            setupAndConfigureWidget(appWidgetId, info, widgetConfigId, /* isNewWidget= */ true);
+        }
+
+        @Override
+        public void onFailure(int appWidgetId, @NonNull String widgetConfigId) {
+            cleanUpFailedWidget(appWidgetId, widgetConfigId);
+        }
+    };
+
+    private final BaseWidgetManager.Callback mConfigCallback = new BaseWidgetManager.Callback() {
+        @Override
+        public void onSuccess(int appWidgetId, @NonNull AppWidgetProviderInfo info,
+                @NonNull String widgetConfigId) {
+            inflateAndRenderHostView(appWidgetId, info, widgetConfigId);
+        }
+
+        @Override
+        public void onFailure(int appWidgetId, @NonNull String widgetConfigId) {
+            cleanUpFailedWidget(appWidgetId, widgetConfigId);
+        }
+    };
+
+    /**
+     * Constructs a new WidgetFlowController, initializing the internal bind and config managers,
+     * registering itself as a lifecycle observer on the activity, and observing the active widgets.
+     */
+    public WidgetFlowController(@NonNull FragmentActivity activity,
+            @NonNull WidgetHostAdapter adapter,
+            @NonNull CarAppWidgetHost appWidgetHost) {
+        mContext = activity;
+        mAdapter = adapter;
+        mAppWidgetHost = appWidgetHost;
+        mAppWidgetManager = AppWidgetManager.getInstance(activity);
+        mWidgetRepository = WidgetRepository.getInstance(activity);
+
+        mBindManager = new WidgetBindManager(mBindCallback);
+        mConfigManager = new WidgetConfigManager(mConfigCallback);
+
+        mWidgetWidth = (int) activity.getResources().getDimension(R.dimen.widget_width);
+        mWidgetHeight = (int) activity.getResources().getDimension(R.dimen.widget_height);
+
+        // Automatically wire up lifecycle and viewmodel observations
+        activity.getLifecycle().addObserver(this);
+        activity.getLifecycle().addObserver(mBindManager);
+        activity.getLifecycle().addObserver(mConfigManager);
     }
 
     @VisibleForTesting
     WidgetFlowController(Context context, WidgetHostAdapter adapter,
             CarAppWidgetHost appWidgetHost, AppWidgetManager appWidgetManager,
-            WidgetRepository widgetRepository) {
+            WidgetRepository widgetRepository, WidgetBindManager bindManager,
+            WidgetConfigManager configManager) {
         mContext = context;
         mAdapter = adapter;
+        mAppWidgetHost = appWidgetHost;
         mAppWidgetManager = appWidgetManager;
         mWidgetRepository = widgetRepository;
-        mAppWidgetHost = appWidgetHost;
+        mBindManager = bindManager;
+        mConfigManager = configManager;
 
         mWidgetWidth = (int) context.getResources().getDimension(R.dimen.widget_width);
         mWidgetHeight = (int) context.getResources().getDimension(R.dimen.widget_height);
@@ -110,7 +160,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
     /**
      * Synchronizes the active layouts with the provided list of widget configurations.
      * Obsolete widgets not present in the new configuration list will be removed,
-     * and missing widgets will be bound and loaded.
+     * and missing widgets will be bound, configured, or loaded.
      *
      * @param newConfigs the updated list of widget configurations to display.
      */
@@ -163,38 +213,115 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
                 appWidgetId = mAppWidgetHost.allocateAppWidgetId();
             }
 
-            AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
-            boolean isAlreadyBound = boundInfo != null && boundInfo.provider.equals(info.provider);
-            if (!isAlreadyBound) {
-                boolean isBound = mAppWidgetManager.bindAppWidgetIdIfAllowed(
-                        appWidgetId, info.provider);
-                if (!isBound) {
-                    if (DEBUG) {
-                        Log.d(TAG, "Widget bind not allowed; dropping request for ID: "
-                                + appWidgetId);
-                    }
-                    continue;
-                }
-            }
+            setupNewWidget(appWidgetId, info, config.id(), isNewWidget);
+        }
+    }
 
-            if (info.configure != null) {
-                if (DEBUG) {
-                    Log.d(TAG, "Widget requires configuration; dropping request for ID: "
-                            + appWidgetId);
-                }
-                continue;
+    /**
+     * Attempts to load or bind a widget. If the widget is already bound, it proceeds directly to
+     * configuration checking. If binding permission is missing, it triggers the binder flow.
+     *
+     * @param appWidgetId    the system-allocated widget ID.
+     * @param info           metadata of the widget provider.
+     * @param widgetConfigId the configuration ID associated with the widget.
+     */
+    private void setupNewWidget(int appWidgetId, AppWidgetProviderInfo info,
+            String widgetConfigId, boolean isNewWidget) {
+        AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
+        if (boundInfo != null && boundInfo.provider.equals(info.provider)) {
+            if (DEBUG) {
+                Log.d(TAG, "Widget ID: " + appWidgetId + " is already bound to "
+                        + boundInfo.provider);
             }
+            setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget);
+            return;
+        }
 
-            if (isNewWidget) {
-                mWidgetRepository.updateWidgetId(config.id(), appWidgetId);
+        boolean isBound = mAppWidgetManager.bindAppWidgetIdIfAllowed(appWidgetId, info.provider);
+        if (!isBound) {
+            if (DEBUG) {
+                Log.d(TAG, "Widget bind not allowed; rendering placeholder for ID: "
+                        + appWidgetId);
             }
+            inflateAndRenderPlaceholder(appWidgetId, info, widgetConfigId,
+                    PendingWidgetView.State.NEEDS_BIND);
+            return;
+        }
 
-            CarAppWidgetHostView hostView = (CarAppWidgetHostView) mAppWidgetHost.createView(
-                    mContext, appWidgetId, info);
-            if (hostView != null) {
-                hostView.bind(info, mWidgetWidth, mWidgetHeight);
-                mActiveWidgets.put(config.id(), WidgetItem.createWidget(appWidgetId, hostView));
+        setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget);
+    }
+
+    /**
+     * Completes widget binding, updates persistent repository configuration, and auto-launches
+     * the widget configuration activity if required. Otherwise proceeds to render the widget view.
+     *
+     * @param appWidgetId    the system-allocated widget ID.
+     * @param info           metadata of the widget provider.
+     * @param widgetConfigId the configuration ID associated with the widget.
+     */
+    public void setupAndConfigureWidget(int appWidgetId, AppWidgetProviderInfo info,
+            String widgetConfigId, boolean isNewWidget) {
+        mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
+        if (info.configure != null && isNewWidget) {
+            inflateAndRenderPlaceholder(appWidgetId, info, widgetConfigId,
+                    PendingWidgetView.State.NEEDS_CONFIG);
+            mConfigManager.start(widgetConfigId, appWidgetId, info);
+            return;
+        }
+        inflateAndRenderHostView(appWidgetId, info, widgetConfigId);
+    }
+
+    /**
+     * Inflates and renders the actual AppWidgetHostView, caching it in the active widgets map.
+     */
+    public void inflateAndRenderHostView(int appWidgetId, AppWidgetProviderInfo info,
+            String widgetConfigId) {
+        CarAppWidgetHostView hostView = (CarAppWidgetHostView) mAppWidgetHost.createView(
+                mContext, appWidgetId, info);
+        if (hostView == null) {
+            return;
+        }
+        hostView.bind(info, mWidgetWidth, mWidgetHeight);
+        mActiveWidgets.put(widgetConfigId, WidgetItem.createWidget(appWidgetId, hostView));
+        if (mWidgetRepository.getWidgets() != null
+                && mWidgetRepository.getWidgets().getValue() != null) {
+            publishOrderedItems(mWidgetRepository.getWidgets().getValue());
+        }
+    }
+
+    /**
+     * Inflates and renders a PendingWidgetView placeholder, caching it in the active widgets map.
+     */
+    private void inflateAndRenderPlaceholder(int appWidgetId, AppWidgetProviderInfo info,
+            String widgetConfigId, PendingWidgetView.State state) {
+        PendingWidgetView placeholder = new PendingWidgetView(mContext, appWidgetId, widgetConfigId,
+                info, state);
+        placeholder.setOnClickListener(v -> handlePlaceholderClick(placeholder));
+        mActiveWidgets.put(widgetConfigId, WidgetItem.createWidget(appWidgetId, placeholder));
+        if (mWidgetRepository.getWidgets() != null
+                && mWidgetRepository.getWidgets().getValue() != null) {
+            publishOrderedItems(mWidgetRepository.getWidgets().getValue());
+        }
+    }
+
+    private void handlePlaceholderClick(PendingWidgetView placeholder) {
+        PendingWidgetView.State state = placeholder.getState();
+        int widgetId = placeholder.getWidgetId();
+        String configId = placeholder.getWidgetConfigId();
+        AppWidgetProviderInfo info = placeholder.getProviderInfo();
+
+        if (state == PendingWidgetView.State.NEEDS_BIND) {
+            if (DEBUG) {
+                Log.d(TAG, "Placeholder clicked: Launching bind flow for widgetId=" + widgetId);
             }
+            mBindManager.cancelActiveRequest();
+            mBindManager.start(configId, widgetId, info);
+        } else if (state == PendingWidgetView.State.NEEDS_CONFIG) {
+            if (DEBUG) {
+                Log.d(TAG, "Placeholder clicked: Launching config flow for widgetId=" + widgetId);
+            }
+            mConfigManager.cancelActiveRequest();
+            mConfigManager.start(configId, widgetId, info);
         }
     }
 
@@ -210,8 +337,24 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
                 newList.add(item);
             }
         }
-
         mAdapter.setItems(newList);
+    }
+
+    /**
+     * Cleans up a failed widget by removing it from the repository and host.
+     */
+    public void cleanUpFailedWidget(int appWidgetId, String widgetConfigId) {
+        if (widgetConfigId != null) {
+            mWidgetRepository.removeWidget(widgetConfigId);
+            mActiveWidgets.remove(widgetConfigId);
+            if (mWidgetRepository.getWidgets() != null
+                    && mWidgetRepository.getWidgets().getValue() != null) {
+                publishOrderedItems(mWidgetRepository.getWidgets().getValue());
+            }
+        }
+        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            mAppWidgetHost.deleteAppWidgetId(appWidgetId);
+        }
     }
 
     private Map<ComponentName, AppWidgetProviderInfo> getInstalledProviders() {

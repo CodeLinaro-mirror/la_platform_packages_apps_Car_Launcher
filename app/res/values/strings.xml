@@ -81,4 +81,11 @@
     <!-- Control Bar Placeholder Strings -->
     <string name="control_bar_placeholder_title">Control Bar</string>
     <string name="control_bar_placeholder_initializing">Initializing size...</string>
+
+    <string name="tap_to_bind_widget">Tap to grant permission</string>
+    <string name="tap_to_configure_widget">Tap to configure widget</string>
+
+    <!-- Widget Placeholder Strings -->
+    <string name="widget_placeholder_title">Widget Setup Required</string>
+    <string name="widget_placeholder_icon_desc">Widget setup required icon</string>
 </resources>
