@@ -18,6 +18,8 @@ package com.android.car.carlauncher.widgets.picker;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.content.ComponentName;
+
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Test;
@@ -30,19 +32,23 @@ public class WidgetPreviewItemTest {
         String label = "Preview Label";
         int layoutId = 123;
         int imageId = 456;
-        String packageName = "com.test.package";
+        ComponentName componentName = new ComponentName("com.test.package", "com.test.Class");
 
-        WidgetPreviewItem item = new WidgetPreviewItem(label, layoutId, imageId, packageName);
+        WidgetPreviewItem item = new WidgetPreviewItem(label, layoutId, imageId, componentName);
 
         assertThat(item.getLabel()).isEqualTo(label);
         assertThat(item.getPreviewLayoutId()).isEqualTo(layoutId);
         assertThat(item.getPreviewImageId()).isEqualTo(imageId);
-        assertThat(item.getPackageName()).isEqualTo(packageName);
+        assertThat(item.getPackageName()).isEqualTo("com.test.package");
+        assertThat(item.getComponentName()).isEqualTo(componentName);
     }
 
     @Test
     public void testWidgetPreviewItem_nullLabel() {
-        WidgetPreviewItem item = new WidgetPreviewItem(null, 1, 2, "pkg");
+        ComponentName componentName = new ComponentName("pkg", "cls");
+        WidgetPreviewItem item = new WidgetPreviewItem(null, 1, 2, componentName);
         assertThat(item.getLabel()).isNull();
+        assertThat(item.getPackageName()).isEqualTo("pkg");
+        assertThat(item.getComponentName()).isEqualTo(componentName);
     }
 }

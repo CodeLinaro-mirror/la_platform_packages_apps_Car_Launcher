@@ -32,7 +32,18 @@ import java.util.List;
  * Adapter for displaying widget previews in a RecyclerView.
  */
 public class WidgetPreviewAdapter extends RecyclerView.Adapter<WidgetPreviewViewHolder> {
+    /** Listener for widget preview clicks. */
+    public interface OnWidgetPreviewClickListener {
+        /** Called when a widget preview is clicked. */
+        void onWidgetPreviewClick(WidgetPreviewItem item);
+    }
+
     private final List<WidgetPreviewItem> mWidgetPreviews = new ArrayList<>();
+    private final OnWidgetPreviewClickListener mListener;
+
+    public WidgetPreviewAdapter(@NonNull OnWidgetPreviewClickListener listener) {
+        mListener = listener;
+    }
 
     @NonNull
     @Override
@@ -44,7 +55,7 @@ public class WidgetPreviewAdapter extends RecyclerView.Adapter<WidgetPreviewView
 
     @Override
     public void onBindViewHolder(@NonNull WidgetPreviewViewHolder holder, int position) {
-        holder.bind(mWidgetPreviews.get(position));
+        holder.bind(mWidgetPreviews.get(position), mListener);
     }
 
     @Override

@@ -16,6 +16,8 @@
 
 package com.android.car.carlauncher.widgets.picker;
 
+import android.content.ComponentName;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -26,20 +28,20 @@ public class WidgetPreviewItem {
     private final String mLabel;
     private final int mPreviewLayoutId;
     private final int mPreviewImageId;
-    private final String mPackageName;
+    private final ComponentName mComponentName;
 
     /**
      * @param label           The label for the widget preview.
      * @param previewLayoutId The layout id for the preview.
      * @param previewImage    The image id for the preview.
-     * @param packageName     The package name of the widget.
+     * @param componentName   The ComponentName of the widget provider.
      */
     public WidgetPreviewItem(@Nullable String label, int previewLayoutId, int previewImage,
-            @NonNull String packageName) {
+            @NonNull ComponentName componentName) {
         mLabel = label;
         mPreviewLayoutId = previewLayoutId;
         mPreviewImageId = previewImage;
-        mPackageName = packageName;
+        mComponentName = componentName;
     }
 
     /**
@@ -69,6 +71,14 @@ public class WidgetPreviewItem {
      */
     @NonNull
     public String getPackageName() {
-        return mPackageName;
+        return mComponentName.getPackageName();
+    }
+
+    /**
+     * Returns the ComponentName of the widget provider.
+     */
+    @NonNull
+    public ComponentName getComponentName() {
+        return mComponentName;
     }
 }

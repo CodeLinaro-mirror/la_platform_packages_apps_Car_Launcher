@@ -142,7 +142,7 @@ public class WidgetPickerViewModel extends AndroidViewModel {
                 int layoutId = (provider.previewLayout != 0)
                         ? provider.previewLayout : provider.initialLayout;
                 WidgetPreviewItem previewItem = new WidgetPreviewItem(label, layoutId,
-                        provider.previewImage, provider.provider.getPackageName());
+                        provider.previewImage, provider.provider);
                 previewMap.get(pkg).add(previewItem);
             }
 
