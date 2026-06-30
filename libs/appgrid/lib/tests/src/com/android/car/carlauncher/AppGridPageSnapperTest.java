@@ -22,6 +22,9 @@ import static androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import androidx.test.core.app.ApplicationProvider;
+import com.android.car.carlauncher.recyclerview.AppGridAdapter;
+import com.android.car.carlauncher.recyclerview.AppItemViewHolder;
 
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -56,6 +59,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -76,6 +81,12 @@ public class AppGridPageSnapperTest {
     public ActivityScenarioRule<TestActivity> mActivityRule = new ActivityScenarioRule<>(
             TestActivity.class);
 
+    @Before
+    public void setUp() {
+        Context context = ApplicationProvider.getApplicationContext();
+        Assume.assumeTrue(context.getResources().getBoolean(R.bool.config_enable_page_snapping));
+    }
+
     @After
     public void tearDown() {
         for (IdlingResource idlingResource : IdlingRegistry.getInstance().getResources()) {
@@ -93,7 +104,7 @@ public class AppGridPageSnapperTest {
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
-        TestAdapter adapter = new TestAdapter(100);
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
 
         mActivityRule.getScenario().onActivity(activity -> {
             Context testableContext = mock(Context.class);
@@ -141,7 +152,7 @@ public class AppGridPageSnapperTest {
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
-        TestAdapter adapter = new TestAdapter(100);
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
 
         mActivityRule.getScenario().onActivity(activity -> {
             Context testableContext = mock(Context.class);
@@ -191,7 +202,7 @@ public class AppGridPageSnapperTest {
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
-        TestAdapter adapter = new TestAdapter(100);
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
 
         mActivityRule.getScenario().onActivity(activity -> {
             Context testableContext = mock(Context.class);
@@ -265,7 +276,7 @@ public class AppGridPageSnapperTest {
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
-        TestAdapter adapter = new TestAdapter(100);
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
 
         mActivityRule.getScenario().onActivity(activity -> {
             Context testableContext = mock(Context.class);
@@ -325,7 +336,7 @@ public class AppGridPageSnapperTest {
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
-        TestAdapter adapter = new TestAdapter(100);
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
 
         mActivityRule.getScenario().onActivity(activity -> {
             Context testableContext = mock(Context.class);
@@ -368,7 +379,7 @@ public class AppGridPageSnapperTest {
         mActivityRule.getScenario().onActivity(
                 activity -> activity.setContentView(R.xml.empty_test_activity));
         onView(withId(R.id.list)).check(matches(isDisplayed()));
-        TestAdapter adapter = new TestAdapter(100);
+        TestAdapter adapter = new TestAdapter(ApplicationProvider.getApplicationContext(), 100);
 
         mActivityRule.getScenario().onActivity(activity -> {
             Context testableContext = mock(Context.class);
@@ -407,14 +418,16 @@ public class AppGridPageSnapperTest {
         onView(withText(getItemText(0, 0))).check(matches(isCompletelyDisplayed()));
     }
 
-    private static class TestAdapter extends RecyclerView.Adapter<TestViewHolder> {
-
+    private static class TestAdapter extends AppGridAdapter {
         protected final List<String> mData;
         protected final int mCols;
         protected final int mRows;
 
-
-        TestAdapter(int itemCount) {
+        TestAdapter(Context context, int itemCount) {
+            super(context, mock(AppItemViewHolder.AppItemDragCallback.class),
+                    mock(AppGridPageSnapper.AppGridPageSnapCallback.class),
+                    mock(AppGridAdapterListener.class),
+                    AppGridFragment.Mode.ALL_APPS);
             mCols = 5;
             mRows = 3;
             mData = new ArrayList<>(itemCount);
@@ -436,13 +449,20 @@ public class AppGridPageSnapperTest {
         }
 
         @Override
-        public void onBindViewHolder(@NonNull @NotNull TestViewHolder testViewHolder, int i) {
-            testViewHolder.bind(mData.get(i));
+        public void onBindViewHolder(
+                @NonNull @NotNull RecyclerView.ViewHolder testViewHolder, int i) {
+            ((TestViewHolder) testViewHolder).bind(mData.get(i));
         }
 
         @Override
         public int getItemCount() {
             return mData.size();
+        }
+
+        @Override
+        public void updateViewHolderDimensions(Rect pageBound,
+                int appItemWidth, int appItemHeight) {
+            // do nothing
         }
     }
 
