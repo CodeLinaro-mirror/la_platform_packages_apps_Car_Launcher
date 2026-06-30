@@ -19,31 +19,19 @@ package com.android.car.carlauncher.widgets.host;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 /**
  * Data model representing an item in the widget host RecyclerView.
- * Can be either a Media Card or an App Widget.
+ * Can be either a Media Card, an App Widget, or an Add Widget button.
  */
-public record WidgetItem(@NonNull Type type, int widgetId, @Nullable View widgetView) {
-    public enum Type {
-        MEDIA_CARD,
-        WIDGET
-    }
+public sealed interface WidgetItem permits WidgetItem.MediaCardItem,
+        WidgetItem.AppWidgetItem, WidgetItem.AddWidgetButtonItem {
+    /** Represents the Media Card item. */
+    record MediaCardItem() implements WidgetItem {}
 
-    /**
-     * Creates a WidgetItem for the Media Card.
-     */
-    @NonNull
-    public static WidgetItem createMediaCard() {
-        return new WidgetItem(Type.MEDIA_CARD, -1, null);
-    }
+    /** Represents a live App Widget item. */
+    record AppWidgetItem(int widgetId, @NonNull View widgetView) implements WidgetItem {}
 
-    /**
-     * Creates a WidgetItem for an App Widget.
-     */
-    @NonNull
-    public static WidgetItem createWidget(int widgetId, @NonNull View widgetView) {
-        return new WidgetItem(Type.WIDGET, widgetId, widgetView);
-    }
+    /** Represents the "Add Widget" button item. */
+    record AddWidgetButtonItem() implements WidgetItem {}
 }

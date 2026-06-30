@@ -17,6 +17,7 @@
 package com.android.car.carlauncher.widgets.host;
 
 import android.appwidget.AppWidgetManager;
+import android.content.Context;
 import android.content.Intent;
 
 import androidx.annotation.MainThread;
@@ -27,10 +28,9 @@ import androidx.annotation.NonNull;
  */
 @MainThread
 public class WidgetBindManager extends BaseWidgetManager {
-    private static final String REQUEST_KEY = "com.android.car.carlauncher.WIDGET_BIND";
 
-    public WidgetBindManager(@NonNull Callback callback) {
-        super(REQUEST_KEY, callback);
+    public WidgetBindManager(@NonNull Context context, @NonNull Callback callback) {
+        super(context, callback);
     }
 
     @NonNull

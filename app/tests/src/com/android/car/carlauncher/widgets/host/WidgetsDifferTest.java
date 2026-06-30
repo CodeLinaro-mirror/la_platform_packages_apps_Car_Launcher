@@ -35,16 +35,16 @@ public final class WidgetsDifferTest {
 
     @Test
     public void testAreItemsTheSame_mediaCards_returnsTrue() {
-        WidgetItem item1 = WidgetItem.createMediaCard();
-        WidgetItem item2 = WidgetItem.createMediaCard();
+        WidgetItem item1 = new WidgetItem.MediaCardItem();
+        WidgetItem item2 = new WidgetItem.MediaCardItem();
 
         assertTrue(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(item1, item2));
     }
 
     @Test
     public void testAreItemsTheSame_mediaCardAndWidget_returnsFalse() {
-        WidgetItem mediaCard = WidgetItem.createMediaCard();
-        WidgetItem widget = WidgetItem.createWidget(123, mock(View.class));
+        WidgetItem mediaCard = new WidgetItem.MediaCardItem();
+        WidgetItem widget = new WidgetItem.AppWidgetItem(123, mock(View.class));
 
         assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(mediaCard, widget));
         assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget, mediaCard));
@@ -54,24 +54,24 @@ public final class WidgetsDifferTest {
     public void testAreItemsTheSame_widgetsWithSameId_returnsTrue() {
         View view1 = mock(View.class);
         View view2 = mock(View.class);
-        WidgetItem widget1 = WidgetItem.createWidget(123, view1);
-        WidgetItem widget2 = WidgetItem.createWidget(123, view2);
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(123, view1);
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem(123, view2);
 
         assertTrue(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget1, widget2));
     }
 
     @Test
     public void testAreItemsTheSame_widgetsWithDifferentId_returnsFalse() {
-        WidgetItem widget1 = WidgetItem.createWidget(123, mock(View.class));
-        WidgetItem widget2 = WidgetItem.createWidget(456, mock(View.class));
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(123, mock(View.class));
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem(456, mock(View.class));
 
         assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget1, widget2));
     }
 
     @Test
     public void testAreContentsTheSame_mediaCards_returnsTrue() {
-        WidgetItem item1 = WidgetItem.createMediaCard();
-        WidgetItem item2 = WidgetItem.createMediaCard();
+        WidgetItem item1 = new WidgetItem.MediaCardItem();
+        WidgetItem item2 = new WidgetItem.MediaCardItem();
 
         assertTrue(WidgetsDiffer.DIFF_CALLBACK.areContentsTheSame(item1, item2));
     }
@@ -79,17 +79,45 @@ public final class WidgetsDifferTest {
     @Test
     public void testAreContentsTheSame_widgetsWithSameView_returnsTrue() {
         View view = mock(View.class);
-        WidgetItem widget1 = WidgetItem.createWidget(123, view);
-        WidgetItem widget2 = WidgetItem.createWidget(123, view);
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(123, view);
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem(123, view);
 
         assertTrue(WidgetsDiffer.DIFF_CALLBACK.areContentsTheSame(widget1, widget2));
     }
 
     @Test
     public void testAreContentsTheSame_widgetsWithDifferentView_returnsFalse() {
-        WidgetItem widget1 = WidgetItem.createWidget(123, mock(View.class));
-        WidgetItem widget2 = WidgetItem.createWidget(123, mock(View.class));
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(123, mock(View.class));
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem(123, mock(View.class));
 
         assertFalse(WidgetsDiffer.DIFF_CALLBACK.areContentsTheSame(widget1, widget2));
+    }
+
+    @Test
+    public void testAreItemsTheSame_addWidgetButtons_returnsTrue() {
+        WidgetItem item1 = new WidgetItem.AddWidgetButtonItem();
+        WidgetItem item2 = new WidgetItem.AddWidgetButtonItem();
+
+        assertTrue(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(item1, item2));
+    }
+
+    @Test
+    public void testAreItemsTheSame_addWidgetButtonAndOther_returnsFalse() {
+        WidgetItem button = new WidgetItem.AddWidgetButtonItem();
+        WidgetItem mediaCard = new WidgetItem.MediaCardItem();
+        WidgetItem widget = new WidgetItem.AppWidgetItem(123, mock(View.class));
+
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(button, mediaCard));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(mediaCard, button));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(button, widget));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget, button));
+    }
+
+    @Test
+    public void testAreContentsTheSame_addWidgetButtons_returnsTrue() {
+        WidgetItem item1 = new WidgetItem.AddWidgetButtonItem();
+        WidgetItem item2 = new WidgetItem.AddWidgetButtonItem();
+
+        assertTrue(WidgetsDiffer.DIFF_CALLBACK.areContentsTheSame(item1, item2));
     }
 }

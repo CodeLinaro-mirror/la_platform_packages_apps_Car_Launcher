@@ -19,29 +19,27 @@ package com.android.car.carlauncher.widgets.host;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
 import android.util.Log;
 
-import androidx.activity.result.ActivityResult;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.ActivityResultRegistry;
-import androidx.activity.result.ActivityResultRegistryOwner;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.Fragment;
-import androidx.lifecycle.DefaultLifecycleObserver;
-import androidx.lifecycle.LifecycleOwner;
 
 import java.util.Objects;
 
 /**
  * Base class to manage a single active widget host request (bind or configure).
- * Observes the lifecycle of the host component to register activity result launchers.
+ * Launches a {@link WidgetTrampolineActivity} in a new task to handle intents
+ * and collect results asynchronously via a {@link ResultReceiver}.
  */
 @MainThread
-public abstract class BaseWidgetManager implements DefaultLifecycleObserver {
+public abstract class BaseWidgetManager {
     private static final String TAG = "BaseWidgetManager";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
@@ -60,40 +58,16 @@ public abstract class BaseWidgetManager implements DefaultLifecycleObserver {
         void onFailure(int widgetId, @NonNull String configId);
     }
 
+    private final Context mContext;
     private final Callback mCallback;
-    private final String mRequestKey;
 
-    private ActivityResultLauncher<Intent> mLauncher;
-    @Nullable private PendingWidgetRequest mActiveRequest;
+    @Nullable
+    private PendingWidgetRequest mActiveRequest;
 
-    protected BaseWidgetManager(@NonNull String requestKey, @NonNull Callback callback) {
+    protected BaseWidgetManager(@NonNull Context context, @NonNull Callback callback) {
+        mContext = Objects.requireNonNull(context, "context cannot be null")
+                .getApplicationContext();
         mCallback = Objects.requireNonNull(callback, "callback cannot be null");
-        mRequestKey = Objects.requireNonNull(requestKey, "requestKey cannot be null");
-    }
-
-    @Override
-    public void onCreate(@NonNull LifecycleOwner owner) {
-        ActivityResultRegistry registry;
-        if (owner instanceof ActivityResultRegistryOwner) {
-            registry = ((ActivityResultRegistryOwner) owner).getActivityResultRegistry();
-        } else if (owner instanceof Fragment) {
-            registry = ((Fragment) owner).requireActivity().getActivityResultRegistry();
-        } else {
-            throw new IllegalArgumentException(
-                    "LifecycleOwner must implement ActivityResultRegistryOwner or be a Fragment");
-        }
-
-        mLauncher = registry.register(
-                mRequestKey,
-                owner,
-                new ActivityResultContracts.StartActivityForResult(),
-                this::handleActivityResult
-        );
-    }
-
-    @Override
-    public void onDestroy(@NonNull LifecycleOwner owner) {
-        owner.getLifecycle().removeObserver(this);
     }
 
     /**
@@ -115,26 +89,32 @@ public abstract class BaseWidgetManager implements DefaultLifecycleObserver {
             cancelActiveRequest();
         }
 
-        mActiveRequest = new PendingWidgetRequest(configId, widgetId, info);
+        PendingWidgetRequest request = new PendingWidgetRequest(configId, widgetId, info);
+        mActiveRequest = request;
 
         if (DEBUG) {
-            Log.d(TAG, "Launching request for widgetId: " + mActiveRequest.mWidgetId);
+            Log.d(TAG, "Launching trampoline for widgetId: " + request.mWidgetId);
         }
 
-        Intent intent = createIntent(mActiveRequest);
-        if (mLauncher == null) {
-            Log.e(TAG, "BaseWidgetManager is not initialized. "
-                    + "Failed to launch intent for widgetId: " + mActiveRequest.mWidgetId);
-            PendingWidgetRequest abandoned = mActiveRequest;
-            mActiveRequest = null;
-            mCallback.onFailure(abandoned.mWidgetId, abandoned.mConfigId);
-            return;
-        }
+        Intent targetIntent = createIntent(request);
+
+        // TODO(b/529455107): Configuration change like day/night might destroy the host and
+        // not pass the update back correctly. Investigate and fix it.
+        ResultReceiver resultReceiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
+            @Override
+            protected void onReceiveResult(int resultCode, Bundle resultData) {
+                handleTrampolineResult(request, resultCode, resultData);
+            }
+        };
+
+        Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
+                mContext, targetIntent, resultReceiver);
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         try {
-            mLauncher.launch(intent);
+            mContext.startActivity(trampolineIntent);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to launch intent for widgetId: "
+            Log.e(TAG, "Failed to launch trampoline activity for widgetId: "
                     + mActiveRequest.mWidgetId, e);
             PendingWidgetRequest abandoned = mActiveRequest;
             mActiveRequest = null;
@@ -161,21 +141,30 @@ public abstract class BaseWidgetManager implements DefaultLifecycleObserver {
     @NonNull
     protected abstract Intent createIntent(@NonNull PendingWidgetRequest request);
 
-    private void handleActivityResult(@NonNull ActivityResult result) {
-        if (mActiveRequest == null) {
-            Log.w(TAG, "Received result but no active request was tracked!");
+    private void handleTrampolineResult(@NonNull PendingWidgetRequest request, int resultCode,
+            @Nullable Bundle resultData) {
+        if (mActiveRequest != request) {
+            Log.w(TAG, "Received result for a stale request. Ignoring.");
             return;
         }
 
         PendingWidgetRequest current = mActiveRequest;
-        int resultCode = result.getResultCode();
-        boolean success = resultCode == Activity.RESULT_OK;
 
-        Intent data = result.getData();
+        Intent data = resultData != null
+                ? resultData.getParcelable(Intent.EXTRA_INTENT, Intent.class)
+                : null;
+
+        if (resultCode == Activity.RESULT_OK && data == null) {
+            Log.w(TAG, "Trampoline returned RESULT_OK but data was null");
+        }
+
+        boolean success = resultCode == Activity.RESULT_OK && data != null;
+
         int returnedWidgetId = data != null
                 ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
-                        AppWidgetManager.INVALID_APPWIDGET_ID)
+                AppWidgetManager.INVALID_APPWIDGET_ID)
                 : AppWidgetManager.INVALID_APPWIDGET_ID;
+
         if (returnedWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID
                 && returnedWidgetId != current.mWidgetId) {
             Log.w(TAG, "Received result for widgetId " + returnedWidgetId
@@ -186,7 +175,7 @@ public abstract class BaseWidgetManager implements DefaultLifecycleObserver {
         mActiveRequest = null;
 
         if (DEBUG) {
-            Log.d(TAG, "Operation result for widgetId: " + current.mWidgetId
+            Log.d(TAG, "Trampoline result for widgetId: " + current.mWidgetId
                     + ", success: " + success);
         }
 

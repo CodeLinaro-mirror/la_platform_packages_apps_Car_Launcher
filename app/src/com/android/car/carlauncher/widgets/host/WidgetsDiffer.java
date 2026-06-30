@@ -34,22 +34,37 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                 @Override
                 public boolean areItemsTheSame(@NonNull WidgetItem oldItem,
                         @NonNull WidgetItem newItem) {
-                    if (!oldItem.type().equals(newItem.type())) {
-                        return false;
-                    }
-                    if (oldItem.type().equals(WidgetItem.Type.MEDIA_CARD)) {
+                    if (oldItem instanceof WidgetItem.MediaCardItem
+                            && newItem instanceof WidgetItem.MediaCardItem) {
                         return true;
                     }
-                    return oldItem.widgetId() == newItem.widgetId();
+                    if (oldItem instanceof WidgetItem.AddWidgetButtonItem
+                            && newItem instanceof WidgetItem.AddWidgetButtonItem) {
+                        return true;
+                    }
+                    if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
+                            && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
+                        return oldWidget.widgetId() == newWidget.widgetId();
+                    }
+                    return false;
                 }
 
                 @Override
                 public boolean areContentsTheSame(@NonNull WidgetItem oldItem,
                         @NonNull WidgetItem newItem) {
-                    if (oldItem.type().equals(WidgetItem.Type.MEDIA_CARD)) {
+                    if (oldItem instanceof WidgetItem.MediaCardItem
+                            && newItem instanceof WidgetItem.MediaCardItem) {
                         return true;
                     }
-                    return Objects.equals(oldItem.widgetView(), newItem.widgetView());
+                    if (oldItem instanceof WidgetItem.AddWidgetButtonItem
+                            && newItem instanceof WidgetItem.AddWidgetButtonItem) {
+                        return true;
+                    }
+                    if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
+                            && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
+                        return Objects.equals(oldWidget.widgetView(), newWidget.widgetView());
+                    }
+                    return false;
                 }
             };
 

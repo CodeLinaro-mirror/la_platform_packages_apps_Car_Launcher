@@ -59,6 +59,7 @@ android_test {
         "testables",
         "CarLauncher-core",
         "flag-junit",
+        "oem-token-lib",
     ],
 
     enforce_uses_libs: false,

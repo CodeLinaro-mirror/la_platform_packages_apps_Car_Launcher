@@ -28,6 +28,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.os.UserHandle;
 
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Before;
@@ -41,7 +42,8 @@ public class WidgetBindManagerTest {
 
     @Before
     public void setUp() {
-        mManager = new WidgetBindManager(mock(BaseWidgetManager.Callback.class));
+        mManager = new WidgetBindManager(ApplicationProvider.getApplicationContext(),
+                mock(BaseWidgetManager.Callback.class));
 
         mInfo = new AppWidgetProviderInfo();
         mInfo.provider = new ComponentName("com.android.car.carlauncher", "FakeProvider");
