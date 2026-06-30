@@ -51,7 +51,7 @@ public class DialerCardModel extends InCallViewModel {
         CallDetail callDetails = CallDetail.fromTelecomCallDetail(call.getDetails());
         mAvailableRoutes = icsManager.getSupportedAudioRoute(callDetails);
         mActiveRoute = icsManager.getAudioRoute(
-                CallDetail.fromTelecomCallDetail(call.getDetails()).getScoState());
+                CallDetail.fromTelecomCallDetail(call.getDetails()).getBluetoothAudioRoute());
         super.handleActiveCall(call);
     }
 
