@@ -55,4 +55,16 @@
     <skip />
     <!-- no translation found for control_bar_debug_height_format (9127482513434615159) -->
     <skip />
+    <!-- no translation found for control_bar_placeholder_title (3771517691829747052) -->
+    <skip />
+    <!-- no translation found for control_bar_placeholder_initializing (3930228378213473142) -->
+    <skip />
+    <!-- no translation found for tap_to_bind_widget (6339432516381674376) -->
+    <skip />
+    <!-- no translation found for tap_to_configure_widget (7732960293631557803) -->
+    <skip />
+    <!-- no translation found for widget_placeholder_title (7030843795824473042) -->
+    <skip />
+    <!-- no translation found for widget_placeholder_icon_desc (5320842276456659) -->
+    <skip />
 </resources>
