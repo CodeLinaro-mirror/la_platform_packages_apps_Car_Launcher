@@ -26,6 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -36,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
+import com.android.car.oem.tokens.Token;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -55,28 +57,33 @@ public final class WidgetHostAdapterTest {
     private HomeCardManager mMockHomeCardManager;
     @Mock
     private WidgetsDiffer mMockDiffer;
+    @Mock
+    private WidgetHostAdapter.OnAddWidgetClickListener mMockAddWidgetClickListener;
 
     private WidgetHostAdapter mAdapter;
 
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
-        mContext = ApplicationProvider.getApplicationContext();
-        mAdapter = new WidgetHostAdapter(mContext, mMockHomeCardManager, mMockDiffer);
+        mContext = new ContextThemeWrapper(ApplicationProvider.getApplicationContext(),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(mContext);
+        mAdapter = new WidgetHostAdapter(mContext, mMockHomeCardManager,
+                mMockAddWidgetClickListener, mMockDiffer);
     }
 
     @Test
     public void testSetItems_delegatesToDiffer() {
-        List<WidgetItem> list = List.of(WidgetItem.createMediaCard());
+        List<WidgetItem> list = List.of(new WidgetItem.MediaCardItem());
         mAdapter.setItems(list);
         verify(mMockDiffer).submitList(list);
     }
 
     @Test
     public void testGetItemCount_andItemViewTypes() {
-        WidgetItem mediaCard = WidgetItem.createMediaCard();
-        WidgetItem widget1 = WidgetItem.createWidget(12, new View(mContext));
-        WidgetItem widget2 = WidgetItem.createWidget(34, new View(mContext));
+        WidgetItem mediaCard = new WidgetItem.MediaCardItem();
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(12, new View(mContext));
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem(34, new View(mContext));
 
         List<WidgetItem> list = Arrays.asList(mediaCard, widget1, widget2);
         when(mMockDiffer.getCurrentList()).thenReturn(list);
@@ -105,7 +112,7 @@ public final class WidgetHostAdapterTest {
     @Test
     public void testOnBindViewHolder_bindsWidgetView() {
         View widgetView = new View(mContext);
-        WidgetItem widgetItem = WidgetItem.createWidget(12, widgetView);
+        WidgetItem widgetItem = new WidgetItem.AppWidgetItem(12, widgetView);
 
         // Stub the differ to return our item at position 0
         when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(widgetItem));
@@ -168,5 +175,40 @@ public final class WidgetHostAdapterTest {
         mAdapter.onViewDetachedFromWindow(holder);
 
         verify(mMockHomeCardManager, never()).unbindContainer();
+    }
+
+    @Test
+    public void testGetItemViewType_returnsAddWidgetButton() {
+        WidgetItem addButton = new WidgetItem.AddWidgetButtonItem();
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(addButton));
+
+        assertEquals(2, mAdapter.getItemViewType(0)); // TYPE_ADD_WIDGET_BUTTON
+    }
+
+    @Test
+    public void testOnCreateViewHolder_inflatesAddWidgetButton() {
+        FrameLayout parent = new FrameLayout(mContext);
+
+        RecyclerView.ViewHolder holder = mAdapter.onCreateViewHolder(parent, 2);
+        // TYPE_ADD_WIDGET_BUTTON
+        assertTrue(holder instanceof WidgetHostAdapter.AddWidgetViewHolder);
+    }
+
+    @Test
+    public void testOnBindViewHolder_bindsAddWidgetButtonClick() {
+        WidgetItem addButton = new WidgetItem.AddWidgetButtonItem();
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(addButton));
+
+        FrameLayout itemView = new FrameLayout(mContext);
+        WidgetHostAdapter.AddWidgetViewHolder holder =
+                new WidgetHostAdapter.AddWidgetViewHolder(itemView);
+
+        mAdapter.onBindViewHolder(holder, 0);
+
+        // Perform click on the item view
+        itemView.performClick();
+
+        // Verify that the listener was triggered
+        verify(mMockAddWidgetClickListener).onAddWidgetClick();
     }
 }

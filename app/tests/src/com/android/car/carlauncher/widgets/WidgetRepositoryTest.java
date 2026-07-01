@@ -115,6 +115,52 @@ public class WidgetRepositoryTest {
     }
 
     @Test
+    public void testAddWidget() {
+        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        int initialSize = initial.size();
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+
+        mRepository.addWidget(newProvider);
+        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+
+        assertThat(updated).hasSize(initialSize + 1);
+        // Find the newly added config
+        WidgetConfiguration newConfig = null;
+        for (WidgetConfiguration config : updated) {
+            if (config.provider().equals(newProvider)) {
+                newConfig = config;
+                break;
+            }
+        }
+        assertThat(newConfig).isNotNull();
+        assertThat(newConfig.appWidgetId()).isEqualTo(AppWidgetManager.INVALID_APPWIDGET_ID);
+        assertThat(newConfig.id()).isNotEmpty();
+    }
+
+    @Test
+    public void testAddWidgetWithId() {
+        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        int initialSize = initial.size();
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+
+        mRepository.addWidget(newProvider, 100);
+        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+
+        assertThat(updated).hasSize(initialSize + 1);
+        // Find the newly added config
+        WidgetConfiguration newConfig = null;
+        for (WidgetConfiguration config : updated) {
+            if (config.provider().equals(newProvider)) {
+                newConfig = config;
+                break;
+            }
+        }
+        assertThat(newConfig).isNotNull();
+        assertThat(newConfig.appWidgetId()).isEqualTo(100);
+        assertThat(newConfig.id()).isNotEmpty();
+    }
+
+    @Test
     public void testRemoveWidget_configDoesNotExist_doesNotPostUpdate() {
         final int[] changeCount = { 0 };
         Observer<List<WidgetConfiguration>> observer = widgetConfigurations -> changeCount[0]++;

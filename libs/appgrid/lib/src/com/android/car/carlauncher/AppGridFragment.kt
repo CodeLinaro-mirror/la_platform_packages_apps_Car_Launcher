@@ -39,6 +39,7 @@ import android.view.SurfaceControl
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -290,6 +291,14 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             val query = text?.toString() ?: ""
             appGridViewModel.updateSearchQuery(query)
             clearSearchButton.visibility = if (query.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+        searchBar.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                dismissKeyboard()
+                true
+            } else {
+                false
+            }
         }
 
         val storeButton: View = view.findViewById(R.id.store_button)

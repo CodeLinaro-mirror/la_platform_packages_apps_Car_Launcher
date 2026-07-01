@@ -88,4 +88,5 @@
     <!-- Widget Placeholder Strings -->
     <string name="widget_placeholder_title">Widget Setup Required</string>
     <string name="widget_placeholder_icon_desc">Widget setup required icon</string>
+    <string name="add_widget_text">Add Widget</string>
 </resources>

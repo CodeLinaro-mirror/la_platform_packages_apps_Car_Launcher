@@ -47,4 +47,10 @@
     <string name="control_bar_debug_dialer_mode" msgid="2592078052162531629">"Dialer Mode"</string>
     <string name="control_bar_debug_width_format" msgid="3677494656412751007">"Width: %1$ddp"</string>
     <string name="control_bar_debug_height_format" msgid="9127482513434615159">"Height: %1$ddp"</string>
+    <string name="control_bar_placeholder_title" msgid="3771517691829747052">"Control Bar"</string>
+    <string name="control_bar_placeholder_initializing" msgid="3930228378213473142">"Initializing size..."</string>
+    <string name="tap_to_bind_widget" msgid="6339432516381674376">"Tap to grant permission"</string>
+    <string name="tap_to_configure_widget" msgid="7732960293631557803">"Tap to configure widget"</string>
+    <string name="widget_placeholder_title" msgid="7030843795824473042">"Widget Setup Required"</string>
+    <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"Widget setup required icon"</string>
 </resources>

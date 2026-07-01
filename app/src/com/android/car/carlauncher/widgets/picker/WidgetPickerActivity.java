@@ -16,67 +16,70 @@
 
 package com.android.car.carlauncher.widgets.picker;
 
+import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.WidgetConstants;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.stream.Collectors;
 
 /**
  * Activity displaying a list of available widgets and their previews.
  *
  * TODO: b/515446214 - Migrate this class to Kotlin.
- * TODO: b/515468903 - Define llmwidget action and handle llm widget filtering.
  */
 public class WidgetPickerActivity extends AppCompatActivity {
     private static final String TAG = "Widgets.WPActivity";
-    private final Executor mBackgroundExecutor = Executors.newSingleThreadExecutor();
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+    private static final String KEY_ALLOCATED_WIDGET_ID = "state_allocated_widget_id";
+    private static final String KEY_SELECTED_PROVIDER = "state_selected_provider";
 
+    @VisibleForTesting
+    static ViewModelProvider.Factory sTestFactory = null;
 
-    private AppWidgetManager mAppWidgetManager;
-    private PackageManager mPackageManager;
-    // RecyclerView that shows the list of filters for widgets
+    @VisibleForTesting
+    static AppWidgetHost sTestAppWidgetHost = null;
+
+    private WidgetPickerViewModel mViewModel;
     private RecyclerView mFilterRecyclerView;
-    // RecyclerView that shows the list of widgets for the selected filter
     private RecyclerView mWidgetsRecyclerView;
     private Button mCreateButton;
+    private AppWidgetManager mAppWidgetManager;
+    private AppWidgetHost mAppWidgetHost;
+    private int mAllocatedAppWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    private ComponentName mSelectedProvider;
     private WidgetFilterAdapter mWidgetFilterAdapter;
     private WidgetPreviewAdapter mWidgetPreviewAdapter;
-    private final List<WidgetFilterItem> mWidgetFilterItems = new ArrayList<>();
-    // Map to store widgets grouped by package name
-    private final Map<String, List<AppWidgetProviderInfo>> mWidgetMap = new HashMap<>();
+    private ActivityResultLauncher<Intent> mCreateWidgetLauncher;
+    private boolean mReceiverRegistered = false;
 
     private final BroadcastReceiver mPackageReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (isDebugLoggable()) {
+            if (DEBUG) {
                 Log.d(TAG, "onReceive: Package change detected, reloading widgets");
             }
-            // TODO: b/514771674 - update the existing list instead of reloading
-            loadWidgetProviders();
+            mViewModel.refresh();
         }
     };
 
@@ -87,36 +90,122 @@ public class WidgetPickerActivity extends AppCompatActivity {
             finish();
             return;
         }
+        if (savedInstanceState != null) {
+            mAllocatedAppWidgetId = savedInstanceState.getInt(KEY_ALLOCATED_WIDGET_ID,
+                    AppWidgetManager.INVALID_APPWIDGET_ID);
+            mSelectedProvider = savedInstanceState.getParcelable(KEY_SELECTED_PROVIDER,
+                    ComponentName.class);
+        }
         setContentView(R.layout.widget_picker_activity);
+
+        ViewModelProvider.Factory factory = sTestFactory != null
+                ? sTestFactory
+                : getDefaultViewModelProviderFactory();
+        mViewModel = new ViewModelProvider(this, factory).get(WidgetPickerViewModel.class);
+
+        mAppWidgetManager = AppWidgetManager.getInstance(this);
+        if (sTestAppWidgetHost != null) {
+            mAppWidgetHost = sTestAppWidgetHost;
+        } else {
+            int hostId = getResources().getInteger(R.integer.config_appwidget_host_id);
+            mAppWidgetHost = new AppWidgetHost(this, hostId);
+        }
+
+        mCreateWidgetLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        if (mSelectedProvider != null
+                                && mAllocatedAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                            mViewModel.addWidget(mSelectedProvider, mAllocatedAppWidgetId);
+                            finish();
+                        } else {
+                            Log.e(TAG, "Invalid state on activity result: provider="
+                                    + mSelectedProvider + ", id=" + mAllocatedAppWidgetId);
+                            cleanupAllocatedWidget();
+                        }
+                    } else {
+                        if (DEBUG) {
+                            Log.d(TAG, "Widget creation cancelled or failed");
+                        }
+                        cleanupAllocatedWidget();
+                    }
+                    mSelectedProvider = null;
+                    mAllocatedAppWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+                }
+        );
 
         mFilterRecyclerView = findViewById(R.id.widget_category_list);
         mWidgetsRecyclerView = findViewById(R.id.widget_preview_list);
         mCreateButton = findViewById(R.id.create_button);
 
-        mCreateButton.setOnClickListener(v -> {
-            // TODO: b/514413791 - Implement widget creation
-        });
-
         mWidgetPreviewAdapter = new WidgetPreviewAdapter();
         mWidgetsRecyclerView.setAdapter(mWidgetPreviewAdapter);
 
         mWidgetFilterAdapter = new WidgetFilterAdapter(
-                widgetFilterItem -> updateWidgetPreviews(widgetFilterItem));
+                widgetFilterItem -> mViewModel.selectFilter(widgetFilterItem));
         mFilterRecyclerView.setAdapter(mWidgetFilterAdapter);
 
-        mAppWidgetManager = AppWidgetManager.getInstance(this);
-        mPackageManager = getPackageManager();
-        loadWidgetProviders();
+        // Observe ViewModel LiveData
+        mViewModel.getFilterItems().observe(this, items -> {
+            mWidgetFilterAdapter.setupFilterItems(items);
+        });
+
+        mViewModel.getPreviewItems().observe(this, items -> {
+            mWidgetPreviewAdapter.setupNewPreviews(new ArrayList<>(items));
+        });
+
+        mViewModel.getCreateActivityComponent().observe(this, component -> {
+            if (component != null) {
+                mCreateButton.setVisibility(View.VISIBLE);
+                mCreateButton.setOnClickListener(v -> {
+                    if (mAllocatedAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                        return;
+                    }
+                    AppWidgetProviderInfo providerInfo = mViewModel.getProviderForConfig(component);
+                    if (providerInfo != null) {
+                        mSelectedProvider = providerInfo.provider;
+                        mAllocatedAppWidgetId = mAppWidgetHost.allocateAppWidgetId();
+                        boolean bound = mAppWidgetManager.bindAppWidgetIdIfAllowed(
+                                mAllocatedAppWidgetId, mSelectedProvider);
+                        if (bound) {
+                            Intent intent = new Intent(WidgetConstants.ACTION_CREATE);
+                            intent.setComponent(component);
+                            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
+                                    mAllocatedAppWidgetId);
+                            mCreateWidgetLauncher.launch(intent);
+                        } else {
+                            Log.e(TAG, "Failed to bind widget " + mSelectedProvider);
+                            cleanupAllocatedWidget();
+                            mSelectedProvider = null;
+                        }
+                    } else {
+                        Log.e(TAG, "Could not find provider for config component: " + component);
+                    }
+                });
+            } else {
+                mCreateButton.setVisibility(View.GONE);
+            }
+        });
+
+        mViewModel.refresh();
         setupPackageReceiver();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        unregisterReceiver(mPackageReceiver);
-        if (mBackgroundExecutor instanceof ExecutorService) {
-            ((ExecutorService) mBackgroundExecutor).shutdown();
+        if (mReceiverRegistered) {
+            unregisterReceiver(mPackageReceiver);
+            mReceiverRegistered = false;
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_ALLOCATED_WIDGET_ID, mAllocatedAppWidgetId);
+        outState.putParcelable(KEY_SELECTED_PROVIDER, mSelectedProvider);
     }
 
     private void setupPackageReceiver() {
@@ -125,104 +214,19 @@ public class WidgetPickerActivity extends AppCompatActivity {
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         filter.addDataScheme("package");
-        registerReceiver(mPackageReceiver, filter, Context.RECEIVER_EXPORTED);
+        registerReceiver(mPackageReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        mReceiverRegistered = true;
     }
 
-    private void loadWidgetProviders() {
-        // Load installed AppWidget providers asynchronously in background thread to prevent ANRs
-        mBackgroundExecutor.execute(() -> {
-            if (isDebugLoggable()) {
-                Log.d(TAG, "Started background thread widgets load");
+
+
+    private void cleanupAllocatedWidget() {
+        if (mAllocatedAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            if (DEBUG) {
+                Log.d(TAG, "Deleting allocated widget ID: " + mAllocatedAppWidgetId);
             }
-            List<AppWidgetProviderInfo> providers = new ArrayList<>();
-            try {
-                providers.addAll(mAppWidgetManager.getInstalledProviders());
-            } catch (Exception e) {
-                Log.e(TAG, "Error calling getInstalledProviders", e);
-            }
-
-            // Local copies to avoid thread safety issues
-            Map<String, List<AppWidgetProviderInfo>> widgetMap = new HashMap<>();
-            List<WidgetFilterItem> widgetFilterItems = new ArrayList<>();
-
-            for (AppWidgetProviderInfo provider : providers) {
-                if (provider.provider == null) {
-                    continue;
-                }
-                String pkg = provider.provider.getPackageName();
-                if (!widgetMap.containsKey(pkg)) {
-                    widgetMap.put(pkg, new ArrayList<>());
-                }
-                widgetMap.get(pkg).add(provider);
-            }
-
-            // Load application labels and icons
-            for (String pkg : widgetMap.keySet()) {
-                try {
-                    ApplicationInfo appInfo = mPackageManager.getApplicationInfo(pkg, 0);
-                    String label = mPackageManager.getApplicationLabel(appInfo).toString();
-                    Drawable icon = mPackageManager.getApplicationIcon(appInfo);
-                    widgetFilterItems.add(new WidgetFilterItem(label, icon, pkg));
-                } catch (PackageManager.NameNotFoundException e) {
-                    Log.w(TAG, "Failed to load app assets for key: " + pkg, e);
-                    Drawable defaultIcon = mPackageManager.getDefaultActivityIcon();
-                    widgetFilterItems.add(new WidgetFilterItem(pkg, defaultIcon, pkg));
-                }
-            }
-
-            widgetFilterItems.sort((f1, f2) -> f1.getLabel().compareToIgnoreCase(f2.getLabel()));
-
-            // Push loaded items to adapter on the main thread
-            runOnUiThread(() -> {
-                if (isDestroyed() || isFinishing()) {
-                    if (isDebugLoggable()) {
-                        Log.d(TAG, "Activity is destroyed or finishing, skipping widget load");
-                    }
-                    return;
-                }
-                mWidgetMap.clear();
-                mWidgetMap.putAll(widgetMap);
-                mWidgetFilterItems.clear();
-                mWidgetFilterItems.addAll(widgetFilterItems);
-
-                mWidgetFilterAdapter.setupFilterItems(mWidgetFilterItems);
-                if (mWidgetFilterItems.isEmpty()) {
-                    mWidgetPreviewAdapter.setupNewPreviews(new ArrayList<>());
-                }
-                if (isDebugLoggable()) {
-                    Log.d(TAG, "Successfully loaded " + mWidgetFilterItems.size()
-                            + " providers asynchronously");
-                }
-            });
-        });
-    }
-
-    private void updateWidgetPreviews(@NonNull WidgetFilterItem widgetFilterItem) {
-        mWidgetPreviewAdapter.setupNewPreviews(
-                getNewPreviews(mWidgetMap.get(widgetFilterItem.getPackageName())));
-    }
-
-    private ArrayList<WidgetPreviewItem> getNewPreviews(
-            List<AppWidgetProviderInfo> widgetProviders) {
-        if (widgetProviders == null || widgetProviders.isEmpty()) {
-            return new ArrayList<>();
+            mAppWidgetHost.deleteAppWidgetId(mAllocatedAppWidgetId);
+            mAllocatedAppWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
         }
-
-        return widgetProviders.stream()
-                .filter(widgetProvider -> widgetProvider.provider != null)
-                .map(widgetProvider -> {
-                    // TODO: b/514463818 - load label on background thread
-                    String label = widgetProvider.loadLabel(getPackageManager());
-                    int layoutId = (widgetProvider.previewLayout != 0)
-                            ? widgetProvider.previewLayout : widgetProvider.initialLayout;
-                    return new WidgetPreviewItem(label, layoutId, widgetProvider.previewImage,
-                            widgetProvider.provider.getPackageName());
-                }).collect(Collectors.toCollection(ArrayList::new));
-    }
-
-
-
-    private static boolean isDebugLoggable() {
-        return Log.isLoggable(TAG, Log.DEBUG);
     }
 }

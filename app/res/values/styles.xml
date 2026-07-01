@@ -302,6 +302,21 @@
         <item name="android:layout_height">@dimen/widget_height</item>
     </style>
 
+
+    <style name="WidgetAddButtonIcon">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:tint">?attr/oemColorPrimary</item>
+    </style>
+
+    <style name="WidgetAddButtonLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/oemTextAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/oemColorPrimary</item>
+        <item name="android:layout_marginStart">8dp</item>
+    </style>
+
     <!-- Widget Placeholder Styles -->
     <style name="WidgetPlaceholderContainer">
         <item name="android:layout_width">match_parent</item>
