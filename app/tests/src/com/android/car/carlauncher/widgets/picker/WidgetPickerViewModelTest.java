@@ -42,7 +42,6 @@ import android.graphics.drawable.Drawable;
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import com.android.car.carlauncher.widgets.WidgetConstants;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 
 import com.google.common.util.concurrent.MoreExecutors;
@@ -98,7 +97,7 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
-    public void testRefresh_noProviders_noCreateActivities() {
+    public void refresh_noProviders_noCreateActivities() {
         when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
                 .thenReturn(new ArrayList<>());
         when(mAppWidgetManager.getInstalledProviders()).thenReturn(new ArrayList<>());
@@ -111,16 +110,13 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
-    public void testRefresh_withCreateActivities_showsCreateButton() {
+    public void refresh_withCreateActivities_showsCreateButton() {
         ResolveInfo resolveInfo = new ResolveInfo();
         resolveInfo.activityInfo = new ActivityInfo();
         resolveInfo.activityInfo.packageName = "com.pkg.create";
         resolveInfo.activityInfo.name = "com.pkg.create.CreateActivity";
         List<ResolveInfo> createActivities = List.of(resolveInfo);
 
-        Intent expectedIntent = new Intent(WidgetConstants.ACTION_CREATE);
-        // We need to match the intent precisely or use any(Intent.class)
-        // queryIntentActivities is called with MATCH_DEFAULT_ONLY in code, which is 65536 (0x10000)
         when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
                 .thenReturn(createActivities);
         when(mAppWidgetManager.getInstalledProviders()).thenReturn(new ArrayList<>());
@@ -132,8 +128,7 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
-    public void testRefresh_filtersOutCustomWidgets() throws Exception {
-        // Setup ACTION_CREATE activity
+    public void refresh_filtersOutCustomWidgets() throws Exception {
         ResolveInfo resolveInfo = new ResolveInfo();
         resolveInfo.activityInfo = new ActivityInfo();
         resolveInfo.activityInfo.packageName = "com.pkg.create";
@@ -142,14 +137,11 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
         when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
                 .thenReturn(createActivities);
 
-        // Setup providers
-        // Provider 1: Normal widget
         AppWidgetProviderInfo info1 = new AppWidgetProviderInfo();
         info1.provider = new ComponentName("com.pkg.normal", "com.pkg.normal.Provider");
         info1.providerInfo = new ActivityInfo();
         info1.providerInfo.applicationInfo = new ApplicationInfo();
 
-        // Provider 2: Custom widget (configure matches ACTION_CREATE activity)
         AppWidgetProviderInfo info2 = new AppWidgetProviderInfo();
         info2.provider = new ComponentName("com.pkg.custom", "com.pkg.custom.Provider");
         info2.configure = new ComponentName("com.pkg.create", "com.pkg.create.CreateActivity");
@@ -158,7 +150,6 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
 
         when(mAppWidgetManager.getInstalledProviders()).thenReturn(Arrays.asList(info1, info2));
 
-        // Mock package manager for label/icon loading
         ApplicationInfo appInfo = new ApplicationInfo();
         when(mPackageManager.getApplicationInfo(eq("com.pkg.normal"), anyInt()))
                 .thenReturn(appInfo);
@@ -168,7 +159,6 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
 
         mViewModel.refresh();
 
-        // Verify only Provider 1 is in the filter items
         List<WidgetFilterItem> filterItems = mViewModel.getFilterItems().getValue();
         assertThat(filterItems).hasSize(1);
         assertThat(filterItems.get(0).getPackageName()).isEqualTo("com.pkg.normal");
@@ -176,8 +166,7 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
-    public void testSelectFilter_updatesPreviews() {
-        // Setup providers in ViewModel via refresh
+    public void selectFilter_updatesPreviews() {
         AppWidgetProviderInfo info1 = new AppWidgetProviderInfo();
         info1.provider = new ComponentName("com.pkg1", "com.pkg1.Provider");
         info1.providerInfo = new ActivityInfo();
@@ -199,12 +188,10 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
 
         mViewModel.refresh();
 
-        // Select filter
         WidgetFilterItem filterItem = new WidgetFilterItem(
                 "App 1", mock(Drawable.class), "com.pkg1");
         mViewModel.selectFilter(filterItem);
 
-        // Verify previews
         List<WidgetPreviewItem> previews = mViewModel.getPreviewItems().getValue();
         assertThat(previews).hasSize(1);
         assertThat(previews.get(0).getPackageName()).isEqualTo("com.pkg1");
@@ -212,21 +199,21 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
-    public void testAddWidget_delegatesToRepository() {
+    public void addWidget_delegatesToRepository() {
         ComponentName provider = new ComponentName("com.pkg", "com.pkg.Provider");
         mViewModel.addWidget(provider);
         verify(mWidgetRepository).addWidget(provider);
     }
 
     @Test
-    public void testAddWidgetWithId_delegatesToRepository() {
+    public void addWidgetWithId_delegatesToRepository() {
         ComponentName provider = new ComponentName("com.pkg", "com.pkg.Provider");
         mViewModel.addWidget(provider, 100);
         verify(mWidgetRepository).addWidget(provider, 100);
     }
 
     @Test
-    public void testGetProviderForConfig_whenConfigExists_returnsProvider() {
+    public void getProviderForConfig_configExists_returnsProvider() {
         AppWidgetProviderInfo provider1 = new AppWidgetProviderInfo();
         provider1.provider = new ComponentName("com.pkg1", "com.pkg1.Provider");
         provider1.configure = new ComponentName("com.pkg1", "com.pkg1.ConfigActivity");
@@ -244,7 +231,7 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     }
 
     @Test
-    public void testGetProviderForConfig_whenConfigDoesNotExist_returnsNull() {
+    public void getProviderForConfig_configDoesNotExist_returnsNull() {
         AppWidgetProviderInfo provider1 = new AppWidgetProviderInfo();
         provider1.provider = new ComponentName("com.pkg1", "com.pkg1.Provider");
         provider1.configure = new ComponentName("com.pkg1", "com.pkg1.ConfigActivity");
@@ -259,6 +246,32 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
                 new ComponentName("com.pkg2", "com.pkg2.ConfigActivity"));
 
         assertThat(found).isNull();
+    }
+
+    @Test
+    public void getProviderForConfig_providerIsFilteredOut_returnsProvider() {
+        ResolveInfo resolveInfo = new ResolveInfo();
+        resolveInfo.activityInfo = new ActivityInfo();
+        resolveInfo.activityInfo.packageName = "com.pkg.create";
+        resolveInfo.activityInfo.name = "com.pkg.create.CreateActivity";
+        List<ResolveInfo> createActivities = List.of(resolveInfo);
+        when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
+                .thenReturn(createActivities);
+
+        AppWidgetProviderInfo provider1 = new AppWidgetProviderInfo();
+        provider1.provider = new ComponentName("com.pkg.custom", "com.pkg.custom.Provider");
+        provider1.configure = new ComponentName("com.pkg.create", "com.pkg.create.CreateActivity");
+        provider1.providerInfo = new ActivityInfo();
+        provider1.providerInfo.applicationInfo = new ApplicationInfo();
+
+        when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(provider1));
+        mViewModel.refresh();
+
+        assertThat(mViewModel.getFilterItems().getValue()).isEmpty();
+
+        AppWidgetProviderInfo found = mViewModel.getProviderForConfig(provider1.configure);
+        assertThat(found).isNotNull();
+        assertThat(found.provider).isEqualTo(provider1.provider);
     }
 
     private void stubAppInfo(String packageName, String label) {
