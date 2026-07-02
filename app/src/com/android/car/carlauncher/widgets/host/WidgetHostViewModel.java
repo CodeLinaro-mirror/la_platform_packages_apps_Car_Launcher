@@ -128,7 +128,6 @@ public class WidgetHostViewModel extends AndroidViewModel {
 
     private void updateActiveWidgets() {
         List<WidgetConfiguration> widgets = mRepository.getWidgets().getValue();
-
         if (Boolean.TRUE.equals(mUserUnlocked.getValue())
                 && Boolean.TRUE.equals(mIsLayoutComplete.getValue())
                 && widgets != null) {

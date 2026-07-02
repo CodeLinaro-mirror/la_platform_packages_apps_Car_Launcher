@@ -16,7 +16,9 @@
 
 package com.android.car.carlauncher;
 
+import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -35,6 +37,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
+import com.android.car.carlauncher.widgets.WidgetRepository;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
@@ -76,8 +79,16 @@ public class WidgetHostActivity extends AppCompatActivity {
             new ResultReceiver(new Handler(Looper.getMainLooper())) {
                 @Override
                 protected void onReceiveResult(int resultCode, Bundle resultData) {
-                    if (DEBUG) {
-                        Log.d(TAG, "Picker result received via trampoline: " + resultCode);
+                    if (resultCode == RESULT_OK && resultData != null) {
+                        Intent data = resultData.getParcelable(Intent.EXTRA_INTENT, Intent.class);
+                        if (data != null) {
+                            ComponentName provider = data.getParcelableExtra(
+                                    AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, ComponentName.class);
+                            if (provider != null) {
+                                WidgetRepository.getInstance(WidgetHostActivity.this)
+                                        .addWidget(provider);
+                            }
+                        }
                     }
                 }
             };

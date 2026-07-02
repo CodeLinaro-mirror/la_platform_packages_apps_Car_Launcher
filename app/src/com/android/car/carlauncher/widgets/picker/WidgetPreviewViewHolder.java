@@ -40,6 +40,7 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
     private final ImageView mPreviewImage;
     private final FrameLayout mPreviewContainer;
     private final TextView mWidgetLabel;
+    private final View mClickOverlay;
 
     public WidgetPreviewViewHolder(@NonNull View view) {
         super(view);
@@ -47,14 +48,17 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
         mPreviewImage = view.findViewById(R.id.widget_preview_image);
         mPreviewContainer = view.findViewById(R.id.widget_preview_container);
         mWidgetLabel = view.findViewById(R.id.widget_label);
+        mClickOverlay = view.findViewById(R.id.widget_preview_click_overlay);
     }
 
     /**
      * Binds the provided widget preview item to this view holder.
      *
      * @param widgetPreviewItem The item to bind.
+     * @param listener The listener to trigger when the item is clicked.
      */
-    public void bind(WidgetPreviewItem widgetPreviewItem) {
+    public void bind(WidgetPreviewItem widgetPreviewItem,
+            WidgetPreviewAdapter.OnWidgetPreviewClickListener listener) {
         mWidgetLabel.setVisibility(View.GONE);
         mPreviewImage.setVisibility(View.GONE);
         mPreviewContainer.setVisibility(View.GONE);
@@ -65,9 +69,16 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
             mWidgetLabel.setVisibility(View.VISIBLE);
         }
 
-        mCardView.setOnClickListener(v -> {
-            // TODO: b/514413360 - add widgets to host
-        });
+        View.OnClickListener clickListener = v -> {
+            if (listener != null) {
+                listener.onWidgetPreviewClick(widgetPreviewItem);
+            }
+        };
+
+        mCardView.setOnClickListener(clickListener);
+        if (mClickOverlay != null) {
+            mClickOverlay.setOnClickListener(clickListener);
+        }
 
         Context remoteContext = null;
         try {

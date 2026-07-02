@@ -105,6 +105,7 @@ public class WidgetRepository {
         }
     }
 
+
     private void loadInitialWidgets() {
         // TODO: b/524347390 - remove loading initial widgets once user storage is initialised
         String[] initialWidgets = mContext.getResources()

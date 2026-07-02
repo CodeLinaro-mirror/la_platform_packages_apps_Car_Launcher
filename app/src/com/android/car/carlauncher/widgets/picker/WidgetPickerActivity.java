@@ -139,7 +139,7 @@ public class WidgetPickerActivity extends AppCompatActivity {
         mWidgetsRecyclerView = findViewById(R.id.widget_preview_list);
         mCreateButton = findViewById(R.id.create_button);
 
-        mWidgetPreviewAdapter = new WidgetPreviewAdapter();
+        mWidgetPreviewAdapter = new WidgetPreviewAdapter(this::handleWidgetSelected);
         mWidgetsRecyclerView.setAdapter(mWidgetPreviewAdapter);
 
         mWidgetFilterAdapter = new WidgetFilterAdapter(
@@ -192,6 +192,13 @@ public class WidgetPickerActivity extends AppCompatActivity {
         setupPackageReceiver();
     }
 
+    private void handleWidgetSelected(WidgetPreviewItem item) {
+        Intent result = new Intent();
+        result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, item.getComponentName());
+        setResult(RESULT_OK, result);
+        finish();
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -228,5 +235,6 @@ public class WidgetPickerActivity extends AppCompatActivity {
             mAppWidgetHost.deleteAppWidgetId(mAllocatedAppWidgetId);
             mAllocatedAppWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
         }
+
     }
 }
