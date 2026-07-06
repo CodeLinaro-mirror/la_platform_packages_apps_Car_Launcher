@@ -189,6 +189,22 @@ public class WidgetRepositoryTest {
     }
 
     @Test
+    public void testAddPinnedWidget_newProvider_addsConfiguration() {
+        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        int initialSize = initial.size();
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+
+        mRepository.addPinnedWidget(newProvider, 100);
+        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+
+        assertThat(updated).hasSize(initialSize + 1);
+        WidgetConfiguration newConfig = updated.get(updated.size() - 1);
+        assertThat(newConfig.provider()).isEqualTo(newProvider);
+        assertThat(newConfig.appWidgetId()).isEqualTo(100);
+        assertThat(newConfig.id()).isNotEmpty();
+    }
+
+    @Test
     public void testRemoveWidget_configDoesNotExist_doesNotPostUpdate() {
         final int[] changeCount = { 0 };
         Observer<List<WidgetConfiguration>> observer = widgetConfigurations -> changeCount[0]++;
