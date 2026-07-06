@@ -386,7 +386,7 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
         // away from the initial touch input.
         boolean isDistancePastThreshold = Math.hypot(/* dx */ Math.abs(event.getX() - actionDownX),
                 /* dy */ event.getY() - actionDownY) > mThresholdToStartDragDrop;
-        return mConfigReorderAllowed && mCanStartDragAction && isEventWithinIcon
+        return mCanStartDragAction && isEventWithinIcon
                 && isDistancePastThreshold;
     }
 
@@ -416,19 +416,27 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
         @Override
         public boolean onDrag(View view, DragEvent event) {
             int action = event.getAction();
-            if (mHasAppMetadata) {
-                if (action == DragEvent.ACTION_DRAG_STARTED) {
-                    if (isSelectedViewHolder()) {
-                        setStateSelected(true);
-                    }
-                } else if (action == DragEvent.ACTION_DRAG_LOCATION && inScrollStateIdle()) {
-                    boolean shouldTargetViewHolder = isTargetIconVisible()
-                            && isDraggedIconInBound(event)
-                            && mDragCallback.mSelectedComponent != null;
-                    setStateTargeted(shouldTargetViewHolder);
-                } else if (action == DragEvent.ACTION_DRAG_EXITED && inScrollStateIdle()) {
-                    setStateTargeted(false);
-                } else if (action == DragEvent.ACTION_DROP) {
+
+            // DRAG_STARTED
+            if (action == DragEvent.ACTION_DRAG_STARTED) {
+                if (mHasAppMetadata && isSelectedViewHolder()) {
+                    setStateSelected(true);
+                    return true;
+                }
+                return mConfigReorderAllowed;
+            }
+
+            // DRAG_ENDED
+            if (action == DragEvent.ACTION_DRAG_ENDED) {
+                mDragExitDirection = AppItemBoundDirection.NONE;
+                setStateSelected(false);
+                return true;
+            }
+
+            // ACTION_DROP
+            if (action == DragEvent.ACTION_DROP) {
+                // Ensure we still run the drop payload before returning false
+                if (mConfigReorderAllowed && mHasAppMetadata) {
                     if (isTargetedViewHolder()) {
                         Point dropPoint = new Point(/* x */ (int) event.getX(),
                                 /* y */ (int) event.getY());
@@ -436,7 +444,26 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
                     }
                     setStateTargeted(false);
                 }
+                return false;
             }
+
+            // Early exit for remaining events if reordering is disabled
+            if (!mConfigReorderAllowed) {
+                return true;
+            }
+
+            // Handle ongoing events (LOCATION, ENTERED, EXITED)
+            if (mHasAppMetadata) {
+                if (action == DragEvent.ACTION_DRAG_LOCATION && inScrollStateIdle()) {
+                    boolean shouldTargetViewHolder = isTargetIconVisible()
+                            && isDraggedIconInBound(event)
+                            && mDragCallback.mSelectedComponent != null;
+                    setStateTargeted(shouldTargetViewHolder);
+                } else if (action == DragEvent.ACTION_DRAG_EXITED && inScrollStateIdle()) {
+                    setStateTargeted(false);
+                }
+            }
+
             if (action == DragEvent.ACTION_DRAG_ENTERED && inScrollStateIdle()) {
                 mDragCallback.notifyItemDragged();
             }
@@ -448,13 +475,7 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
                 mDragCallback.notifyDragExited(AppItemViewHolder.this, mDragExitDirection);
                 mDragExitDirection = AppItemBoundDirection.NONE;
             }
-            if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
-                mDragExitDirection = AppItemBoundDirection.NONE;
-                setStateSelected(false);
-            }
-            if (action == DragEvent.ACTION_DROP) {
-                return false;
-            }
+
             return true;
         }
     }

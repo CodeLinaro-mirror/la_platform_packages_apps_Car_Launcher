@@ -20,6 +20,7 @@
     <dimen name="car_app_selector_column_min_width">216dp</dimen>
     <dimen name="car_app_selector_column_min_height">216dp</dimen>
     <dimen name="app_grid_margin_horizontal">70dp</dimen>
+    <dimen name="app_grid_header_margin_horizontal">16dp</dimen>
     <dimen name="app_grid_margin_vertical">24dp</dimen>
     <dimen name="app_icon_size">84dp</dimen>
     <dimen name="app_icon_scaled_size">100dp</dimen>
