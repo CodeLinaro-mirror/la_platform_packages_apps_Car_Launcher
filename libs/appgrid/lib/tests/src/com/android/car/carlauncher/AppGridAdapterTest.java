@@ -93,6 +93,11 @@ public class AppGridAdapterTest {
 
         numOfCols = 4;
         numOfRows = 6;
+        when(mAppGridRecyclerView.getNumOfRows()).thenReturn(numOfRows);
+        when(mAppGridRecyclerView.getNumOfCols()).thenReturn(numOfCols);
+        when(mAppGridRecyclerView.getPageIndexingHelper()).thenReturn(
+                new PageIndexingHelper(numOfCols, numOfRows,
+                        PageOrientation.HORIZONTAL));
 
         mTestAppGridAdapter = new AppGridAdapter(mContext,
                 mMockDragCallback, mMockSnapCallback,

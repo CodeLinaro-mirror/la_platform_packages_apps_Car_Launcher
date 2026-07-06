@@ -18,12 +18,17 @@ package com.android.car.carlauncher.widgets;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Resources;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
@@ -53,14 +58,37 @@ public class WidgetRepositoryTest {
 
     private Context mMockedContext;
     private Resources mMockedResources;
+    private SharedPreferences mMockedPrefs;
+    private SharedPreferences.Editor mMockedEditor;
+    private String mPersistedWidgets;
     private WidgetRepository mRepository;
 
     @Before
     public void setUp() {
         mMockedContext = mock(Context.class);
         mMockedResources = mock(Resources.class);
+        mMockedPrefs = mock(SharedPreferences.class);
+        mMockedEditor = mock(SharedPreferences.Editor.class);
+
         when(mMockedContext.getResources()).thenReturn(mMockedResources);
         when(mMockedContext.getApplicationContext()).thenReturn(mMockedContext);
+        when(mMockedContext.createDeviceProtectedStorageContext()).thenReturn(mMockedContext);
+        when(mMockedContext.getSharedPreferences(anyString(), anyInt())).thenReturn(mMockedPrefs);
+
+        when(mMockedPrefs.edit()).thenReturn(mMockedEditor);
+        when(mMockedEditor.putString(anyString(), anyString())).thenReturn(mMockedEditor);
+
+        // Simulate SharedPreferences behavior
+        mPersistedWidgets = null;
+        when(mMockedPrefs.getString(eq("persisted_widgets"), any())).thenAnswer(
+                invocation -> mPersistedWidgets != null
+                        ? mPersistedWidgets : invocation.getArgument(1));
+
+        when(mMockedEditor.putString(eq("persisted_widgets"), anyString())).thenAnswer(
+                invocation -> {
+                    mPersistedWidgets = invocation.getArgument(1);
+                    return mMockedEditor;
+                });
 
         when(mMockedResources.getStringArray(R.array.config_initialAppWidgets))
                 .thenReturn(FAKE_INITIAL_WIDGET_LIST);
@@ -161,6 +189,22 @@ public class WidgetRepositoryTest {
     }
 
     @Test
+    public void testAddPinnedWidget_newProvider_addsConfiguration() {
+        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        int initialSize = initial.size();
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+
+        mRepository.addPinnedWidget(newProvider, 100);
+        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+
+        assertThat(updated).hasSize(initialSize + 1);
+        WidgetConfiguration newConfig = updated.get(updated.size() - 1);
+        assertThat(newConfig.provider()).isEqualTo(newProvider);
+        assertThat(newConfig.appWidgetId()).isEqualTo(100);
+        assertThat(newConfig.id()).isNotEmpty();
+    }
+
+    @Test
     public void testRemoveWidget_configDoesNotExist_doesNotPostUpdate() {
         final int[] changeCount = { 0 };
         Observer<List<WidgetConfiguration>> observer = widgetConfigurations -> changeCount[0]++;
@@ -186,6 +230,39 @@ public class WidgetRepositoryTest {
 
         assertThat(changeCount[0]).isEqualTo(0);
         mRepository.getWidgets().removeObserver(observer);
+    }
+
+    @Test
+    public void firstBoot_loadsDefaultsFromResources() {
+        // SharedPreferences returns null in setUp, so it should have loaded defaults
+        List<WidgetConfiguration> widgets = getValue(mRepository.getWidgets());
+
+        assertThat(widgets).hasSize(FAKE_INITIAL_WIDGET_LIST.length);
+        assertThat(mPersistedWidgets).isNotNull();
+    }
+
+    @Test
+    public void recreatingRepository_restoresPersistedWidgets() {
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+        mRepository.addWidget(newProvider, 100);
+
+        assertThat(mPersistedWidgets).isNotNull();
+
+        WidgetRepository.resetInstance();
+        WidgetRepository newRepository = WidgetRepository.getInstance(mMockedContext);
+
+        List<WidgetConfiguration> widgets = getValue(newRepository.getWidgets());
+        assertThat(widgets).hasSize(FAKE_INITIAL_WIDGET_LIST.length + 1);
+
+        WidgetConfiguration restoredNewConfig = null;
+        for (WidgetConfiguration config : widgets) {
+            if (config.provider().equals(newProvider)) {
+                restoredNewConfig = config;
+                break;
+            }
+        }
+        assertThat(restoredNewConfig).isNotNull();
+        assertThat(restoredNewConfig.appWidgetId()).isEqualTo(100);
     }
 
     private WidgetConfiguration findConfig(List<WidgetConfiguration> list, String id) {

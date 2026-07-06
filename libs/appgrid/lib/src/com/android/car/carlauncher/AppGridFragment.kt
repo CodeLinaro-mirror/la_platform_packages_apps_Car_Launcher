@@ -176,11 +176,13 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
             AppGridLayoutManager(requireContext(), pageOrientation)
         appGridRecyclerView.layoutManager = layoutManager
 
-        val pageSnapper = AppGridPageSnapper(
-            requireContext(),
-            snapCallback
-        )
-        pageSnapper.attachToRecyclerView(appGridRecyclerView)
+        if (resources.getBoolean(R.bool.config_enable_page_snapping)) {
+            val pageSnapper = AppGridPageSnapper(
+                requireContext(),
+                snapCallback
+            )
+            pageSnapper.attachToRecyclerView(appGridRecyclerView)
+        }
 
         appGridRecyclerView.itemAnimator = AppGridItemAnimator()
 
@@ -223,7 +225,7 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
 
         // set drag listener and global layout listener, which will dynamically adjust app grid
         // height and width depending on device screen size.
-        if (resources.getBoolean(R.bool.config_allow_reordering)) {
+        if (Flags.enablePrismAppgridFeatures() || resources.getBoolean(R.bool.config_allow_reordering)) {
             appGridRecyclerView.setOnDragListener(AppGridDragListener())
         }
 

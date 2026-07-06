@@ -19,14 +19,18 @@ package com.android.car.carlauncher;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
+import android.appwidget.AppWidgetManager;
 import android.car.Car;
 import android.car.media.CarMediaManager;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
+import android.content.Intent;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.annotation.NonNull;
@@ -35,6 +39,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
@@ -63,6 +68,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
     // Static mocks to be injected into our TestWidgetHostActivity subclass
     public static WidgetFlowController sMockController;
     public static WidgetHostViewModel sMockViewModel;
+    public static RequestPinFlowHandler sMockRequestPinFlowHandler;
     private static MutableLiveData<List<WidgetConfiguration>> sActiveWidgetsLiveData;
 
     @Override
@@ -80,6 +86,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         // Initialize mocks and live data for each test run
         sMockController = mock(WidgetFlowController.class);
         sMockViewModel = mock(WidgetHostViewModel.class);
+        sMockRequestPinFlowHandler = mock(RequestPinFlowHandler.class);
         sActiveWidgetsLiveData = new MutableLiveData<>();
         when(sMockViewModel.getActiveWidgets()).thenReturn(sActiveWidgetsLiveData);
     }
@@ -143,7 +150,35 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                      ActivityScenario.launch(TestWidgetHostActivity.class)) {
 
             // Assert
-            verify(sMockViewModel).getActiveWidgets();
+            verify(sMockViewModel, atLeastOnce()).getActiveWidgets();
+        }
+    }
+
+    @Test
+    public void testOnActivityResult_configured_callsOnWidgetConfigured() {
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+            scenario.onActivity(activity -> {
+                Intent data = new Intent();
+                data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 123);
+                activity.onActivityResult(RequestPinFlowHandler.REQUEST_CONFIGURE,
+                        Activity.RESULT_OK, data);
+            });
+            verify(sMockRequestPinFlowHandler).onWidgetConfigured(123);
+        }
+    }
+
+    @Test
+    public void testOnActivityResult_configFailed_callsOnWidgetConfigFailed() {
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+            scenario.onActivity(activity -> {
+                Intent data = new Intent();
+                data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 123);
+                activity.onActivityResult(RequestPinFlowHandler.REQUEST_CONFIGURE,
+                        Activity.RESULT_CANCELED, data);
+            });
+            verify(sMockRequestPinFlowHandler).onWidgetConfigFailed(123);
         }
     }
 
@@ -183,6 +218,11 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         @Override
         protected WidgetHostViewModel acquireViewModel() {
             return sMockViewModel;
+        }
+
+        @Override
+        protected RequestPinFlowHandler createRequestPinFlowHandler() {
+            return sMockRequestPinFlowHandler;
         }
     }
 }

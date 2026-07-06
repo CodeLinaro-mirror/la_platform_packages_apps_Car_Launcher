@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 The Android Open Source Project
+ * Copyright (C) 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ import android.os.ResultReceiver;
 import android.util.Log;
 import android.view.ViewTreeObserver;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
@@ -37,6 +38,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
+import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
@@ -66,14 +68,13 @@ public class WidgetHostActivity extends AppCompatActivity {
         }
     };
 
-    private WidgetHostViewModel mViewModel;
-    private HomeCardManager mHomeCardManager;
-    private WidgetFlowController mWidgetFlowController;
-    private CarAppWidgetHost mCarAppWidgetHost;
-
-    // UI elements and dimensions
     private RecyclerView mRecyclerView;
     private WidgetHostAdapter mAdapter;
+    private CarAppWidgetHost mCarAppWidgetHost;
+    private WidgetFlowController mWidgetFlowController;
+    private WidgetHostViewModel mViewModel;
+    private HomeCardManager mHomeCardManager;
+    private RequestPinFlowHandler mRequestPinFlowHandler;
 
     private final ResultReceiver mPickerReceiver =
             new ResultReceiver(new Handler(Looper.getMainLooper())) {
@@ -136,6 +137,8 @@ public class WidgetHostActivity extends AppCompatActivity {
                             mViewModel.setLayoutComplete(true);
                         }
                     });
+
+            mRequestPinFlowHandler = createRequestPinFlowHandler();
         } else {
             mAdapter.setItems(List.of(new WidgetItem.MediaCardItem()));
         }
@@ -146,17 +149,50 @@ public class WidgetHostActivity extends AppCompatActivity {
         super.onStart();
         registerReceiver(mConfigurationChangeReceiver,
                 new IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED));
+        if (mRequestPinFlowHandler != null) {
+            mRequestPinFlowHandler.register();
+        }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         unregisterReceiver(mConfigurationChangeReceiver);
+        if (mRequestPinFlowHandler != null) {
+            mRequestPinFlowHandler.unregister();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == RequestPinFlowHandler.REQUEST_CONFIGURE) {
+            if (mRequestPinFlowHandler != null) {
+                int widgetId = data != null
+                        ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
+                                AppWidgetManager.INVALID_APPWIDGET_ID)
+                        : AppWidgetManager.INVALID_APPWIDGET_ID;
+                if (resultCode == RESULT_OK && widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    mRequestPinFlowHandler.onWidgetConfigured(widgetId);
+                } else {
+                    if (resultCode == RESULT_OK) {
+                        Log.e(TAG, "Invalid widget ID returned from configure");
+                    }
+                    mRequestPinFlowHandler.onWidgetConfigFailed(widgetId);
+                }
+            }
+        }
     }
 
     @VisibleForTesting
     WidgetFlowController createWidgetFlowController() {
         return new WidgetFlowController(this, mAdapter, mCarAppWidgetHost);
+    }
+
+    @VisibleForTesting
+    RequestPinFlowHandler createRequestPinFlowHandler() {
+        return new RequestPinFlowHandler(this,
+                AppWidgetManager.getInstance(this), mCarAppWidgetHost);
     }
 
     @VisibleForTesting

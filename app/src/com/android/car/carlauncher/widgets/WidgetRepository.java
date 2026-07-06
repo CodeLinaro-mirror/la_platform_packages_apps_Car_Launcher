@@ -19,6 +19,8 @@ package com.android.car.carlauncher.widgets;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
@@ -28,26 +30,37 @@ import com.android.car.carlauncher.R;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Repository that manages the list of active widget configurations.
- * Currently implements an in-memory store initialized with defaults from resources.
+ * Persists the configurations to Device-Protected SharedPreferences.
  */
 public class WidgetRepository {
     private static WidgetRepository sInstance;
 
+    private static final String PREF_FILE_NAME = "widget_repository_prefs";
+    private static final String KEY_WIDGETS = "persisted_widgets";
+    private static final String WIDGET_DELIMITER = "\n";
+    private static final String FIELD_DELIMITER = ";";
+
     private final Context mContext;
+    private final SharedPreferences mPrefs;
     private final Map<String, WidgetConfiguration> mWidgetIdToConfigMap = new LinkedHashMap<>();
     private final MutableLiveData<List<WidgetConfiguration>> mWidgets =
             new MutableLiveData<>(new ArrayList<>());
 
     private WidgetRepository(@NonNull Context context) {
         mContext = context.getApplicationContext();
-        loadInitialWidgets();
+        Context deContext = mContext.createDeviceProtectedStorageContext();
+        mPrefs = deContext.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE);
+        loadWidgetsFromStorage();
     }
 
     /**
@@ -68,11 +81,22 @@ public class WidgetRepository {
     }
 
     /**
+     * Adds a newly pinned widget configuration.
+     */
+    public synchronized void addPinnedWidget(@NonNull ComponentName provider, int appWidgetId) {
+        String id = UUID.randomUUID().toString();
+        mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
+                id, provider, appWidgetId));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+    }
+
+    /**
      * Removes a widget configuration.
      */
     public synchronized void removeWidget(@NonNull String configId) {
         if (mWidgetIdToConfigMap.remove(configId) != null) {
-            mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+            setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+            saveWidgetsToStorage();
         }
     }
 
@@ -90,7 +114,8 @@ public class WidgetRepository {
         String id = UUID.randomUUID().toString();
         mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
                 id, provider, appWidgetId));
-        mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        saveWidgetsToStorage();
     }
 
     /**
@@ -101,26 +126,68 @@ public class WidgetRepository {
         if (config != null) {
             mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(
                     config.id(), config.provider(), appWidgetId));
-            mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+            setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+            saveWidgetsToStorage();
         }
     }
 
 
     private void loadInitialWidgets() {
-        // TODO: b/524347390 - remove loading initial widgets once user storage is initialised
         String[] initialWidgets = mContext.getResources()
                 .getStringArray(R.array.config_initialAppWidgets);
-        synchronized (this) {
-            mWidgetIdToConfigMap.clear();
-            for (String componentString : initialWidgets) {
-                ComponentName componentName = ComponentName.unflattenFromString(componentString);
-                if (componentName != null) {
-                    String id = UUID.randomUUID().toString();
-                    mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
-                            id, componentName, AppWidgetManager.INVALID_APPWIDGET_ID));
-                }
+        mWidgetIdToConfigMap.clear();
+        for (String componentString : initialWidgets) {
+            ComponentName componentName = ComponentName.unflattenFromString(componentString);
+            if (componentName != null) {
+                String id = UUID.randomUUID().toString();
+                mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
+                        id, componentName, AppWidgetManager.INVALID_APPWIDGET_ID));
             }
-            mWidgets.postValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        }
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        saveWidgetsToStorage();
+    }
+
+    private synchronized void loadWidgetsFromStorage() {
+        String persisted = mPrefs.getString(KEY_WIDGETS, null);
+        if (persisted == null) {
+            loadInitialWidgets();
+            return;
+        }
+        mWidgetIdToConfigMap.clear();
+        Arrays.stream(persisted.split(WIDGET_DELIMITER))
+                .filter(line -> !line.isEmpty())
+                .map(this::deserialize)
+                .filter(Objects::nonNull)
+                .forEach(config -> mWidgetIdToConfigMap.put(config.id(), config));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+    }
+
+    private synchronized void saveWidgetsToStorage() {
+        String joined = mWidgetIdToConfigMap.values().stream()
+                .map(this::serialize)
+                .collect(Collectors.joining(WIDGET_DELIMITER));
+        mPrefs.edit().putString(KEY_WIDGETS, joined).apply();
+    }
+
+    private String serialize(WidgetConfiguration config) {
+        return config.id() + FIELD_DELIMITER + config.provider().flattenToString()
+                + FIELD_DELIMITER + config.appWidgetId();
+    }
+
+    private WidgetConfiguration deserialize(String serialized) {
+        String[] parts = serialized.split(FIELD_DELIMITER);
+        if (parts.length != 3) {
+            return null;
+        }
+        ComponentName provider = ComponentName.unflattenFromString(parts[1]);
+        if (provider == null) {
+            return null;
+        }
+        try {
+            return new WidgetConfiguration(parts[0], provider, Integer.parseInt(parts[2]));
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -130,5 +197,13 @@ public class WidgetRepository {
     @VisibleForTesting
     public static synchronized void resetInstance() {
         sInstance = null;
+    }
+
+    private void setWidgetsValue(List<WidgetConfiguration> value) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            mWidgets.setValue(value);
+        } else {
+            mWidgets.postValue(value);
+        }
     }
 }

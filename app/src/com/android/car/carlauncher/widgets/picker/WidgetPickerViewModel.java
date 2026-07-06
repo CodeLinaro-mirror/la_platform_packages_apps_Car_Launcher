@@ -68,6 +68,9 @@ public class WidgetPickerViewModel extends AndroidViewModel {
     // Map to store widgets grouped by package name
     private volatile Map<String, List<AppWidgetProviderInfo>> mWidgetMap = new HashMap<>();
     private volatile Map<String, List<WidgetPreviewItem>> mPreviewMap = new HashMap<>();
+    // Map to store providers by their configuration activity component
+    private volatile Map<ComponentName, AppWidgetProviderInfo> mConfigToProviderMap =
+            new HashMap<>();
 
     public WidgetPickerViewModel(@NonNull Application application) {
         super(application);
@@ -118,10 +121,14 @@ public class WidgetPickerViewModel extends AndroidViewModel {
             Map<String, List<AppWidgetProviderInfo>> widgetMap = new HashMap<>();
             Map<String, List<WidgetPreviewItem>> previewMap = new HashMap<>();
             List<WidgetFilterItem> widgetFilterItems = new ArrayList<>();
+            Map<ComponentName, AppWidgetProviderInfo> configToProviderMap = new HashMap<>();
 
             for (AppWidgetProviderInfo provider : providers) {
                 if (provider.provider == null) {
                     continue;
+                }
+                if (provider.configure != null) {
+                    configToProviderMap.put(provider.configure, provider);
                 }
                 // Filter out providers that have a configure activity which handles ACTION_CREATE
                 if (provider.configure != null && createActivities.contains(provider.configure)) {
@@ -166,6 +173,7 @@ public class WidgetPickerViewModel extends AndroidViewModel {
             // We use postValue to safely update from background thread
             mWidgetMap = widgetMap;
             mPreviewMap = previewMap;
+            mConfigToProviderMap = configToProviderMap;
 
             mFilterItems.postValue(widgetFilterItems);
             mCreateActivityComponent.postValue(createComponent);
@@ -200,7 +208,6 @@ public class WidgetPickerViewModel extends AndroidViewModel {
 
     @Override
     protected void onCleared() {
-        super.onCleared();
         mBackgroundExecutor.shutdown();
     }
 
@@ -209,10 +216,6 @@ public class WidgetPickerViewModel extends AndroidViewModel {
      */
     @Nullable
     public AppWidgetProviderInfo getProviderForConfig(@NonNull ComponentName configComponent) {
-        return mWidgetMap.values().stream()
-                .flatMap(List::stream)
-                .filter(info -> configComponent.equals(info.configure))
-                .findFirst()
-                .orElse(null);
+        return mConfigToProviderMap.get(configComponent);
     }
 }
