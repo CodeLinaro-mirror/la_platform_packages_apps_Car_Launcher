@@ -39,32 +39,22 @@
     <string name="media_card_history_header_title" msgid="8337396297165848931">"میڈیا کا ماخذ"</string>
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"‫Maps غیر فعال ہے۔ سروس کی شرائط قبول نہیں کی گئیں"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"‫Maps غیر فعال ہے۔ اپنی ڈرائیو مکمل کرنے کے بعد جائزہ لیں۔"</string>
-    <!-- no translation found for widget_picker_title (449760790234863837) -->
-    <skip />
-    <!-- no translation found for create_widget (4654097463314645462) -->
-    <skip />
-    <!-- no translation found for widget_preview_description (1245141919493692088) -->
-    <skip />
-    <!-- no translation found for widget_picker_filter_icon_description (916424504187237034) -->
-    <skip />
-    <!-- no translation found for control_bar_debug_title (1983342149631149548) -->
-    <skip />
-    <!-- no translation found for control_bar_debug_dialer_mode (2592078052162531629) -->
-    <skip />
+    <string name="widget_picker_title" msgid="449760790234863837">"ویجیٹس"</string>
+    <string name="create_widget" msgid="4654097463314645462">"‫✨ تخلیق کریں"</string>
+    <string name="widget_preview_description" msgid="1245141919493692088">"ویجیٹ کا پیش منظر"</string>
+    <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"فلٹر آئیکن"</string>
+    <string name="control_bar_debug_title" msgid="1983342149631149548">"ریسپانسیو کنٹرول بار پلے گراؤنڈ"</string>
+    <string name="control_bar_debug_dialer_mode" msgid="2592078052162531629">"ڈائلر وضع"</string>
+    <!-- String.format failed for translation -->
     <!-- no translation found for control_bar_debug_width_format (3677494656412751007) -->
     <skip />
-    <!-- no translation found for control_bar_debug_height_format (9127482513434615159) -->
-    <skip />
-    <!-- no translation found for control_bar_placeholder_title (3771517691829747052) -->
-    <skip />
-    <!-- no translation found for control_bar_placeholder_initializing (3930228378213473142) -->
-    <skip />
-    <!-- no translation found for tap_to_bind_widget (6339432516381674376) -->
-    <skip />
-    <!-- no translation found for tap_to_configure_widget (7732960293631557803) -->
-    <skip />
-    <!-- no translation found for widget_placeholder_title (7030843795824473042) -->
-    <skip />
-    <!-- no translation found for widget_placeholder_icon_desc (5320842276456659) -->
+    <string name="control_bar_debug_height_format" msgid="9127482513434615159">"اونچائی: ‎%1$ddp"</string>
+    <string name="control_bar_placeholder_title" msgid="3771517691829747052">"کنٹرول بار"</string>
+    <string name="control_bar_placeholder_initializing" msgid="3930228378213473142">"سائز شروع ہو رہا ہے..."</string>
+    <string name="tap_to_bind_widget" msgid="6339432516381674376">"اجازت دینے کے ليے تھپتھپائیں"</string>
+    <string name="tap_to_configure_widget" msgid="7732960293631557803">"ویجیٹ کو کنفیگر کرنے کے لیے تھپتھپائیں"</string>
+    <string name="widget_placeholder_title" msgid="7030843795824473042">"ویجیٹ سیٹ اپ درکار ہے"</string>
+    <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"ویجیٹ سیٹ اپ درکار ہے آئیکن"</string>
+    <!-- no translation found for add_widget_text (6861805428911461060) -->
     <skip />
 </resources>
