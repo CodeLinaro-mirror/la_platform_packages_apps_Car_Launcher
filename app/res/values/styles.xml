@@ -346,4 +346,9 @@
         <item name="android:textAppearance">?attr/oemTextAppearanceBodySmall</item>
     </style>
 
+    <!-- Circular shape overlay for ShapeableImageViews -->
+    <style name="ProfileAvatarOverlayCircular">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
 </resources>
