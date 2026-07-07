@@ -18,12 +18,14 @@ package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.ViewModelProvider
 import com.android.car.carlauncher.R
 
 /**
@@ -62,6 +64,26 @@ class ControlBarDebugActivity : AppCompatActivity() {
 
         val targetContainer = requireViewById<FrameLayout>(R.id.debug_target_container)
         typeSwitch = requireViewById(R.id.debug_type_switch)
+
+        targetContainer.post {
+            val controlBar = controlBarFragment?.view as? AdaptiveControlBar
+            if (controlBar != null) {
+                // Get the ViewModel owned by the Fragment to inject mock states
+                val viewModel = ViewModelProvider(
+                    controlBarFragment!!
+                ).get(DialerViewModel::class.java)
+
+                // Inject mock call state for visual playground testing
+                viewModel.dialerUiStateLiveData.value = DialerUiState(
+                    name = "Some Guy",
+                    status = "+1-234-567-890",
+                    avatar = null,
+                    call = null
+                )
+            } else {
+                Log.e("ControlBarDebugActivity", "controlBar is NULL in post!")
+            }
+        }
         val widthLabel = requireViewById<TextView>(R.id.debug_width_label)
         val heightLabel = requireViewById<TextView>(R.id.debug_height_label)
         widthSeekBar = requireViewById(R.id.debug_width_seekbar)

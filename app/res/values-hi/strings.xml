@@ -39,32 +39,20 @@
     <string name="media_card_history_header_title" msgid="8337396297165848931">"मीडिया सोर्स"</string>
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"Maps की सुविधा बंद है. सेवा की शर्तें स्वीकार नहीं की गई हैं"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"Maps की सुविधा बंद है. ड्राइव करने के बाद समीक्षा करें."</string>
-    <!-- no translation found for widget_picker_title (449760790234863837) -->
-    <skip />
-    <!-- no translation found for create_widget (4654097463314645462) -->
-    <skip />
-    <!-- no translation found for widget_preview_description (1245141919493692088) -->
-    <skip />
-    <!-- no translation found for widget_picker_filter_icon_description (916424504187237034) -->
-    <skip />
-    <!-- no translation found for control_bar_debug_title (1983342149631149548) -->
-    <skip />
-    <!-- no translation found for control_bar_debug_dialer_mode (2592078052162531629) -->
-    <skip />
-    <!-- no translation found for control_bar_debug_width_format (3677494656412751007) -->
-    <skip />
-    <!-- no translation found for control_bar_debug_height_format (9127482513434615159) -->
-    <skip />
-    <!-- no translation found for control_bar_placeholder_title (3771517691829747052) -->
-    <skip />
-    <!-- no translation found for control_bar_placeholder_initializing (3930228378213473142) -->
-    <skip />
-    <!-- no translation found for tap_to_bind_widget (6339432516381674376) -->
-    <skip />
-    <!-- no translation found for tap_to_configure_widget (7732960293631557803) -->
-    <skip />
-    <!-- no translation found for widget_placeholder_title (7030843795824473042) -->
-    <skip />
-    <!-- no translation found for widget_placeholder_icon_desc (5320842276456659) -->
+    <string name="widget_picker_title" msgid="449760790234863837">"विजेट"</string>
+    <string name="create_widget" msgid="4654097463314645462">"✨ बनाएं"</string>
+    <string name="widget_preview_description" msgid="1245141919493692088">"विजेट की झलक"</string>
+    <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"फ़िल्टर का आइकॉन"</string>
+    <string name="control_bar_debug_title" msgid="1983342149631149548">"रिस्पॉन्सिव कंट्रोल बार के लिए प्लेग्राउंड"</string>
+    <string name="control_bar_debug_dialer_mode" msgid="2592078052162531629">"डायलर मोड"</string>
+    <string name="control_bar_debug_width_format" msgid="3677494656412751007">"चौड़ाई: %1$ddp"</string>
+    <string name="control_bar_debug_height_format" msgid="9127482513434615159">"ऊंचाई: %1$ddp"</string>
+    <string name="control_bar_placeholder_title" msgid="3771517691829747052">"कंट्रोल बार"</string>
+    <string name="control_bar_placeholder_initializing" msgid="3930228378213473142">"साइज़ सेट अप किया जा रहा है..."</string>
+    <string name="tap_to_bind_widget" msgid="6339432516381674376">"अनुमति देने के लिए टैप करें"</string>
+    <string name="tap_to_configure_widget" msgid="7732960293631557803">"विजेट को कॉन्फ़िगर करने के लिए टैप करें"</string>
+    <string name="widget_placeholder_title" msgid="7030843795824473042">"विजेट सेटअप करना ज़रूरी है"</string>
+    <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"\'विजेट सेटअप करना ज़रूरी है\' आइकॉन"</string>
+    <!-- no translation found for add_widget_text (6861805428911461060) -->
     <skip />
 </resources>

@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-package com.android.car.carlauncher.homescreen.audio.telecom;
+package com.android.car.carlauncher.telecom;
 
 import android.telecom.InCallService;
 
-import com.android.car.carlauncher.homescreen.audio.InCallServiceManagerProvider;
-import com.android.car.carlauncher.homescreen.audio.InCallViewModel;
 import com.android.car.telephony.calling.InCallModel;
 import com.android.car.telephony.calling.SimpleInCallServiceImpl;
 

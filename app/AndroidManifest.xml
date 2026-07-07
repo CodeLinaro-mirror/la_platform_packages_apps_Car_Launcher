@@ -243,7 +243,7 @@
 
         <!-- The service needs to be directBootAware so that it can reflect the correct call state
           when the system boots up. -->
-        <service android:name=".homescreen.audio.telecom.InCallServiceImpl"
+        <service android:name=".telecom.InCallServiceImpl"
                  android:directBootAware="true"
                  android:permission="android.permission.BIND_INCALL_SERVICE"
                  android:exported="true">
