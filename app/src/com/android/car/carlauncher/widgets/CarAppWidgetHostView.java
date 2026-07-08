@@ -21,6 +21,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.SizeF;
@@ -90,17 +91,28 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     }
 
     private Context getRemoteContext() {
+        Context remoteContext;
         if (mWidgetInfo == null) {
-            return mContext;
+            remoteContext = getContext();
+        } else {
+            String widgetPackageName = mWidgetInfo.provider.getPackageName();
+            try {
+                remoteContext = getContext().createPackageContext(
+                        widgetPackageName, /* flags= */ 0);
+            } catch (PackageManager.NameNotFoundException e) {
+                remoteContext = getContext();
+            }
         }
-
-        String widgetPackageName = mWidgetInfo.provider.getPackageName();
-
-        try {
-            return mContext.createPackageContext(widgetPackageName, /* flags= */ 0);
-        } catch (PackageManager.NameNotFoundException e) {
-            return mContext;
-        }
+        return new ContextWrapper(remoteContext) {
+            @Override
+            public Context getApplicationContext() {
+                Context appContext = super.getApplicationContext();
+                if (appContext != null) {
+                    return appContext;
+                }
+                return CarAppWidgetHostView.this.getContext().getApplicationContext();
+            }
+        };
     }
 
     @Override

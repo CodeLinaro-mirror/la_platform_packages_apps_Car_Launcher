@@ -82,6 +82,10 @@ public class WidgetTrampolineActivity extends ComponentActivity {
             return;
         }
 
+        Bundle statusData = new Bundle();
+        statusData.putInt(BaseWidgetManager.EXTRA_TASK_ID, getTaskId());
+        mResultReceiver.send(BaseWidgetManager.STATUS_STARTED, statusData);
+
         if (savedInstanceState != null) {
             if (DEBUG) {
                 Log.d(TAG, "Recreated instance, skipping target intent launch");

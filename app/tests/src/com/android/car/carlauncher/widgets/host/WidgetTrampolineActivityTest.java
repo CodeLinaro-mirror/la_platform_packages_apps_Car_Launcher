@@ -49,21 +49,29 @@ public class WidgetTrampolineActivityTest {
 
     private Context mContext;
     private ResultReceiver mMockReceiver;
-    private CountDownLatch mLatch;
-    private int mReceivedResultCode;
-    private Bundle mReceivedResultData;
+    private CountDownLatch mStartedLatch;
+    private CountDownLatch mFinalLatch;
+    private int mStartedTaskId = -1;
+    private int mFinalResultCode;
+    private Bundle mFinalResultData;
 
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
-        mLatch = new CountDownLatch(1);
+        mStartedLatch = new CountDownLatch(1);
+        mFinalLatch = new CountDownLatch(1);
 
         mMockReceiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
             @Override
             protected void onReceiveResult(int resultCode, Bundle resultData) {
-                mReceivedResultCode = resultCode;
-                mReceivedResultData = resultData;
-                mLatch.countDown();
+                if (resultCode == BaseWidgetManager.STATUS_STARTED) {
+                    mStartedTaskId = resultData.getInt(BaseWidgetManager.EXTRA_TASK_ID, -1);
+                    mStartedLatch.countDown();
+                } else {
+                    mFinalResultCode = resultCode;
+                    mFinalResultData = resultData;
+                    mFinalLatch.countDown();
+                }
             }
         };
     }
@@ -95,13 +103,19 @@ public class WidgetTrampolineActivityTest {
 
         try (ActivityScenario<WidgetTrampolineActivity> scenario =
                      ActivityScenario.launchActivityForResult(intent)) {
-            boolean triggered = mLatch.await(5, TimeUnit.SECONDS);
-            assertThat(triggered).isTrue();
+            // Verify STATUS_STARTED was received
+            boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
+            assertThat(startedTriggered).isTrue();
+            assertThat(mStartedTaskId).isNotEqualTo(-1);
 
-            assertThat(mReceivedResultCode).isEqualTo(Activity.RESULT_OK);
-            assertThat(mReceivedResultData).isNotNull();
+            // Verify final result was received
+            boolean finalTriggered = mFinalLatch.await(5, TimeUnit.SECONDS);
+            assertThat(finalTriggered).isTrue();
 
-            Intent returnedIntent = mReceivedResultData.getParcelable(
+            assertThat(mFinalResultCode).isEqualTo(Activity.RESULT_OK);
+            assertThat(mFinalResultData).isNotNull();
+
+            Intent returnedIntent = mFinalResultData.getParcelable(
                     Intent.EXTRA_INTENT, Intent.class);
             assertThat(returnedIntent).isNotNull();
             int returnedWidgetId = returnedIntent.getIntExtra(
@@ -125,10 +139,16 @@ public class WidgetTrampolineActivityTest {
 
         try (ActivityScenario<WidgetTrampolineActivity> scenario =
                      ActivityScenario.launchActivityForResult(intent)) {
-            boolean triggered = mLatch.await(5, TimeUnit.SECONDS);
-            assertThat(triggered).isTrue();
+            // Verify STATUS_STARTED was received
+            boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
+            assertThat(startedTriggered).isTrue();
+            assertThat(mStartedTaskId).isNotEqualTo(-1);
 
-            assertThat(mReceivedResultCode).isEqualTo(Activity.RESULT_CANCELED);
+            // Verify final result was received
+            boolean finalTriggered = mFinalLatch.await(5, TimeUnit.SECONDS);
+            assertThat(finalTriggered).isTrue();
+
+            assertThat(mFinalResultCode).isEqualTo(Activity.RESULT_CANCELED);
 
             scenario.getResult();
         }
