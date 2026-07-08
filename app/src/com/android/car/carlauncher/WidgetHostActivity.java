@@ -18,6 +18,7 @@ package com.android.car.carlauncher;
 
 import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -25,6 +26,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.ViewTreeObserver;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
@@ -35,10 +37,12 @@ import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
+import com.android.car.carlauncher.widgets.WidgetRepository;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
+import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 
 import java.util.List;
 
@@ -69,6 +73,20 @@ public class WidgetHostActivity extends AppCompatActivity {
     private HomeCardManager mHomeCardManager;
     private RequestPinFlowHandler mRequestPinFlowHandler;
 
+    public static final String ACTION_WIDGET_PICK_RESULT =
+            "com.android.car.carlauncher.ACTION_WIDGET_PICK_RESULT";
+
+    private final BroadcastReceiver mPickerResultReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (ACTION_WIDGET_PICK_RESULT.equals(intent.getAction())) {
+                int resultCode = intent.getIntExtra(WidgetTrampolineActivity.EXTRA_RESULT_CODE,
+                        RESULT_CANCELED);
+                Intent data = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+                handlePickerResult(resultCode, data);
+            }
+        }
+    };
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -115,8 +133,21 @@ public class WidgetHostActivity extends AppCompatActivity {
                     });
 
             mRequestPinFlowHandler = createRequestPinFlowHandler();
+            mRequestPinFlowHandler.restoreState(savedInstanceState);
+            registerReceiver(mPickerResultReceiver,
+                    new IntentFilter(ACTION_WIDGET_PICK_RESULT),
+                    Context.RECEIVER_NOT_EXPORTED);
+            mRequestPinFlowHandler.register();
         } else {
             mAdapter.setItems(List.of(new WidgetItem.MediaCardItem()));
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (mRequestPinFlowHandler != null) {
+            mRequestPinFlowHandler.saveState(outState);
         }
     }
 
@@ -124,41 +155,28 @@ public class WidgetHostActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         registerReceiver(mConfigurationChangeReceiver,
-                new IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED));
-        if (mRequestPinFlowHandler != null) {
-            mRequestPinFlowHandler.register();
-        }
+                new IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
+                Context.RECEIVER_NOT_EXPORTED);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         unregisterReceiver(mConfigurationChangeReceiver);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (Flags.widgets()) {
+            unregisterReceiver(mPickerResultReceiver);
+        }
         if (mRequestPinFlowHandler != null) {
             mRequestPinFlowHandler.unregister();
         }
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == RequestPinFlowHandler.REQUEST_CONFIGURE) {
-            if (mRequestPinFlowHandler != null) {
-                int widgetId = data != null
-                        ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
-                                AppWidgetManager.INVALID_APPWIDGET_ID)
-                        : AppWidgetManager.INVALID_APPWIDGET_ID;
-                if (resultCode == RESULT_OK && widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    mRequestPinFlowHandler.onWidgetConfigured(widgetId);
-                } else {
-                    if (resultCode == RESULT_OK) {
-                        Log.e(TAG, "Invalid widget ID returned from configure");
-                    }
-                    mRequestPinFlowHandler.onWidgetConfigFailed(widgetId);
-                }
-            }
-        }
-    }
+
 
     @VisibleForTesting
     WidgetFlowController createWidgetFlowController() {
@@ -179,5 +197,18 @@ public class WidgetHostActivity extends AppCompatActivity {
     @VisibleForTesting
     HomeCardManager createHomeCardManager() {
         return new HomeCardManager(this);
+    }
+
+    private void handlePickerResult(int resultCode, @Nullable Intent data) {
+        if (resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        ComponentName provider = data.getParcelableExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, ComponentName.class);
+        if (provider == null) {
+            return;
+        }
+        WidgetRepository.getInstance(WidgetHostActivity.this)
+                .addWidget(provider);
     }
 }

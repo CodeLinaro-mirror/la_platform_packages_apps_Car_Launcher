@@ -25,12 +25,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.app.Activity;
-import android.appwidget.AppWidgetManager;
 import android.car.Car;
 import android.car.media.CarMediaManager;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
-import android.content.Intent;
 import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.annotation.NonNull;
@@ -157,33 +154,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         }
     }
 
-    @Test
-    public void testOnActivityResult_configured_callsOnWidgetConfigured() {
-        try (ActivityScenario<TestWidgetHostActivity> scenario =
-                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
-            scenario.onActivity(activity -> {
-                Intent data = new Intent();
-                data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 123);
-                activity.onActivityResult(RequestPinFlowHandler.REQUEST_CONFIGURE,
-                        Activity.RESULT_OK, data);
-            });
-            verify(sMockRequestPinFlowHandler).onWidgetConfigured(123);
-        }
-    }
 
-    @Test
-    public void testOnActivityResult_configFailed_callsOnWidgetConfigFailed() {
-        try (ActivityScenario<TestWidgetHostActivity> scenario =
-                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
-            scenario.onActivity(activity -> {
-                Intent data = new Intent();
-                data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 123);
-                activity.onActivityResult(RequestPinFlowHandler.REQUEST_CONFIGURE,
-                        Activity.RESULT_CANCELED, data);
-            });
-            verify(sMockRequestPinFlowHandler).onWidgetConfigFailed(123);
-        }
-    }
 
     @Test
     public void testWidgetsFlagDisabled_setsMediaCardInAdapter() {

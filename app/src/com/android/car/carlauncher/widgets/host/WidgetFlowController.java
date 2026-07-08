@@ -16,16 +16,12 @@
 
 package com.android.car.carlauncher.widgets.host;
 
-import android.app.Activity;
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.ResultReceiver;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -35,6 +31,7 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.WidgetHostActivity;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
@@ -107,25 +104,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         }
     };
 
-    private final ResultReceiver mPickerReceiver =
-            new ResultReceiver(new Handler(Looper.getMainLooper())) {
-                @Override
-                protected void onReceiveResult(int resultCode, Bundle resultData) {
-                    if (resultCode != Activity.RESULT_OK || resultData == null) {
-                        return;
-                    }
-                    Intent data = resultData.getParcelable(Intent.EXTRA_INTENT, Intent.class);
-                    if (data == null) {
-                        return;
-                    }
-                    ComponentName provider = data.getParcelableExtra(
-                            AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, ComponentName.class);
-                    if (provider == null) {
-                        return;
-                    }
-                    mWidgetRepository.addWidget(provider);
-                }
-            };
+
 
     /**
      * Constructs a new WidgetFlowController, initializing the internal bind and config managers,
@@ -388,8 +367,19 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     @Override
     public void onAddWidgetClicked() {
         Intent pickerIntent = new Intent(mContext, WidgetPickerActivity.class);
+        Intent resultIntent = new Intent(WidgetHostActivity.ACTION_WIDGET_PICK_RESULT);
+        resultIntent.setPackage(mContext.getPackageName());
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                mContext,
+                0,
+                resultIntent,
+                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE
+        );
         Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
-                mContext, pickerIntent, mPickerReceiver);
+                mContext, pickerIntent, pendingIntent);
+        // Launch in a new task to ensure the configuration/picker activity runs in its own
+        // task stack, preventing it from overtaking the launcher's task space in multi-panel
+        // displays.
         trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         mContext.startActivity(trampolineIntent);
     }
