@@ -21,16 +21,20 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -58,18 +62,22 @@ public final class WidgetHostAdapterTest {
     @Mock
     private WidgetsDiffer mMockDiffer;
     @Mock
-    private WidgetHostAdapter.OnAddWidgetClickListener mMockAddWidgetClickListener;
+    private WidgetInteractionListener mMockInteractionListener;
 
     private WidgetHostAdapter mAdapter;
 
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
-        mContext = new ContextThemeWrapper(ApplicationProvider.getApplicationContext(),
+        Context appContext = ApplicationProvider.getApplicationContext();
+        Configuration config = new Configuration(appContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        Context limitContext = appContext.createConfigurationContext(config);
+        mContext = new ContextThemeWrapper(limitContext,
                 com.android.car.carlauncher.test.R.style.TestActivityTheme);
         Token.applyOemTokenStyle(mContext);
-        mAdapter = new WidgetHostAdapter(mContext, mMockHomeCardManager,
-                mMockAddWidgetClickListener, mMockDiffer);
+        mAdapter = new WidgetHostAdapter(mContext, mMockHomeCardManager, mMockDiffer);
+        mAdapter.setInteractionListener(mMockInteractionListener);
     }
 
     @Test
@@ -82,8 +90,8 @@ public final class WidgetHostAdapterTest {
     @Test
     public void testGetItemCount_andItemViewTypes() {
         WidgetItem mediaCard = new WidgetItem.MediaCardItem();
-        WidgetItem widget1 = new WidgetItem.AppWidgetItem(12, new View(mContext));
-        WidgetItem widget2 = new WidgetItem.AppWidgetItem(34, new View(mContext));
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
 
         List<WidgetItem> list = Arrays.asList(mediaCard, widget1, widget2);
         when(mMockDiffer.getCurrentList()).thenReturn(list);
@@ -106,25 +114,27 @@ public final class WidgetHostAdapterTest {
         // Verify Widget ViewHolder inflation
         RecyclerView.ViewHolder widgetHolder = mAdapter.onCreateViewHolder(parent, 1);
         assertTrue(widgetHolder instanceof WidgetViewHolder);
-        assertTrue(widgetHolder.itemView instanceof FrameLayout);
+        assertTrue(
+                widgetHolder.itemView instanceof androidx.constraintlayout.widget.ConstraintLayout);
     }
 
     @Test
     public void testOnBindViewHolder_bindsWidgetView() {
         View widgetView = new View(mContext);
-        WidgetItem widgetItem = new WidgetItem.AppWidgetItem(12, widgetView);
+        WidgetItem widgetItem = new WidgetItem.AppWidgetItem("config_1", 12, widgetView);
 
         // Stub the differ to return our item at position 0
         when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(widgetItem));
 
-        FrameLayout itemView = new FrameLayout(mContext);
+        View itemView = LayoutInflater.from(mContext)
+                .inflate(R.layout.widget_container_item, null, false);
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
 
         mAdapter.onBindViewHolder(holder, 0);
 
-        // Verify that the view was bound (added to the holder's container)
-        assertEquals(1, itemView.getChildCount());
-        assertEquals(widgetView, itemView.getChildAt(0));
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
+        assertEquals(1, widgetContainer.getChildCount());
+        assertEquals(widgetView, widgetContainer.getChildAt(0));
     }
 
     @Test
@@ -144,7 +154,8 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testOnViewAttachedToWindow_ignoresNonMediaCardViewHolders() {
-        FrameLayout itemView = new FrameLayout(mContext);
+        View itemView = LayoutInflater.from(mContext)
+                .inflate(R.layout.widget_container_item, null, false);
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
 
         mAdapter.onViewAttachedToWindow(holder);
@@ -169,7 +180,8 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testOnViewDetachedFromWindow_ignoresNonMediaCardViewHolders() {
-        FrameLayout itemView = new FrameLayout(mContext);
+        View itemView = LayoutInflater.from(mContext)
+                .inflate(R.layout.widget_container_item, null, false);
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
 
         mAdapter.onViewDetachedFromWindow(holder);
@@ -191,7 +203,7 @@ public final class WidgetHostAdapterTest {
 
         RecyclerView.ViewHolder holder = mAdapter.onCreateViewHolder(parent, 2);
         // TYPE_ADD_WIDGET_BUTTON
-        assertTrue(holder instanceof WidgetHostAdapter.AddWidgetViewHolder);
+        assertTrue(holder instanceof AddWidgetViewHolder);
     }
 
     @Test
@@ -200,8 +212,7 @@ public final class WidgetHostAdapterTest {
         when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(addButton));
 
         FrameLayout itemView = new FrameLayout(mContext);
-        WidgetHostAdapter.AddWidgetViewHolder holder =
-                new WidgetHostAdapter.AddWidgetViewHolder(itemView);
+        AddWidgetViewHolder holder = new AddWidgetViewHolder(itemView);
 
         mAdapter.onBindViewHolder(holder, 0);
 
@@ -209,6 +220,32 @@ public final class WidgetHostAdapterTest {
         itemView.performClick();
 
         // Verify that the listener was triggered
-        verify(mMockAddWidgetClickListener).onAddWidgetClick();
+        verify(mMockInteractionListener).onAddWidgetClicked();
+    }
+
+
+
+    @Test
+    public void testOnBindViewHolder_widgetViewLongClick_submitsUpdatedListToDiffer() {
+        View widgetView = new View(mContext);
+        WidgetItem widgetItem = new WidgetItem.AppWidgetItem("config_1", 12, widgetView);
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(widgetItem));
+
+        RecyclerView recyclerView = new RecyclerView(mContext);
+        recyclerView.setLayoutManager(new LinearLayoutManager(mContext));
+        recyclerView.setAdapter(mAdapter);
+        recyclerView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        recyclerView.layout(0, 0, 1000, 1000);
+
+        // Trigger long click on the widget view itself
+        widgetView.performLongClick();
+
+        // Verify updated list (with showRemoveOverlay=true) was submitted to differ
+        verify(mMockDiffer).submitList(argThat(list ->
+                list.size() == 1
+                        && list.get(0) instanceof WidgetItem.AppWidgetItem appWidget
+                        && appWidget.showRemoveOverlay()
+        ));
     }
 }

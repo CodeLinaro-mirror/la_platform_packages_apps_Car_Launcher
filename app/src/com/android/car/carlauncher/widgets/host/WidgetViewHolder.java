@@ -18,30 +18,81 @@ package com.android.car.carlauncher.widgets.host;
 
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.android.car.carlauncher.R;
 
 /**
  * ViewHolder for rendering active App Widgets.
  */
 public class WidgetViewHolder extends RecyclerView.ViewHolder {
-    private final FrameLayout mContainer;
+
+    /** Callback interface for overlay state changes handled locally by the adapter. */
+    public interface OverlayStateListener {
+        /** Called when a widget at position is long-pressed to activate its remove overlay. */
+        void onOverlayActivated(int position);
+
+        /** Called when the translucent overlay area is clicked to dismiss the overlay. */
+        void onOverlayDismissed();
+    }
+
+    private final ViewGroup mWidgetContainer;
+    private final View mRemoveOverlay;
+    private final View mRemoveButton;
 
     public WidgetViewHolder(@NonNull View itemView) {
         super(itemView);
-        mContainer = (FrameLayout) itemView;
+        mWidgetContainer = itemView.findViewById(R.id.widget_container);
+        mRemoveOverlay = itemView.findViewById(R.id.widget_remove_overlay);
+        mRemoveButton = itemView.findViewById(R.id.widget_remove_button);
     }
 
     /**
-     * Binds the AppWidgetHostView to this ViewHolder's container.
+     * Binds the widget item, overlay state, and interaction listeners.
      */
-    public void bind(@NonNull View widgetView) {
-        mContainer.removeAllViews();
-        if (widgetView.getParent() != null) {
-            ((ViewGroup) widgetView.getParent()).removeView(widgetView);
+    public void bind(@NonNull WidgetItem.AppWidgetItem appWidget,
+            boolean showRemoveOverlay,
+            @Nullable WidgetInteractionListener interactionListener,
+            @NonNull OverlayStateListener overlayListener) {
+        View widgetView = appWidget.widgetView();
+        if (mWidgetContainer != null && widgetView.getParent() != mWidgetContainer) {
+            if (widgetView.getParent() != null) {
+                ((ViewGroup) widgetView.getParent()).removeView(widgetView);
+            }
+            mWidgetContainer.removeAllViews();
+            mWidgetContainer.addView(widgetView);
         }
-        mContainer.addView(widgetView);
+        setShowRemoveOverlay(showRemoveOverlay);
+
+        View.OnLongClickListener longClickListener = v -> {
+            overlayListener.onOverlayActivated(getBindingAdapterPosition());
+            return true;
+        };
+
+        widgetView.setOnLongClickListener(longClickListener);
+        if (mWidgetContainer != null) {
+            mWidgetContainer.setOnLongClickListener(longClickListener);
+        }
+
+        if (mRemoveOverlay != null) {
+            mRemoveOverlay.setOnClickListener(v -> overlayListener.onOverlayDismissed());
+        }
+
+        if (interactionListener != null && mRemoveButton != null) {
+            mRemoveButton.setOnClickListener(
+                    v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId()));
+        }
+    }
+
+    /**
+     * Shows or hides the remove overlay.
+     */
+    public void setShowRemoveOverlay(boolean show) {
+        if (mRemoveOverlay != null) {
+            mRemoveOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
     }
 }

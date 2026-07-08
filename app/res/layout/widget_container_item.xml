@@ -14,5 +14,33 @@
   See the License for the specific language governing permissions and
   limitations under the License.
   -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/WidgetContainerItem" />
+<!-- TODO(b/532549701): Fix the sizing of the overlay window to match the widget -->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/widget_container"
+        style="@style/WidgetContainerItem"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <FrameLayout
+        android:id="@+id/widget_remove_overlay"
+        android:visibility="gone"
+        style="@style/WidgetRemoveOverlay"
+        app:layout_constraintTop_toTopOf="@id/widget_container"
+        app:layout_constraintBottom_toBottomOf="@id/widget_container"
+        app:layout_constraintStart_toStartOf="@id/widget_container"
+        app:layout_constraintEnd_toEndOf="@id/widget_container">
+
+        <ImageButton
+            android:id="@+id/widget_remove_button"
+            style="@style/WidgetRemoveButton"
+            android:contentDescription="@string/remove_widget" />
+    </FrameLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

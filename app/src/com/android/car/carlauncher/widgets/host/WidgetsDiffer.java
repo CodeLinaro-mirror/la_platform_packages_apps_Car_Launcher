@@ -44,7 +44,9 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                     }
                     if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
                             && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
-                        return oldWidget.widgetId() == newWidget.widgetId();
+                        return Objects.equals(
+                                oldWidget.widgetConfigId(), newWidget.widgetConfigId())
+                                && oldWidget.appWidgetId() == newWidget.appWidgetId();
                     }
                     return false;
                 }
@@ -62,9 +64,26 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                     }
                     if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
                             && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
-                        return Objects.equals(oldWidget.widgetView(), newWidget.widgetView());
+                        return Objects.equals(oldWidget.widgetView(), newWidget.widgetView())
+                                && oldWidget.showRemoveOverlay() == newWidget.showRemoveOverlay();
                     }
                     return false;
+                }
+
+                @Override
+                public Object getChangePayload(@NonNull WidgetItem oldItem,
+                        @NonNull WidgetItem newItem) {
+                    if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
+                            && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
+                        boolean overlayChanged =
+                                oldWidget.showRemoveOverlay() != newWidget.showRemoveOverlay();
+                        boolean sameWidgetView =
+                                Objects.equals(oldWidget.widgetView(), newWidget.widgetView());
+                        if (overlayChanged && sameWidgetView) {
+                            return WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY;
+                        }
+                    }
+                    return super.getChangePayload(oldItem, newItem);
                 }
             };
 

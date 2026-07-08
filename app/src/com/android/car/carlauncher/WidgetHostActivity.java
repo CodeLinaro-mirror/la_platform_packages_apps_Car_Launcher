@@ -18,14 +18,10 @@ package com.android.car.carlauncher;
 
 import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.ResultReceiver;
 import android.util.Log;
 import android.view.ViewTreeObserver;
 
@@ -39,13 +35,10 @@ import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
-import com.android.car.carlauncher.widgets.WidgetRepository;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
-import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
-import com.android.car.carlauncher.widgets.picker.WidgetPickerActivity;
 
 import java.util.List;
 
@@ -76,24 +69,6 @@ public class WidgetHostActivity extends AppCompatActivity {
     private HomeCardManager mHomeCardManager;
     private RequestPinFlowHandler mRequestPinFlowHandler;
 
-    private final ResultReceiver mPickerReceiver =
-            new ResultReceiver(new Handler(Looper.getMainLooper())) {
-                @Override
-                protected void onReceiveResult(int resultCode, Bundle resultData) {
-                    if (resultCode == RESULT_OK && resultData != null) {
-                        Intent data = resultData.getParcelable(Intent.EXTRA_INTENT, Intent.class);
-                        if (data != null) {
-                            ComponentName provider = data.getParcelableExtra(
-                                    AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, ComponentName.class);
-                            if (provider != null) {
-                                WidgetRepository.getInstance(WidgetHostActivity.this)
-                                        .addWidget(provider);
-                            }
-                        }
-                    }
-                }
-            };
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -106,17 +81,18 @@ public class WidgetHostActivity extends AppCompatActivity {
         setContentView(R.layout.widget_host_activity);
 
         // Initialize Home Cards Manager
-        mHomeCardManager = new HomeCardManager(this);
+        mHomeCardManager = createHomeCardManager();
 
         // Initialize UI elements and RecyclerView
         mRecyclerView = findViewById(R.id.widget_recycler_view);
-        mAdapter = new WidgetHostAdapter(this, mHomeCardManager, this::launchWidgetPicker);
+        mAdapter = new WidgetHostAdapter(this, mHomeCardManager);
         mRecyclerView.setAdapter(mAdapter);
 
         if (Flags.widgets()) {
             mCarAppWidgetHost = new CarAppWidgetHost(this, getResources().getInteger(
                     R.integer.config_appwidget_host_id));
             mWidgetFlowController = createWidgetFlowController();
+            mAdapter.setInteractionListener(mWidgetFlowController);
 
             mViewModel = acquireViewModel();
             mViewModel.getActiveWidgets().observe(this, widgets -> {
@@ -200,11 +176,8 @@ public class WidgetHostActivity extends AppCompatActivity {
         return new ViewModelProvider(this).get(WidgetHostViewModel.class);
     }
 
-    private void launchWidgetPicker() {
-        Intent pickerIntent = new Intent(this, WidgetPickerActivity.class);
-        Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
-                this, pickerIntent, mPickerReceiver);
-        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(trampolineIntent);
+    @VisibleForTesting
+    HomeCardManager createHomeCardManager() {
+        return new HomeCardManager(this);
     }
 }
