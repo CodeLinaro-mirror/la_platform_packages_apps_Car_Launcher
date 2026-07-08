@@ -302,6 +302,24 @@
         <item name="android:layout_height">@dimen/widget_height</item>
     </style>
 
+    <style name="WidgetRemoveOverlay">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:background">@drawable/widget_remove_overlay_bg</item>
+    </style>
+
+    <style name="WidgetRemoveButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:src">@drawable/ic_minus</item>
+        <item name="android:background">@drawable/widget_remove_button_bg</item>
+        <item name="android:tint">?attr/oemColorOnSurface</item>
+    </style>
+
 
     <style name="WidgetAddButtonIcon">
         <item name="android:layout_width">wrap_content</item>

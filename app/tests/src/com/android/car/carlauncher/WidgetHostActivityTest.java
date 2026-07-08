@@ -39,6 +39,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
@@ -69,6 +70,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
     public static WidgetFlowController sMockController;
     public static WidgetHostViewModel sMockViewModel;
     public static RequestPinFlowHandler sMockRequestPinFlowHandler;
+    public static HomeCardManager sMockHomeCardManager;
     private static MutableLiveData<List<WidgetConfiguration>> sActiveWidgetsLiveData;
 
     @Override
@@ -87,6 +89,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         sMockController = mock(WidgetFlowController.class);
         sMockViewModel = mock(WidgetHostViewModel.class);
         sMockRequestPinFlowHandler = mock(RequestPinFlowHandler.class);
+        sMockHomeCardManager = mock(HomeCardManager.class);
         sActiveWidgetsLiveData = new MutableLiveData<>();
         when(sMockViewModel.getActiveWidgets()).thenReturn(sActiveWidgetsLiveData);
     }
@@ -223,6 +226,11 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         @Override
         protected RequestPinFlowHandler createRequestPinFlowHandler() {
             return sMockRequestPinFlowHandler;
+        }
+
+        @Override
+        protected HomeCardManager createHomeCardManager() {
+            return sMockHomeCardManager;
         }
     }
 }

@@ -25,7 +25,6 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.SizeF;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RemoteViews;
@@ -148,24 +147,5 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
         } else {
             super.updateAppWidget(remoteViews);
         }
-    }
-
-    @Override
-    public boolean onInterceptTouchEvent(MotionEvent ev) {
-        switch (ev.getAction()) {
-            case MotionEvent.ACTION_DOWN ->
-                // Request the parent to not intercept touch events for the duration of this
-                // gesture.
-                // This ensures that scrollable widgets (like Lists) can receive touch events
-                // and scroll internally.
-                // Note: This has the side effect that starting a drag on a non-scrollable widget
-                // will not scroll the parent page. This is a known trade-off to support
-                // scrollable widgets.
-                    getParent().requestDisallowInterceptTouchEvent(true);
-            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                // Re-allow interception when the gesture finishes
-                    getParent().requestDisallowInterceptTouchEvent(false);
-        }
-        return super.onInterceptTouchEvent(ev);
     }
 }

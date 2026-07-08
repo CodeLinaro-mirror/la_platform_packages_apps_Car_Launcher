@@ -129,7 +129,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == appWidgetId
+                && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
@@ -157,7 +157,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == newAppWidgetId
+                && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() == mMockHostView
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
@@ -184,7 +184,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == newAppWidgetId
+                && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() instanceof PendingWidgetView
                 && ((PendingWidgetView) widget.widgetView()).getState()
                         == PendingWidgetView.State.NEEDS_BIND
@@ -217,7 +217,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == newAppWidgetId
+                && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() instanceof PendingWidgetView
                 && ((PendingWidgetView) widget.widgetView()).getState()
                         == PendingWidgetView.State.NEEDS_CONFIG
@@ -248,7 +248,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == appWidgetId
+                && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));

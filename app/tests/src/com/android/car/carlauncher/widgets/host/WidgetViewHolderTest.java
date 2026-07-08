@@ -19,14 +19,21 @@ package com.android.car.carlauncher.widgets.host;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import android.content.Context;
+import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+import com.android.car.carlauncher.R;
+import com.android.car.oem.tokens.Token;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -42,67 +49,108 @@ public final class WidgetViewHolderTest {
 
     @Before
     public void setUp() {
-        mContext = ApplicationProvider.getApplicationContext();
+        Context appContext = ApplicationProvider.getApplicationContext();
+        mContext = new ContextThemeWrapper(appContext,
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(mContext);
+    }
+
+    private View inflateItemView() {
+        return LayoutInflater.from(mContext).inflate(R.layout.widget_container_item, null, false);
     }
 
     @Test
-    public void testConstructor_withFrameLayout_succeeds() {
-        FrameLayout itemView = new FrameLayout(mContext);
+    public void testConstructor_succeeds() {
+        View itemView = inflateItemView();
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
         assertSame(itemView, holder.itemView);
     }
 
     @Test
-    public void testConstructor_withNonFrameLayout_throwsClassCastException() {
-        View itemView = new View(mContext);
-        assertThrows(ClassCastException.class, () -> new WidgetViewHolder(itemView));
-    }
-
-    @Test
     public void testBind_addsWidgetViewToContainer() {
-        FrameLayout container = new FrameLayout(mContext);
-        WidgetViewHolder holder = new WidgetViewHolder(container);
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
         View widgetView = new View(mContext);
+        WidgetItem.AppWidgetItem appWidget = new WidgetItem.AppWidgetItem("config", 1, widgetView);
 
-        holder.bind(widgetView);
+        holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(1, container.getChildCount());
-        assertSame(widgetView, container.getChildAt(0));
-        assertSame(container, widgetView.getParent());
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
+        assertEquals(1, widgetContainer.getChildCount());
+        assertSame(widgetView, widgetContainer.getChildAt(0));
+        assertSame(widgetContainer, widgetView.getParent());
     }
 
     @Test
-    public void testBind_removesPreviousViewsFromContainer() {
-        FrameLayout container = new FrameLayout(mContext);
-        View oldView = new View(mContext);
-        container.addView(oldView);
-        WidgetViewHolder holder = new WidgetViewHolder(container);
-        View newView = new View(mContext);
+    public void testBind_removesPreviousWidgetViewsFromContainer() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
 
-        holder.bind(newView);
+        View oldWidget = new View(mContext);
+        WidgetItem.AppWidgetItem oldAppWidget =
+                new WidgetItem.AppWidgetItem("config1", 1, oldWidget);
+        holder.bind(oldAppWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(1, container.getChildCount());
-        assertSame(newView, container.getChildAt(0));
-        assertNull(oldView.getParent());
+        View newWidget = new View(mContext);
+        WidgetItem.AppWidgetItem newAppWidget =
+                new WidgetItem.AppWidgetItem("config2", 2, newWidget);
+        holder.bind(newAppWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
+
+        assertEquals(1, widgetContainer.getChildCount());
+        assertSame(newWidget, widgetContainer.getChildAt(0));
+        assertNull(oldWidget.getParent());
     }
 
     @Test
     public void testBind_detachesWidgetViewFromPreviousParent() {
-        FrameLayout container = new FrameLayout(mContext);
-        WidgetViewHolder holder = new WidgetViewHolder(container);
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
 
         FrameLayout previousParent = new FrameLayout(mContext);
         View widgetView = new View(mContext);
         previousParent.addView(widgetView);
+        WidgetItem.AppWidgetItem appWidget = new WidgetItem.AppWidgetItem("config", 1, widgetView);
 
-        holder.bind(widgetView);
+        holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
         // Verify it was detached from previous parent
         assertEquals(0, previousParent.getChildCount());
-        assertNull(widgetView.getParent() == previousParent ? previousParent : null);
 
-        // Verify it was attached to the new container
-        assertEquals(1, container.getChildCount());
-        assertSame(widgetView, container.getChildAt(0));
+        // Verify it was attached to the widget container
+        assertEquals(1, widgetContainer.getChildCount());
+        assertSame(widgetView, widgetContainer.getChildAt(0));
+    }
+
+    @Test
+    public void testBind_withAppWidgetItem_configuresOverlayAndListeners() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        View widgetView = new View(mContext);
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, widgetView);
+        WidgetInteractionListener interactionListener = mock(WidgetInteractionListener.class);
+        WidgetViewHolder.OverlayStateListener overlayListener =
+                mock(WidgetViewHolder.OverlayStateListener.class);
+
+        holder.bind(appWidget, /* showRemoveOverlay= */ true, interactionListener, overlayListener);
+
+        // Overlay should be visible
+        View overlayContainer = itemView.findViewById(R.id.widget_remove_overlay);
+        assertEquals(View.VISIBLE, overlayContainer.getVisibility());
+
+        // Long press on widgetView -> onOverlayActivated
+        widgetView.performLongClick();
+        verify(overlayListener).onOverlayActivated(holder.getBindingAdapterPosition());
+
+        // Click on remove button -> onRemoveWidgetClicked
+        View removeButton = itemView.findViewById(R.id.widget_remove_button);
+        removeButton.performClick();
+        verify(interactionListener).onRemoveWidgetClicked("config_123");
+
+        // Click on overlay container -> onOverlayDismissed
+        overlayContainer.performClick();
+        verify(overlayListener).onOverlayDismissed();
     }
 }

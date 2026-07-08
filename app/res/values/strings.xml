@@ -88,6 +88,7 @@
     <string name="widget_placeholder_title">Widget Setup Required</string>
     <string name="widget_placeholder_icon_desc">Widget setup required icon</string>
     <string name="add_widget_text">Add Widget</string>
+    <string name="remove_widget">Remove Widget</string>
 
     <!-- Widget Pinning Dialog Strings -->
     <string name="widget_pinning_dialog_title">Pin widget to Home?</string>
