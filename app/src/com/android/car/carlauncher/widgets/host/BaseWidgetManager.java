@@ -82,11 +82,18 @@ public abstract class BaseWidgetManager {
         Objects.requireNonNull(info, "info cannot be null");
 
         if (mActiveRequest != null) {
-            if (DEBUG) {
-                Log.d(TAG, "New request received. Canceling active request for widgetId: "
-                        + mActiveRequest.mWidgetId);
+            if (mActiveRequest.mConfigId.equals(configId)) {
+                if (DEBUG) {
+                    Log.d(TAG, "Replacing active request for same configId: " + configId);
+                }
+            } else {
+                if (DEBUG) {
+                    Log.d(TAG, "New request received for different configId: " + configId
+                            + ". Canceling active request for widgetId: "
+                            + mActiveRequest.mWidgetId);
+                }
+                cancelActiveRequest();
             }
-            cancelActiveRequest();
         }
 
         PendingWidgetRequest request = new PendingWidgetRequest(configId, widgetId, info);
@@ -115,7 +122,7 @@ public abstract class BaseWidgetManager {
             mContext.startActivity(trampolineIntent);
         } catch (Exception e) {
             Log.e(TAG, "Failed to launch trampoline activity for widgetId: "
-                    + mActiveRequest.mWidgetId, e);
+                    + request.mWidgetId, e);
             PendingWidgetRequest abandoned = mActiveRequest;
             mActiveRequest = null;
             mCallback.onFailure(abandoned.mWidgetId, abandoned.mConfigId);

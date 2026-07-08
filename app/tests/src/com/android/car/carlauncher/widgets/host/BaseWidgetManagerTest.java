@@ -210,6 +210,18 @@ public class BaseWidgetManagerTest {
     }
 
     @Test
+    public void testStart_sameRequest_doesNotCancelActiveRequest() {
+        String configId = "config_1";
+        int widgetId = 100;
+
+        mManager.start(configId, widgetId, mInfo);
+        mManager.start(configId, widgetId, mInfo);
+
+        // Verify that onFailure was NOT called for the active request
+        verifyNoMoreInteractions(mMockCallback);
+    }
+
+    @Test
     public void testTrampolineResult_staleRequest_ignored_andActiveRequestSucceeds() {
         String configId1 = "config_1";
         int widgetId1 = 100;

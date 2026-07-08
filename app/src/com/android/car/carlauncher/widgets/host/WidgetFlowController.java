@@ -313,13 +313,11 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
             if (DEBUG) {
                 Log.d(TAG, "Placeholder clicked: Launching bind flow for widgetId=" + widgetId);
             }
-            mBindManager.cancelActiveRequest();
             mBindManager.start(configId, widgetId, info);
         } else if (state == PendingWidgetView.State.NEEDS_CONFIG) {
             if (DEBUG) {
                 Log.d(TAG, "Placeholder clicked: Launching config flow for widgetId=" + widgetId);
             }
-            mConfigManager.cancelActiveRequest();
             mConfigManager.start(configId, widgetId, info);
         }
     }
