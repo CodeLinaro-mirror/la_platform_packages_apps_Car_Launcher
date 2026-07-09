@@ -38,9 +38,23 @@
         app:layout_constraintStart_toStartOf="@id/widget_container"
         app:layout_constraintEnd_toEndOf="@id/widget_container">
 
-        <ImageButton
-            android:id="@+id/widget_remove_button"
-            style="@style/WidgetRemoveButton"
-            android:contentDescription="@string/remove_widget" />
+        <LinearLayout
+            style="@style/WidgetOverlayLinearLayout">
+
+            <ImageButton
+                android:id="@+id/widget_move_negative_button"
+                style="@style/WidgetMoveNegativeButton"
+                android:contentDescription="@string/move_widget_negative" />
+
+            <ImageButton
+                android:id="@+id/widget_remove_button"
+                style="@style/WidgetRemoveButton"
+                android:contentDescription="@string/remove_widget" />
+
+            <ImageButton
+                android:id="@+id/widget_move_positive_button"
+                style="@style/WidgetMovePositiveButton"
+                android:contentDescription="@string/move_widget_positive" />
+        </LinearLayout>
     </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -36,6 +36,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -49,12 +53,16 @@ public class WidgetRepository {
     private static final String KEY_WIDGETS = "persisted_widgets";
     private static final String WIDGET_DELIMITER = "\n";
     private static final String FIELD_DELIMITER = ";";
+    private static final long DEBOUNCE_SAVE_DELAY_MS = 300;
 
     private final Context mContext;
     private final SharedPreferences mPrefs;
     private final Map<String, WidgetConfiguration> mWidgetIdToConfigMap = new LinkedHashMap<>();
     private final MutableLiveData<List<WidgetConfiguration>> mWidgets =
             new MutableLiveData<>(new ArrayList<>());
+    private final ScheduledExecutorService mSaveExecutor =
+            Executors.newSingleThreadScheduledExecutor();
+    private ScheduledFuture<?> mPendingSaveFuture;
 
     private WidgetRepository(@NonNull Context context) {
         mContext = context.getApplicationContext();
@@ -88,6 +96,7 @@ public class WidgetRepository {
         mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
                 id, provider, appWidgetId));
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        cancelPendingSaveAndSaveToStorage();
     }
 
     /**
@@ -96,7 +105,7 @@ public class WidgetRepository {
     public synchronized void removeWidget(@NonNull String configId) {
         if (mWidgetIdToConfigMap.remove(configId) != null) {
             setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
-            saveWidgetsToStorage();
+            cancelPendingSaveAndSaveToStorage();
         }
     }
 
@@ -115,7 +124,7 @@ public class WidgetRepository {
         mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
                 id, provider, appWidgetId));
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
-        saveWidgetsToStorage();
+        cancelPendingSaveAndSaveToStorage();
     }
 
     /**
@@ -127,8 +136,35 @@ public class WidgetRepository {
             mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(
                     config.id(), config.provider(), appWidgetId));
             setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
-            saveWidgetsToStorage();
+            cancelPendingSaveAndSaveToStorage();
         }
+    }
+
+    /**
+     * Reorders the persisted widget configurations based on the provided list of config IDs.
+     * Updates in-memory map immediately, notifies LiveData observers, and debounces background
+     * storage writes by 300ms.
+     */
+    public synchronized void reorderWidgets(@NonNull List<String> orderedConfigIds) {
+        Map<String, WidgetConfiguration> newMap = new LinkedHashMap<>();
+        for (String configId : orderedConfigIds) {
+            WidgetConfiguration config = mWidgetIdToConfigMap.get(configId);
+            if (config != null) {
+                newMap.put(configId, config);
+            }
+        }
+        for (Map.Entry<String, WidgetConfiguration> entry : mWidgetIdToConfigMap.entrySet()) {
+            if (!newMap.containsKey(entry.getKey())) {
+                newMap.put(entry.getKey(), entry.getValue());
+            }
+        }
+        mWidgetIdToConfigMap.clear();
+        mWidgetIdToConfigMap.putAll(newMap);
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+
+        cancelPendingSave();
+        mPendingSaveFuture = mSaveExecutor.schedule(
+                this::saveWidgetsToStorage, DEBOUNCE_SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
     }
 
 
@@ -163,6 +199,11 @@ public class WidgetRepository {
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
     }
 
+    private synchronized void cancelPendingSaveAndSaveToStorage() {
+        cancelPendingSave();
+        saveWidgetsToStorage();
+    }
+
     private synchronized void saveWidgetsToStorage() {
         String joined = mWidgetIdToConfigMap.values().stream()
                 .map(this::serialize)
@@ -191,12 +232,24 @@ public class WidgetRepository {
         }
     }
 
+    private synchronized void cancelPendingSave() {
+        if (mPendingSaveFuture == null || mPendingSaveFuture.isDone()) {
+            return;
+        }
+        mPendingSaveFuture.cancel(/* mayInterruptIfRunning= */ false);
+        mPendingSaveFuture = null;
+    }
+
     /**
      * Resets the singleton instance. Used for testing.
      */
     @VisibleForTesting
     public static synchronized void resetInstance() {
-        sInstance = null;
+        if (sInstance != null) {
+            sInstance.cancelPendingSave();
+            sInstance.mSaveExecutor.shutdownNow();
+            sInstance = null;
+        }
     }
 
     private void setWidgetsValue(List<WidgetConfiguration> value) {

@@ -19,4 +19,26 @@
         <item name="android:layout_width">@dimen/widget_width</item>
         <item name="android:layout_height">match_parent</item>
     </style>
+
+    <style name="WidgetOverlayLinearLayout">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="WidgetRemoveButton" parent="WidgetOverlayButton">
+        <item name="android:src">@drawable/ic_minus</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+    </style>
+
+    <style name="WidgetMoveNegativeButton" parent="WidgetOverlayButton">
+        <item name="android:src">@drawable/ic_arrow_left</item>
+    </style>
+
+    <style name="WidgetMovePositiveButton" parent="WidgetOverlayButton">
+        <item name="android:src">@drawable/ic_arrow_right</item>
+    </style>
 </resources>

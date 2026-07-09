@@ -405,4 +405,45 @@ public final class WidgetFlowControllerTest {
         verifyNoInteractions(mMockBindManager);
         verify(mMockConfigManager, never()).cancelActiveRequest();
     }
+
+    @Test
+    public void testOnMoveWidgetClicked_validMove_reordersWidgetsInRepository() {
+        String configId1 = "config_1";
+        String configId2 = "config_2";
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, 100);
+        WidgetConfiguration config2 = new WidgetConfiguration(configId2, mProvider1, 101);
+
+        List<WidgetConfiguration> configs = new ArrayList<>();
+        configs.add(config1);
+        configs.add(config2);
+
+        androidx.lifecycle.MutableLiveData<List<WidgetConfiguration>> liveData =
+                new androidx.lifecycle.MutableLiveData<>(configs);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(liveData);
+
+        mController.onMoveWidgetClicked(configId1, 1);
+
+        verify(mMockWidgetRepository).reorderWidgets(
+                eq(java.util.Arrays.asList(configId2, configId1)));
+    }
+
+    @Test
+    public void testOnMoveWidgetClicked_invalidMove_doesNotReorderInRepository() {
+        String configId1 = "config_1";
+        String configId2 = "config_2";
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, 100);
+        WidgetConfiguration config2 = new WidgetConfiguration(configId2, mProvider1, 101);
+
+        List<WidgetConfiguration> configs = new ArrayList<>();
+        configs.add(config1);
+        configs.add(config2);
+
+        androidx.lifecycle.MutableLiveData<List<WidgetConfiguration>> liveData =
+                new androidx.lifecycle.MutableLiveData<>(configs);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(liveData);
+
+        mController.onMoveWidgetClicked(configId1, -1);
+
+        verify(mMockWidgetRepository, never()).reorderWidgets(any());
+    }
 }

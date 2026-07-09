@@ -80,11 +80,39 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     }
 
     /**
-     * Publishes a new state list of WidgetItems, animating any differences asynchronously.
+     * Publishes a new state list of WidgetItems, preserving any currently active overlay and
+     * animating any differences asynchronously.
      */
     public void setItems(@NonNull List<WidgetItem> newItems) {
-        mDiffer.submitList(newItems);
+        String activeOverlayConfigId = mDiffer.getCurrentList().stream()
+                .filter(WidgetItem.AppWidgetItem.class::isInstance)
+                .map(WidgetItem.AppWidgetItem.class::cast)
+                .filter(WidgetItem.AppWidgetItem::showRemoveOverlay)
+                .map(WidgetItem.AppWidgetItem::widgetConfigId)
+                .findFirst()
+                .orElse(null);
+
+        if (activeOverlayConfigId == null) {
+            mDiffer.submitList(newItems);
+            return;
+        }
+
+        List<WidgetItem> listWithOverlay = newItems.stream().map(item -> {
+            if (item instanceof WidgetItem.AppWidgetItem appWidget
+                    && appWidget.widgetConfigId().equals(activeOverlayConfigId)) {
+                return new WidgetItem.AppWidgetItem(
+                        appWidget.widgetConfigId(),
+                        appWidget.appWidgetId(),
+                        appWidget.widgetView(),
+                        /* showRemoveOverlay= */ true
+                );
+            }
+            return item;
+        }).collect(Collectors.toList());
+
+        mDiffer.submitList(listWithOverlay);
     }
+
 
     @Override
     public int getItemCount() {
