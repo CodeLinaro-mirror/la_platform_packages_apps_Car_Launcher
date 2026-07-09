@@ -21,8 +21,10 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.appwidget.AppWidgetManager;
@@ -44,6 +46,7 @@ import com.android.car.carlauncher.widgets.WidgetRepository;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -126,7 +129,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == appWidgetId
+                && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
@@ -154,7 +157,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == newAppWidgetId
+                && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() == mMockHostView
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
@@ -181,7 +184,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == newAppWidgetId
+                && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() instanceof PendingWidgetView
                 && ((PendingWidgetView) widget.widgetView()).getState()
                         == PendingWidgetView.State.NEEDS_BIND
@@ -214,7 +217,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == newAppWidgetId
+                && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() instanceof PendingWidgetView
                 && ((PendingWidgetView) widget.widgetView()).getState()
                         == PendingWidgetView.State.NEEDS_CONFIG
@@ -245,7 +248,7 @@ public final class WidgetFlowControllerTest {
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
-                && widget.widgetId() == appWidgetId
+                && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
@@ -331,5 +334,75 @@ public final class WidgetFlowControllerTest {
                 && list.get(0) instanceof WidgetItem.MediaCardItem
                 && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
+    }
+
+    @Test
+    public void testPlaceholderClick_needsBind_startsBindFlowWithoutCanceling() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(false);
+
+        // Sync to render placeholder
+        mController.syncWidgets(configs);
+
+        // Capture the items passed to adapter
+        ArgumentCaptor<List<WidgetItem>> listCaptor = ArgumentCaptor.forClass(List.class);
+        verify(mMockAdapter).setItems(listCaptor.capture());
+
+        List<WidgetItem> items = listCaptor.getValue();
+        WidgetItem.AppWidgetItem appWidgetItem = (WidgetItem.AppWidgetItem) items.get(1);
+        PendingWidgetView placeholder = (PendingWidgetView) appWidgetItem.widgetView();
+
+        // Perform click
+        placeholder.performClick();
+
+        // Verify bind manager start was called, but cancel was NOT called
+        verify(mMockBindManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
+        verifyNoInteractions(mMockConfigManager);
+        verify(mMockBindManager, never()).cancelActiveRequest();
+    }
+
+    @Test
+    public void testPlaceholderClick_needsConfig_startsConfigFlowWithoutCanceling() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(true);
+
+        // Sync to render placeholder
+        mController.syncWidgets(configs);
+
+        // Capture the items passed to adapter
+        ArgumentCaptor<List<WidgetItem>> listCaptor = ArgumentCaptor.forClass(List.class);
+        verify(mMockAdapter).setItems(listCaptor.capture());
+
+        List<WidgetItem> items = listCaptor.getValue();
+        WidgetItem.AppWidgetItem appWidgetItem = (WidgetItem.AppWidgetItem) items.get(1);
+        PendingWidgetView placeholder = (PendingWidgetView) appWidgetItem.widgetView();
+
+        // Clear auto-start invocation from syncWidgets
+        clearInvocations(mMockConfigManager);
+
+        // Perform click
+        placeholder.performClick();
+
+        // Verify config manager start was called, but cancel was NOT called
+        verify(mMockConfigManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
+        verifyNoInteractions(mMockBindManager);
+        verify(mMockConfigManager, never()).cancelActiveRequest();
     }
 }

@@ -30,7 +30,17 @@ public sealed interface WidgetItem permits WidgetItem.MediaCardItem,
     record MediaCardItem() implements WidgetItem {}
 
     /** Represents a live App Widget item. */
-    record AppWidgetItem(int widgetId, @NonNull View widgetView) implements WidgetItem {}
+    record AppWidgetItem(
+            @NonNull String widgetConfigId,
+            int appWidgetId,
+            @NonNull View widgetView,
+            boolean showRemoveOverlay
+    ) implements WidgetItem {
+        public AppWidgetItem(
+                @NonNull String widgetConfigId, int appWidgetId, @NonNull View widgetView) {
+            this(widgetConfigId, appWidgetId, widgetView, false);
+        }
+    }
 
     /** Represents the "Add Widget" button item. */
     record AddWidgetButtonItem() implements WidgetItem {}

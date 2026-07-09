@@ -17,12 +17,10 @@
 package com.android.car.carlauncher.widgets;
 
 import android.app.Activity;
-import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
-import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -32,12 +30,16 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 import com.android.car.ui.AlertDialogBuilder;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 
@@ -53,11 +55,9 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
     private static final String EXTRA_RESPONSE_ACCEPTED = "response_accepted";
     private static final String EXTRA_APPWIDGET_PROVIDER = "appwidget_provider";
     private static final String EXTRA_REPLY_PENDING_INTENT = "reply_pending_intent";
-
-    /**
-     * Request code used when starting the widget configuration activity for result.
-     */
-    public static final int REQUEST_CONFIGURE = 101;
+    @VisibleForTesting
+    static final String ACTION_WIDGET_CONFIGURE_RESULT =
+            "com.android.car.carlauncher.ACTION_WIDGET_CONFIGURE_RESULT";
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     static final String PERMISSION_REQUEST_PIN_WIDGET =
@@ -87,30 +87,40 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (intent == null || intent.getAction() == null) {
+            return;
+        }
         String actionManualPin = context.getPackageName() + ACTION_MANUAL_PIN_SUFFIX;
-        if (intent.getAction() == null || !actionManualPin.equals(intent.getAction())) {
-            return;
-        }
-        ComponentName provider = intent.getParcelableExtra(EXTRA_APPWIDGET_PROVIDER,
-                ComponentName.class);
-        if (provider == null) {
-            return;
-        }
-        PendingIntent replyIntent = intent.getParcelableExtra(EXTRA_REPLY_PENDING_INTENT,
-                PendingIntent.class);
-        if (DEBUG) {
-            Log.d(TAG, "Received manual pin request for: " + provider
-                    + ", replyIntent=" + replyIntent);
-        }
-
-        PinRequest request = new PinRequest(provider, replyIntent);
-        if (mActiveRequest == null) {
-            startFlow(request);
-        } else {
-            if (DEBUG) {
-                Log.d(TAG, "Flow in progress, queuing request for " + provider);
+        String action = intent.getAction();
+        if (actionManualPin.equals(action)) {
+            ComponentName provider = intent.getParcelableExtra(EXTRA_APPWIDGET_PROVIDER,
+                    ComponentName.class);
+            if (provider == null) {
+                return;
             }
-            mQueue.offer(request);
+            PendingIntent replyIntent = intent.getParcelableExtra(EXTRA_REPLY_PENDING_INTENT,
+                    PendingIntent.class);
+            if (DEBUG) {
+                Log.d(TAG, "Received manual pin request for: " + provider
+                        + ", replyIntent=" + replyIntent);
+            }
+
+            PinRequest request = new PinRequest(provider, replyIntent);
+            if (mActiveRequest == null) {
+                startFlow(request);
+            } else {
+                if (DEBUG) {
+                    Log.d(TAG, "Flow in progress, queuing request for " + provider);
+                }
+                mQueue.offer(request);
+            }
+        } else if (ACTION_WIDGET_CONFIGURE_RESULT.equals(action)) {
+            int resultCode = intent.getIntExtra(WidgetTrampolineActivity.EXTRA_RESULT_CODE,
+                    Activity.RESULT_CANCELED);
+            Intent data = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+            int appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    AppWidgetManager.INVALID_APPWIDGET_ID);
+            handleConfigResult(resultCode, data, appWidgetId);
         }
     }
 
@@ -130,11 +140,19 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
      */
     public void register() {
         String actionManualPin = mActivity.getPackageName() + ACTION_MANUAL_PIN_SUFFIX;
+        IntentFilter manualPinFilter = new IntentFilter(actionManualPin);
         mActivity.registerReceiver(this,
-                new IntentFilter(actionManualPin),
+                manualPinFilter,
                 PERMISSION_REQUEST_PIN_WIDGET,
                 null,
                 Context.RECEIVER_EXPORTED);
+
+        IntentFilter configResultFilter = new IntentFilter(ACTION_WIDGET_CONFIGURE_RESULT);
+        mActivity.registerReceiver(this,
+                configResultFilter,
+                null,
+                null,
+                Context.RECEIVER_NOT_EXPORTED);
     }
 
     /**
@@ -231,22 +249,23 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
         }
 
         if (DEBUG) {
-            Log.d(TAG, "Widget needs configuration, starting config activity...");
+            Log.d(TAG, "Widget needs configuration, starting config activity via trampoline...");
         }
-        Bundle options = ActivityOptions.makeBasic()
-                .setPendingIntentBackgroundActivityStartMode(
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
-                .toBundle();
-        try {
-            mAppWidgetHost.startAppWidgetConfigureActivityForResult(
-                    mActivity, appWidgetId, 0,
-                    REQUEST_CONFIGURE, options);
-        } catch (ActivityNotFoundException e) {
-            Log.e(TAG, "Failed to start widget configuration activity", e);
-            mAppWidgetHost.deleteAppWidgetId(appWidgetId);
-            sendResponse(mActiveRequest.mReplyIntent, false);
-            checkQueue();
-        }
+
+        Intent resultIntent = new Intent(ACTION_WIDGET_CONFIGURE_RESULT);
+        resultIntent.setPackage(mActivity.getPackageName());
+        resultIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+        PendingIntent replyPendingIntent = PendingIntent.getBroadcast(
+                mActivity,
+                appWidgetId,
+                resultIntent,
+                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE
+        );
+
+        Intent trampolineIntent = WidgetTrampolineActivity.createConfigIntent(
+                mActivity, appWidgetId, replyPendingIntent);
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mActivity.startActivity(trampolineIntent);
     }
 
     /**
@@ -293,6 +312,85 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
         checkQueue();
     }
 
+    private void handleConfigResult(int resultCode, @Nullable Intent data, int appWidgetId) {
+        if (resultCode == Activity.RESULT_OK
+                && appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            onWidgetConfigured(appWidgetId);
+        } else {
+            onWidgetConfigFailed(appWidgetId);
+        }
+    }
+
+    @VisibleForTesting
+    static final String KEY_PROVIDERS = "providers";
+    @VisibleForTesting
+    static final String KEY_REPLY_INTENTS = "reply_intents";
+    @VisibleForTesting
+    static final String KEY_IDS = "ids";
+
+    /**
+     * Saves the current state of the pin request queue and active request.
+     */
+    public void saveState(@NonNull Bundle outState) {
+        ArrayList<ComponentName> providers = new ArrayList<>();
+        ArrayList<PendingIntent> replyIntents = new ArrayList<>();
+        ArrayList<Integer> ids = new ArrayList<>();
+
+        if (mActiveRequest != null) {
+            providers.add(mActiveRequest.mProvider);
+            replyIntents.add(mActiveRequest.mReplyIntent);
+            ids.add(mActiveRequest.mAppWidgetId);
+        }
+        for (PinRequest item : mQueue) {
+            providers.add(item.mProvider);
+            replyIntents.add(item.mReplyIntent);
+            ids.add(item.mAppWidgetId);
+        }
+
+        outState.putParcelableArrayList(KEY_PROVIDERS, providers);
+        outState.putParcelableArrayList(KEY_REPLY_INTENTS, replyIntents);
+        outState.putIntegerArrayList(KEY_IDS, ids);
+    }
+
+    /**
+     * Restores the state of the pin request queue and active request.
+     */
+    public void restoreState(@Nullable Bundle savedInstanceState) {
+        if (savedInstanceState == null) {
+            return;
+        }
+        ArrayList<ComponentName> providers =
+                savedInstanceState.getParcelableArrayList(KEY_PROVIDERS, ComponentName.class);
+        ArrayList<PendingIntent> replyIntents =
+                savedInstanceState.getParcelableArrayList(KEY_REPLY_INTENTS, PendingIntent.class);
+        ArrayList<Integer> ids = savedInstanceState.getIntegerArrayList(KEY_IDS);
+
+        if (providers == null || replyIntents == null || ids == null) {
+            return;
+        }
+        if (providers.size() != replyIntents.size() || providers.size() != ids.size()) {
+            Log.e(TAG, "Mismatched state sizes in restoreState");
+            return;
+        }
+
+        mQueue.clear();
+        mActiveRequest = null;
+
+        for (int i = 0; i < providers.size(); i++) {
+            PinRequest item = new PinRequest(providers.get(i), replyIntents.get(i));
+            item.mAppWidgetId = ids.get(i);
+            if (i == 0) {
+                mActiveRequest = item;
+            } else {
+                mQueue.add(item);
+            }
+        }
+        if (mActiveRequest != null
+                && mActiveRequest.mAppWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            startFlow(mActiveRequest);
+        }
+    }
+
     private void checkQueue() {
         mActiveRequest = null;
         PinRequest nextRequest = mQueue.poll();
@@ -327,4 +425,6 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
             Log.e(TAG, "Reply PendingIntent cancelled", e);
         }
     }
+
+
 }

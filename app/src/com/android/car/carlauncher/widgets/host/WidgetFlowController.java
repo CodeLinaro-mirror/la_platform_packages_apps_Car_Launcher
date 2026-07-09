@@ -16,10 +16,12 @@
 
 package com.android.car.carlauncher.widgets.host;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -29,10 +31,12 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.WidgetHostActivity;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.WidgetRepository;
+import com.android.car.carlauncher.widgets.picker.WidgetPickerActivity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,7 +55,7 @@ import java.util.stream.Collectors;
  * via {@link WidgetConfigManager}. Ultimately, it updates the {@link WidgetHostAdapter}
  * with the ordered list of active host views or placeholders.
  */
-public class WidgetFlowController implements DefaultLifecycleObserver {
+public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInteractionListener {
     private static final String TAG = "WidgetFlowController";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
@@ -99,6 +103,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
             cleanUpFailedWidget(appWidgetId, widgetConfigId);
         }
     };
+
+
 
     /**
      * Constructs a new WidgetFlowController, initializing the internal bind and config managers,
@@ -184,7 +190,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
         for (String configId : obsoleteConfigIds) {
             WidgetItem item = mActiveWidgets.remove(configId);
             if (item instanceof WidgetItem.AppWidgetItem appWidget) {
-                mAppWidgetHost.deleteAppWidgetId(appWidget.widgetId());
+                mAppWidgetHost.deleteAppWidgetId(appWidget.appWidgetId());
             }
         }
     }
@@ -281,7 +287,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
             return;
         }
         hostView.bind(info, mWidgetWidth, mWidgetHeight);
-        mActiveWidgets.put(widgetConfigId, new WidgetItem.AppWidgetItem(appWidgetId, hostView));
+        mActiveWidgets.put(widgetConfigId,
+                new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, hostView));
         if (mWidgetRepository.getWidgets() != null
                 && mWidgetRepository.getWidgets().getValue() != null) {
             publishOrderedItems(mWidgetRepository.getWidgets().getValue());
@@ -296,7 +303,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
         PendingWidgetView placeholder = new PendingWidgetView(mContext, appWidgetId, widgetConfigId,
                 info, state);
         placeholder.setOnClickListener(v -> handlePlaceholderClick(placeholder));
-        mActiveWidgets.put(widgetConfigId, new WidgetItem.AppWidgetItem(appWidgetId, placeholder));
+        mActiveWidgets.put(widgetConfigId,
+                new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, placeholder));
         if (mWidgetRepository.getWidgets() != null
                 && mWidgetRepository.getWidgets().getValue() != null) {
             publishOrderedItems(mWidgetRepository.getWidgets().getValue());
@@ -313,13 +321,11 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
             if (DEBUG) {
                 Log.d(TAG, "Placeholder clicked: Launching bind flow for widgetId=" + widgetId);
             }
-            mBindManager.cancelActiveRequest();
             mBindManager.start(configId, widgetId, info);
         } else if (state == PendingWidgetView.State.NEEDS_CONFIG) {
             if (DEBUG) {
                 Log.d(TAG, "Placeholder clicked: Launching config flow for widgetId=" + widgetId);
             }
-            mConfigManager.cancelActiveRequest();
             mConfigManager.start(configId, widgetId, info);
         }
     }
@@ -355,6 +361,32 @@ public class WidgetFlowController implements DefaultLifecycleObserver {
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             mAppWidgetHost.deleteAppWidgetId(appWidgetId);
         }
+    }
+
+    // WidgetInteractionListener Implementation:
+    @Override
+    public void onAddWidgetClicked() {
+        Intent pickerIntent = new Intent(mContext, WidgetPickerActivity.class);
+        Intent resultIntent = new Intent(WidgetHostActivity.ACTION_WIDGET_PICK_RESULT);
+        resultIntent.setPackage(mContext.getPackageName());
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                mContext,
+                0,
+                resultIntent,
+                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE
+        );
+        Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
+                mContext, pickerIntent, pendingIntent);
+        // Launch in a new task to ensure the configuration/picker activity runs in its own
+        // task stack, preventing it from overtaking the launcher's task space in multi-panel
+        // displays.
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        mContext.startActivity(trampolineIntent);
+    }
+
+    @Override
+    public void onRemoveWidgetClicked(String widgetConfigId) {
+        mWidgetRepository.removeWidget(widgetConfigId);
     }
 
     private Map<ComponentName, AppWidgetProviderInfo> getInstalledProviders() {

@@ -29,6 +29,7 @@ class PendingWidgetRequest {
     @NonNull final String mConfigId;
     final int mWidgetId;
     @NonNull final AppWidgetProviderInfo mInfo;
+    int mTaskId = BaseWidgetManager.INVALID_TASK_ID;
 
     PendingWidgetRequest(@NonNull String configId, int widgetId,
             @NonNull AppWidgetProviderInfo info) {

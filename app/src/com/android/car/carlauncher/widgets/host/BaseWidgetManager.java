@@ -17,6 +17,7 @@
 package com.android.car.carlauncher.widgets.host;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
@@ -42,6 +43,10 @@ import java.util.Objects;
 public abstract class BaseWidgetManager {
     private static final String TAG = "BaseWidgetManager";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+
+    public static final int STATUS_STARTED = 100;
+    public static final String EXTRA_TASK_ID = "extra_task_id";
+    public static final int INVALID_TASK_ID = -1;
 
     /**
      * Callback interface for the results of the widget operation.
@@ -71,7 +76,7 @@ public abstract class BaseWidgetManager {
     }
 
     /**
-     * Starts the widget operation. Cancels any active request first.
+     * Starts the widget operation. Resumes or cancels any active request as appropriate.
      */
     public final void start(@NonNull String configId, int widgetId,
             @NonNull AppWidgetProviderInfo info) {
@@ -81,12 +86,8 @@ public abstract class BaseWidgetManager {
         Objects.requireNonNull(configId, "configId cannot be null");
         Objects.requireNonNull(info, "info cannot be null");
 
-        if (mActiveRequest != null) {
-            if (DEBUG) {
-                Log.d(TAG, "New request received. Canceling active request for widgetId: "
-                        + mActiveRequest.mWidgetId);
-            }
-            cancelActiveRequest();
+        if (!shouldProceedOnActiveRequest(configId)) {
+            return;
         }
 
         PendingWidgetRequest request = new PendingWidgetRequest(configId, widgetId, info);
@@ -103,7 +104,15 @@ public abstract class BaseWidgetManager {
         ResultReceiver resultReceiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
             @Override
             protected void onReceiveResult(int resultCode, Bundle resultData) {
-                handleTrampolineResult(request, resultCode, resultData);
+                if (resultCode == STATUS_STARTED && resultData != null) {
+                    int taskId = resultData.getInt(EXTRA_TASK_ID, INVALID_TASK_ID);
+                    if (DEBUG) {
+                        Log.d(TAG, "Trampoline started in task: " + taskId);
+                    }
+                    request.mTaskId = taskId;
+                } else {
+                    handleTrampolineResult(request, resultCode, resultData);
+                }
             }
         };
 
@@ -115,11 +124,49 @@ public abstract class BaseWidgetManager {
             mContext.startActivity(trampolineIntent);
         } catch (Exception e) {
             Log.e(TAG, "Failed to launch trampoline activity for widgetId: "
-                    + mActiveRequest.mWidgetId, e);
+                    + request.mWidgetId, e);
             PendingWidgetRequest abandoned = mActiveRequest;
             mActiveRequest = null;
             mCallback.onFailure(abandoned.mWidgetId, abandoned.mConfigId);
         }
+    }
+
+    private boolean shouldProceedOnActiveRequest(@NonNull String configId) {
+        if (mActiveRequest == null) {
+            return true;
+        }
+
+        if (mActiveRequest.mConfigId.equals(configId)) {
+            if (mActiveRequest.mTaskId != INVALID_TASK_ID) {
+                if (DEBUG) {
+                    Log.d(TAG, "Bringing existing task to front for configId: " + configId
+                            + ", taskId: " + mActiveRequest.mTaskId);
+                }
+                try {
+                    ActivityManager am = mContext.getSystemService(ActivityManager.class);
+                    if (am != null) {
+                        am.moveTaskToFront(mActiveRequest.mTaskId, 0);
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to bring task to front", e);
+                    return true;
+                }
+            } else {
+                if (DEBUG) {
+                    Log.d(TAG, "Request for same configId is already starting. "
+                            + "Ignoring click.");
+                }
+            }
+            return false;
+        }
+
+        if (DEBUG) {
+            Log.d(TAG, "New request received for different configId: " + configId
+                    + ". Canceling active request for widgetId: "
+                    + mActiveRequest.mWidgetId);
+        }
+        cancelActiveRequest();
+        return true;
     }
 
     /**

@@ -22,13 +22,16 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * RecyclerView Adapter for hosting the Media Card and App Widgets.
@@ -38,32 +41,42 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     private static final int TYPE_MEDIA_CARD = 0;
     private static final int TYPE_WIDGET = 1;
     private static final int TYPE_ADD_WIDGET_BUTTON = 2;
+    public static final String PAYLOAD_TOGGLE_OVERLAY = "PAYLOAD_TOGGLE_OVERLAY";
 
-
-    /** Listener for "Add Widget" button clicks. */
-    public interface OnAddWidgetClickListener {
-        /** Called when the "Add Widget" button is clicked. */
-        void onAddWidgetClick();
-    }
-
-    private final Context mContext;
     private final HomeCardManager mHomeCardManager;
     private final WidgetsDiffer mDiffer;
-    private final OnAddWidgetClickListener mAddWidgetClickListener;
 
-    public WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager,
-            @NonNull OnAddWidgetClickListener addWidgetClickListener) {
-        this(context, homeCardManager, addWidgetClickListener, null);
+    private WidgetInteractionListener mInteractionListener;
+
+    private final WidgetViewHolder.OverlayStateListener mOverlayStateListener =
+            new WidgetViewHolder.OverlayStateListener() {
+                @Override
+                public void onOverlayActivated(int position) {
+                    activateOverlay(position);
+                }
+
+                @Override
+                public void onOverlayDismissed() {
+                    dismissAllOverlays();
+                }
+            };
+
+    public WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager) {
+        this(context, homeCardManager, null);
     }
 
     @VisibleForTesting
     WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager,
-            @NonNull OnAddWidgetClickListener addWidgetClickListener,
             WidgetsDiffer differ) {
-        mContext = context;
         mHomeCardManager = homeCardManager;
-        mAddWidgetClickListener = addWidgetClickListener;
         mDiffer = (differ != null) ? differ : new WidgetsDiffer(this);
+    }
+
+    /**
+     * Sets the listener for widget interactions.
+     */
+    public void setInteractionListener(@Nullable WidgetInteractionListener listener) {
+        mInteractionListener = listener;
     }
 
     /**
@@ -110,16 +123,37 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         WidgetItem item = mDiffer.getCurrentList().get(position);
-        if (item instanceof WidgetItem.AppWidgetItem appWidget) {
-            WidgetViewHolder widgetHolder = (WidgetViewHolder) holder;
-            widgetHolder.bind(appWidget.widgetView());
-        } else if (item instanceof WidgetItem.AddWidgetButtonItem) {
-            holder.itemView.setOnClickListener(v -> {
-                if (mAddWidgetClickListener != null) {
-                    mAddWidgetClickListener.onAddWidgetClick();
-                }
-            });
+        if (holder instanceof WidgetViewHolder widgetHolder
+                && item instanceof WidgetItem.AppWidgetItem appWidget) {
+            widgetHolder.bind(appWidget, appWidget.showRemoveOverlay(), mInteractionListener,
+                    mOverlayStateListener);
+            return;
         }
+
+        if (holder instanceof AddWidgetViewHolder addHolder) {
+            addHolder.bind(mInteractionListener);
+        }
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position,
+            @NonNull List<Object> payloads) {
+        boolean payloadChangeApplied = false;
+        WidgetItem item = mDiffer.getCurrentList().get(position);
+        for (Object payload : payloads) {
+            if (payload.equals(PAYLOAD_TOGGLE_OVERLAY)
+                    && holder instanceof WidgetViewHolder widgetHolder
+                    && item instanceof WidgetItem.AppWidgetItem appWidget) {
+                payloadChangeApplied = true;
+                widgetHolder.setShowRemoveOverlay(appWidget.showRemoveOverlay());
+            }
+        }
+
+        if (payloadChangeApplied) {
+            return;
+        }
+
+        super.onBindViewHolder(holder, position, payloads);
     }
 
     @Override
@@ -148,13 +182,40 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         mHomeCardManager.unbindContainer();
     }
 
-    /**
-     * ViewHolder for the Add Widget button.
-     */
-    @VisibleForTesting
-    static class AddWidgetViewHolder extends RecyclerView.ViewHolder {
-        AddWidgetViewHolder(@NonNull View itemView) {
-            super(itemView);
+    private void activateOverlay(int targetPosition) {
+        List<WidgetItem> currentList = mDiffer.getCurrentList();
+        if (targetPosition < 0 || targetPosition >= currentList.size()) {
+            return;
         }
+
+        List<WidgetItem> updatedList = new ArrayList<>(currentList.size());
+        for (int i = 0; i < currentList.size(); i++) {
+            WidgetItem item = currentList.get(i);
+            if (!(item instanceof WidgetItem.AppWidgetItem appWidget)) {
+                updatedList.add(item);
+                continue;
+            }
+
+            boolean showOverlay = (i == targetPosition);
+            updatedList.add(new WidgetItem.AppWidgetItem(
+                    appWidget.widgetConfigId(), appWidget.appWidgetId(),
+                    appWidget.widgetView(), showOverlay));
+        }
+        mDiffer.submitList(updatedList);
+    }
+
+    private void dismissAllOverlays() {
+        List<WidgetItem> updatedList = mDiffer.getCurrentList().stream()
+                .map(item -> item instanceof WidgetItem.AppWidgetItem appWidget
+                        && appWidget.showRemoveOverlay()
+                        ? new WidgetItem.AppWidgetItem(
+                        appWidget.widgetConfigId(),
+                        appWidget.appWidgetId(),
+                        appWidget.widgetView(),
+                        /* showRemoveOverlay= */ false)
+                        : item)
+                .collect(Collectors.toList());
+
+        mDiffer.submitList(updatedList);
     }
 }
