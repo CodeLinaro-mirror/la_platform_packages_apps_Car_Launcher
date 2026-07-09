@@ -21,8 +21,6 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.Context;
-import android.content.ContextWrapper;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.SizeF;
 import android.view.Gravity;
@@ -42,7 +40,6 @@ import java.util.List;
  */
 public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     private static final String TAG = "CarAppWidgetHostView";
-    private AppWidgetProviderInfo mWidgetInfo = null;
     // Flag to suppress default padding applied by the AppWidgetHostView.
     // This is necessary to prevent the system's default widget padding from overriding
     // our custom layout margins and ensuring precise control over the widget's appearance.
@@ -67,8 +64,6 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
      * @param height The height of the host view.
      */
     public void bind(AppWidgetProviderInfo info, int width, int height) {
-        mWidgetInfo = info;
-
         mWidth = Math.round((info.maxResizeWidth > 0 ? Math.min(width, info.maxResizeWidth) : width)
                 / mScaleFactor);
         mHeight = Math.round((info.maxResizeHeight > 0 ? Math.min(height, info.maxResizeHeight)
@@ -88,31 +83,6 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
         options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, mHeight);
 
         updateAppWidgetSize(options, List.of(new SizeF(mWidth, mHeight)));
-    }
-
-    private Context getRemoteContext() {
-        Context remoteContext;
-        if (mWidgetInfo == null) {
-            remoteContext = getContext();
-        } else {
-            String widgetPackageName = mWidgetInfo.provider.getPackageName();
-            try {
-                remoteContext = getContext().createPackageContext(
-                        widgetPackageName, /* flags= */ 0);
-            } catch (PackageManager.NameNotFoundException e) {
-                remoteContext = getContext();
-            }
-        }
-        return new ContextWrapper(remoteContext) {
-            @Override
-            public Context getApplicationContext() {
-                Context appContext = super.getApplicationContext();
-                if (appContext != null) {
-                    return appContext;
-                }
-                return CarAppWidgetHostView.this.getContext().getApplicationContext();
-            }
-        };
     }
 
     @Override
@@ -137,7 +107,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
                 CarRemoteComposeApplier.applyCarRemoteComposePlayer(remoteViews,
                         info.provider.getPackageName());
             }
-            Context contextToUse = Token.createOemStyledContext(getRemoteContext());
+            Context contextToUse = Token.createOemStyledContext(getContext());
             View view = remoteViews.apply(contextToUse, this);
 
             removeAllViews();
