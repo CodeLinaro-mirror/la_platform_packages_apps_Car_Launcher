@@ -14,8 +14,9 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-<androidx.constraintlayout.widget.ConstraintLayout
+<com.android.car.carlauncher.widgets.host.ControlBarContainer
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/control_bar_area"
     android:layout_width="match_parent"
     android:layout_height="match_parent" >
@@ -25,4 +26,13 @@
         android:layout_height="match_parent"
         android:layout_width="match_parent" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    <include
+        layout="@layout/home_card_overlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="@id/bottom_card"
+        app:layout_constraintBottom_toBottomOf="@id/bottom_card"
+        app:layout_constraintStart_toStartOf="@id/bottom_card"
+        app:layout_constraintEnd_toEndOf="@id/bottom_card" />
+
+</com.android.car.carlauncher.widgets.host.ControlBarContainer>

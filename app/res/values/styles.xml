@@ -302,12 +302,12 @@
         <item name="android:layout_height">@dimen/widget_height</item>
     </style>
 
-    <style name="WidgetRemoveOverlay">
+    <style name="WidgetOverlay">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">0dp</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
-        <item name="android:background">@drawable/widget_remove_overlay_bg</item>
+        <item name="android:background">@drawable/widget_overlay_bg</item>
     </style>
 
     <style name="WidgetOverlayLinearLayout">
@@ -323,22 +323,24 @@
         <item name="android:layout_height">48dp</item>
         <item name="android:layout_gravity">center</item>
         <item name="android:scaleType">center</item>
-        <item name="android:background">@drawable/widget_remove_button_bg</item>
+        <item name="android:background">@drawable/widget_overlay_button_bg</item>
         <item name="android:tint">?attr/oemColorOnSurface</item>
     </style>
 
     <style name="WidgetRemoveButton" parent="WidgetOverlayButton">
         <item name="android:src">@drawable/ic_minus</item>
-        <item name="android:layout_marginTop">16dp</item>
-        <item name="android:layout_marginBottom">16dp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
     </style>
 
     <style name="WidgetMoveNegativeButton" parent="WidgetOverlayButton">
         <item name="android:src">@drawable/ic_arrow_up</item>
+        <item name="android:layout_marginBottom">8dp</item>
     </style>
 
     <style name="WidgetMovePositiveButton" parent="WidgetOverlayButton">
         <item name="android:src">@drawable/ic_arrow_down</item>
+        <item name="android:layout_marginTop">8dp</item>
     </style>
 
 

@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
  * Delegates list diffing and updates to custom {@link WidgetsDiffer}.
  */
 public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-    private static final int TYPE_MEDIA_CARD = 0;
+    private static final int TYPE_HOME_CARD = 0;
     private static final int TYPE_WIDGET = 1;
     private static final int TYPE_ADD_WIDGET_BUTTON = 2;
     public static final String PAYLOAD_TOGGLE_OVERLAY = "PAYLOAD_TOGGLE_OVERLAY";
@@ -48,8 +48,8 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     private WidgetInteractionListener mInteractionListener;
 
-    private final WidgetViewHolder.OverlayStateListener mOverlayStateListener =
-            new WidgetViewHolder.OverlayStateListener() {
+    private final OverlayViewHolder.OverlayStateListener mOverlayStateListener =
+            new OverlayViewHolder.OverlayStateListener() {
                 @Override
                 public void onOverlayActivated(int position) {
                     activateOverlay(position);
@@ -87,25 +87,27 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         String activeOverlayConfigId = mDiffer.getCurrentList().stream()
                 .filter(WidgetItem.AppWidgetItem.class::isInstance)
                 .map(WidgetItem.AppWidgetItem.class::cast)
-                .filter(WidgetItem.AppWidgetItem::showRemoveOverlay)
+                .filter(WidgetItem.AppWidgetItem::showOverlay)
                 .map(WidgetItem.AppWidgetItem::widgetConfigId)
                 .findFirst()
                 .orElse(null);
 
-        if (activeOverlayConfigId == null) {
+        boolean isHomeCardOverlayActive = mDiffer.getCurrentList().stream()
+                .filter(WidgetItem.HomeCardItem.class::isInstance)
+                .map(WidgetItem.HomeCardItem.class::cast)
+                .anyMatch(WidgetItem.HomeCardItem::showOverlay);
+
+        if (activeOverlayConfigId == null && !isHomeCardOverlayActive) {
             mDiffer.submitList(newItems);
             return;
         }
 
         List<WidgetItem> listWithOverlay = newItems.stream().map(item -> {
-            if (item instanceof WidgetItem.AppWidgetItem appWidget
-                    && appWidget.widgetConfigId().equals(activeOverlayConfigId)) {
-                return new WidgetItem.AppWidgetItem(
-                        appWidget.widgetConfigId(),
-                        appWidget.appWidgetId(),
-                        appWidget.widgetView(),
-                        /* showRemoveOverlay= */ true
-                );
+            if ((item instanceof WidgetItem.AppWidgetItem appWidget
+                    && appWidget.widgetConfigId().equals(activeOverlayConfigId))
+                    || (item instanceof WidgetItem.HomeCardItem
+                    && isHomeCardOverlayActive)) {
+                return item.withOverlay(true);
             }
             return item;
         }).collect(Collectors.toList());
@@ -122,8 +124,8 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     @Override
     public int getItemViewType(int position) {
         WidgetItem item = mDiffer.getCurrentList().get(position);
-        if (item instanceof WidgetItem.MediaCardItem) {
-            return TYPE_MEDIA_CARD;
+        if (item instanceof WidgetItem.HomeCardItem) {
+            return TYPE_HOME_CARD;
         } else if (item instanceof WidgetItem.AddWidgetButtonItem) {
             return TYPE_ADD_WIDGET_BUTTON;
         } else if (item instanceof WidgetItem.AppWidgetItem) {
@@ -136,9 +138,9 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-        if (viewType == TYPE_MEDIA_CARD) {
+        if (viewType == TYPE_HOME_CARD) {
             View view = inflater.inflate(R.layout.control_bar_container, parent, false);
-            return new MediaCardViewHolder(view);
+            return new HomeCardViewHolder(view);
         } else if (viewType == TYPE_ADD_WIDGET_BUTTON) {
             View view = inflater.inflate(R.layout.widget_add_button_item, parent, false);
             return new AddWidgetViewHolder(view);
@@ -151,9 +153,16 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         WidgetItem item = mDiffer.getCurrentList().get(position);
+        if (holder instanceof HomeCardViewHolder homeCardHolder
+                && item instanceof WidgetItem.HomeCardItem homeItem) {
+            homeCardHolder.bind(homeItem, homeItem.showOverlay(),
+                    mInteractionListener, mOverlayStateListener);
+            return;
+        }
+
         if (holder instanceof WidgetViewHolder widgetHolder
                 && item instanceof WidgetItem.AppWidgetItem appWidget) {
-            widgetHolder.bind(appWidget, appWidget.showRemoveOverlay(), mInteractionListener,
+            widgetHolder.bind(appWidget, appWidget.showOverlay(), mInteractionListener,
                     mOverlayStateListener);
             return;
         }
@@ -169,11 +178,16 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         boolean payloadChangeApplied = false;
         WidgetItem item = mDiffer.getCurrentList().get(position);
         for (Object payload : payloads) {
-            if (payload.equals(PAYLOAD_TOGGLE_OVERLAY)
-                    && holder instanceof WidgetViewHolder widgetHolder
-                    && item instanceof WidgetItem.AppWidgetItem appWidget) {
-                payloadChangeApplied = true;
-                widgetHolder.setShowRemoveOverlay(appWidget.showRemoveOverlay());
+            if (payload.equals(PAYLOAD_TOGGLE_OVERLAY)) {
+                if (holder instanceof HomeCardViewHolder homeCardHolder
+                        && item instanceof WidgetItem.HomeCardItem homeItem) {
+                    payloadChangeApplied = true;
+                    homeCardHolder.setShowOverlay(homeItem.showOverlay());
+                } else if (holder instanceof WidgetViewHolder widgetHolder
+                        && item instanceof WidgetItem.AppWidgetItem appWidget) {
+                    payloadChangeApplied = true;
+                    widgetHolder.setShowOverlay(appWidget.showOverlay());
+                }
             }
         }
 
@@ -187,26 +201,26 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     @Override
     public void onViewAttachedToWindow(@NonNull RecyclerView.ViewHolder holder) {
         super.onViewAttachedToWindow(holder);
-        if (!(holder instanceof MediaCardViewHolder)) {
+        if (!(holder instanceof HomeCardViewHolder)) {
             return;
         }
-        MediaCardViewHolder mediaHolder = (MediaCardViewHolder) holder;
-        if (mediaHolder.isInitialized()) {
+        HomeCardViewHolder homeCardHolder = (HomeCardViewHolder) holder;
+        if (homeCardHolder.isInitialized()) {
             return;
         }
-        mediaHolder.setInitialized(true);
-        ViewGroup container = mediaHolder.itemView.findViewById(R.id.control_bar_area);
+        homeCardHolder.setInitialized(true);
+        ViewGroup container = homeCardHolder.itemView.findViewById(R.id.control_bar_area);
         mHomeCardManager.bindContainer(container);
     }
 
     @Override
     public void onViewDetachedFromWindow(@NonNull RecyclerView.ViewHolder holder) {
         super.onViewDetachedFromWindow(holder);
-        if (!(holder instanceof MediaCardViewHolder)) {
+        if (!(holder instanceof HomeCardViewHolder)) {
             return;
         }
-        MediaCardViewHolder mediaHolder = (MediaCardViewHolder) holder;
-        mediaHolder.setInitialized(false);
+        HomeCardViewHolder homeCardHolder = (HomeCardViewHolder) holder;
+        homeCardHolder.setInitialized(false);
         mHomeCardManager.unbindContainer();
     }
 
@@ -219,29 +233,15 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         List<WidgetItem> updatedList = new ArrayList<>(currentList.size());
         for (int i = 0; i < currentList.size(); i++) {
             WidgetItem item = currentList.get(i);
-            if (!(item instanceof WidgetItem.AppWidgetItem appWidget)) {
-                updatedList.add(item);
-                continue;
-            }
-
             boolean showOverlay = (i == targetPosition);
-            updatedList.add(new WidgetItem.AppWidgetItem(
-                    appWidget.widgetConfigId(), appWidget.appWidgetId(),
-                    appWidget.widgetView(), showOverlay));
+            updatedList.add(item.withOverlay(showOverlay));
         }
         mDiffer.submitList(updatedList);
     }
 
     private void dismissAllOverlays() {
         List<WidgetItem> updatedList = mDiffer.getCurrentList().stream()
-                .map(item -> item instanceof WidgetItem.AppWidgetItem appWidget
-                        && appWidget.showRemoveOverlay()
-                        ? new WidgetItem.AppWidgetItem(
-                        appWidget.widgetConfigId(),
-                        appWidget.appWidgetId(),
-                        appWidget.widgetView(),
-                        /* showRemoveOverlay= */ false)
-                        : item)
+                .map(item -> item.withOverlay(false))
                 .collect(Collectors.toList());
 
         mDiffer.submitList(updatedList);

@@ -139,7 +139,7 @@ public class WidgetHostActivity extends AppCompatActivity {
                     Context.RECEIVER_NOT_EXPORTED);
             mRequestPinFlowHandler.register();
         } else {
-            mAdapter.setItems(List.of(new WidgetItem.MediaCardItem()));
+            mAdapter.setItems(List.of(new WidgetItem.HomeCardItem()));
         }
     }
 
