@@ -31,6 +31,9 @@ import androidx.annotation.Nullable;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -79,7 +82,6 @@ public class WidgetTrampolineActivityTest {
     @Test
     public void testLaunch_missingExtras_finishesImmediately() {
         Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         try (ActivityScenario<WidgetTrampolineActivity> scenario =
                      ActivityScenario.launch(intent)) {
@@ -99,10 +101,11 @@ public class WidgetTrampolineActivityTest {
         Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_TARGET_INTENT, targetIntent);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER, mMockReceiver);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.putExtra(WidgetTrampolineActivity.EXTRA_SKIP_HOME, true);
 
-        try (ActivityScenario<WidgetTrampolineActivity> scenario =
-                     ActivityScenario.launchActivityForResult(intent)) {
+        try (LifecycleWatcher watcher = new LifecycleWatcher();
+                ActivityScenario<WidgetTrampolineActivity> scenario =
+                        ActivityScenario.launchActivityForResult(intent)) {
             // Verify STATUS_STARTED was received
             boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
             assertThat(startedTriggered).isTrue();
@@ -123,6 +126,7 @@ public class WidgetTrampolineActivityTest {
             assertThat(returnedWidgetId).isEqualTo(100);
 
             scenario.getResult();
+            assertThat(watcher.waitForDestroy(5, TimeUnit.SECONDS)).isTrue();
         }
     }
 
@@ -135,10 +139,11 @@ public class WidgetTrampolineActivityTest {
         Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_TARGET_INTENT, targetIntent);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER, mMockReceiver);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.putExtra(WidgetTrampolineActivity.EXTRA_SKIP_HOME, true);
 
-        try (ActivityScenario<WidgetTrampolineActivity> scenario =
-                     ActivityScenario.launchActivityForResult(intent)) {
+        try (LifecycleWatcher watcher = new LifecycleWatcher();
+                ActivityScenario<WidgetTrampolineActivity> scenario =
+                        ActivityScenario.launchActivityForResult(intent)) {
             // Verify STATUS_STARTED was received
             boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
             assertThat(startedTriggered).isTrue();
@@ -151,6 +156,30 @@ public class WidgetTrampolineActivityTest {
             assertThat(mFinalResultCode).isEqualTo(Activity.RESULT_CANCELED);
 
             scenario.getResult();
+            assertThat(watcher.waitForDestroy(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private static class LifecycleWatcher implements AutoCloseable {
+        private final CountDownLatch mLatch = new CountDownLatch(1);
+        private final ActivityLifecycleCallback mCallback = (activity, stage) -> {
+            if (activity instanceof WidgetTrampolineActivity && stage == Stage.DESTROYED) {
+                mLatch.countDown();
+            }
+        };
+
+        LifecycleWatcher() {
+            ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(mCallback);
+        }
+
+        public boolean waitForDestroy(long timeout, TimeUnit unit) throws InterruptedException {
+            return mLatch.await(timeout, unit);
+        }
+
+        @Override
+        public void close() {
+            ActivityLifecycleMonitorRegistry.getInstance()
+                    .removeLifecycleCallback(mCallback);
         }
     }
 
