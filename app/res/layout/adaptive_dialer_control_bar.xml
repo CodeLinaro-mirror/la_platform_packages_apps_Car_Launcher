@@ -20,15 +20,15 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/control_bar_background"
-    android:padding="@dimen/control_bar_dialer_padding">
+    android:padding="@dimen/control_bar_dialer_margin">
 
     <!-- Profile Picture / Contact Avatar -->
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/profile_avatar"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="@dimen/control_bar_dialer_avatar_margin_top"
-        android:layout_marginStart="@dimen/control_bar_dialer_avatar_margin_start"
+        android:layout_marginTop="@dimen/control_bar_dialer_margin"
+        android:layout_marginStart="@dimen/control_bar_dialer_margin"
         android:scaleType="centerCrop"
         android:visibility="visible"
         app:shapeAppearanceOverlay="@style/ProfileAvatarOverlayCircular"
@@ -44,9 +44,9 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:layout_marginTop="@dimen/control_bar_dialer_text_margin_top"
-        android:layout_marginStart="@dimen/control_bar_dialer_text_margin_start"
-        app:layout_goneMarginTop="@dimen/control_bar_dialer_gone_margin_top"
+        android:layout_marginTop="@dimen/control_bar_dialer_margin"
+        android:layout_marginStart="@dimen/control_bar_dialer_margin"
+        app:layout_goneMarginTop="@dimen/control_bar_dialer_margin"
         app:layout_constraintTop_toBottomOf="@id/profile_avatar"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toStartOf="@id/app_icon">
@@ -83,10 +83,10 @@
     <ImageView
         android:id="@+id/app_icon"
         android:contentDescription="@null"
-        android:layout_width="@dimen/control_bar_dialer_app_icon_size"
-        android:layout_height="@dimen/control_bar_dialer_app_icon_size"
-        android:layout_marginTop="@dimen/control_bar_dialer_app_icon_margin_top"
-        android:layout_marginEnd="@dimen/control_bar_dialer_app_icon_margin_end"
+        android:layout_width="@dimen/control_bar_app_icon_size"
+        android:layout_height="@dimen/control_bar_app_icon_size"
+        android:layout_marginTop="@dimen/control_bar_dialer_margin"
+        android:layout_marginEnd="@dimen/control_bar_dialer_margin"
         android:scaleType="fitCenter"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
@@ -95,7 +95,7 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/buttons_container"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/control_bar_dialer_buttons_height"
+        android:layout_height="@dimen/control_bar_dialer_button_size"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
@@ -105,7 +105,7 @@
             android:id="@+id/button_hang_up"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/control_bar_dialer_button_margin_end"
+            android:layout_marginEnd="@dimen/control_bar_dialer_margin"
             android:background="@drawable/bg_call_end"
             android:src="@drawable/ic_call_end"
             android:scaleType="center"
@@ -116,9 +116,9 @@
         <!-- Mute Button (fixed circle) -->
         <ImageButton
             android:id="@+id/button_mute"
-            android:layout_width="@dimen/control_bar_dialer_button_width"
+            android:layout_width="@dimen/control_bar_dialer_button_size"
             android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/control_bar_dialer_button_margin_end"
+            android:layout_marginEnd="@dimen/control_bar_dialer_margin"
             android:background="@drawable/bg_dialer_button"
             android:src="@drawable/ic_mic_on"
             android:scaleType="center"
@@ -128,7 +128,7 @@
         <!-- Dialpad Button (fixed circle) -->
         <ImageButton
             android:id="@+id/button_dialpad"
-            android:layout_width="@dimen/control_bar_dialer_button_width"
+            android:layout_width="@dimen/control_bar_dialer_button_size"
             android:layout_height="match_parent"
             android:background="@drawable/bg_dialer_button"
             android:src="@drawable/ic_dialpad"

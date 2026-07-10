@@ -39,6 +39,7 @@ class AdaptiveControlBar @JvmOverloads constructor(
     init {
         // Apply standard background
         setBackgroundResource(R.drawable.control_bar_background)
+        clipToOutline = true
 
         mediaView = AdaptiveMediaControlBarView(context).apply {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)

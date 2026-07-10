@@ -102,6 +102,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:max="1200"
+                    android:progressBackgroundTint="?oemColorSurfaceContainerHighest"
+                    android:progressTint="?oemColorPrimary"
+                    android:thumbTint="?oemColorPrimary"
                     android:progress="360" />
             </LinearLayout>
 
@@ -126,6 +129,9 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:max="800"
+                    android:progressBackgroundTint="?oemColorSurfaceContainerHighest"
+                    android:progressTint="?oemColorPrimary"
+                    android:thumbTint="?oemColorPrimary"
                     android:progress="480" />
             </LinearLayout>
 

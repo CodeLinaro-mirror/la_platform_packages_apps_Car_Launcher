@@ -20,15 +20,17 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Bundle
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
+import androidx.media3.session.CommandButton
 import com.android.car.carlauncher.InstantTaskExecutorRule
 import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.playback.PlaybackViewModel.PlaybackController
 import com.android.car.media.common.source.MediaSource
-import com.android.car.media.common.source.MediaSourceViewModel
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +43,7 @@ import org.mockito.Mockito.`when`
 import org.mockito.MockitoAnnotations
 
 @RunWith(JUnit4::class)
-class ReactiveMediaViewModelTest {
+class MediaViewModelTest {
 
     @get:Rule
     var rule: TestRule = InstantTaskExecutorRule()
@@ -51,9 +53,6 @@ class ReactiveMediaViewModelTest {
 
     @Mock
     private lateinit var playbackViewModel: PlaybackViewModel
-
-    @Mock
-    private lateinit var mediaSourceViewModel: MediaSourceViewModel
 
     @Mock
     private lateinit var playbackController: PlaybackController
@@ -73,7 +72,7 @@ class ReactiveMediaViewModelTest {
     private val progressLiveData = MutableLiveData<PlaybackProgress?>()
     private val primarySourceLiveData = MutableLiveData<MediaSource?>()
 
-    private lateinit var viewModel: ReactiveMediaViewModel
+    private lateinit var viewModel: MediaViewModel
 
     @Before
     fun setUp() {
@@ -83,9 +82,9 @@ class ReactiveMediaViewModelTest {
         `when`(playbackViewModel.playbackStateWrapper).thenReturn(playbackStateLiveData)
         `when`(playbackViewModel.playbackController).thenReturn(playbackControllerLiveData)
         `when`(playbackViewModel.progress).thenReturn(progressLiveData)
-        `when`(mediaSourceViewModel.primaryMediaSource).thenReturn(primarySourceLiveData)
+        `when`(playbackViewModel.mediaSource).thenReturn(primarySourceLiveData)
 
-        viewModel = ReactiveMediaViewModel(application, playbackViewModel, mediaSourceViewModel)
+        viewModel = MediaViewModel(application, playbackViewModel)
     }
 
     @Test
@@ -182,10 +181,113 @@ class ReactiveMediaViewModelTest {
         verify(playbackController).seekTo(50000L)
     }
 
+    @Test
+    fun testMediaUiState_customActionsFilteredAndLimited() {
+        val observer = mockObserver<MediaUiState>()
+        viewModel.mediaUiStateLiveData.observeForever(observer)
+
+        val actions = mutableListOf<PlaybackViewModel.RawCustomPlaybackAction>()
+
+        // Add a standard action to be filtered
+        val playExtras = org.mockito.Mockito.mock(Bundle::class.java)
+        `when`(
+            playExtras.getInt("androidx.media.utils.extras.CUSTOM_ACTION_ICON", 0)
+        ).thenReturn(CommandButton.ICON_PLAY)
+        val playAction = PlaybackViewModel.RawCustomPlaybackAction(
+            CommandButton.ICON_PLAY,
+            "package",
+            "action_play",
+            playExtras
+        )
+        actions.add(playAction)
+
+        // Add 10 valid custom actions (only 9 should be kept)
+        for (i in 0 until 10) {
+            val validExtras = org.mockito.Mockito.mock(Bundle::class.java)
+            `when`(
+                validExtras.getInt("androidx.media.utils.extras.CUSTOM_ACTION_ICON", 0)
+            ).thenReturn(100 + i)
+            val validAction = PlaybackViewModel.RawCustomPlaybackAction(
+                100 + i,
+                "package",
+                "action_$i",
+                validExtras
+            )
+            actions.add(validAction)
+        }
+
+        val state = mockPlaybackState(customActions = actions)
+        playbackStateLiveData.value = state
+
+        val uiState = viewModel.mediaUiStateLiveData.value
+        assertEquals(9, uiState?.customActions?.size)
+    }
+
+    @Test
+    fun testDoCustomAction_executesAction() {
+        playbackControllerLiveData.value = playbackController
+        val extras = org.mockito.Mockito.mock(Bundle::class.java)
+        val actionName = "com.test.ACTION"
+        val action = PlaybackViewModel.RawCustomPlaybackAction(
+            123,
+            "package",
+            actionName,
+            extras
+        )
+
+        viewModel.doCustomAction(action)
+
+        verify(playbackController).doCustomAction(actionName, extras)
+    }
+
     // Helper functions
     private fun <T> mockObserver(): Observer<T> {
         @Suppress("UNCHECKED_CAST")
         return org.mockito.Mockito.mock(Observer::class.java) as Observer<T>
+    }
+
+    @Test
+    fun testOpenMediaApp_launchesCurrentSource() {
+        viewModel.mediaUiStateLiveData.observeForever(mockObserver())
+        val ytmSource = org.mockito.Mockito.mock(MediaSource::class.java)
+        `when`(ytmSource.packageName).thenReturn("com.google.android.apps.youtube.music")
+
+        // Simulate YTM playing
+        primarySourceLiveData.value = ytmSource
+        metadataLiveData.value = mockMetadata("Song", "Artist")
+
+        viewModel.openMediaApp(context)
+
+        verify(ytmSource).launchActivity(
+            org.mockito.ArgumentMatchers.eq(context),
+            org.mockito.ArgumentMatchers.any()
+        )
+    }
+
+    @Test
+    fun testOpenMediaApp_ignoresNewSourceIfMetadataNotUpdated() {
+        viewModel.mediaUiStateLiveData.observeForever(mockObserver())
+        val ytmSource = org.mockito.Mockito.mock(MediaSource::class.java)
+        `when`(ytmSource.packageName).thenReturn("com.google.android.apps.youtube.music")
+
+        val spotifySource = org.mockito.Mockito.mock(MediaSource::class.java)
+        `when`(spotifySource.packageName).thenReturn("com.spotify.music")
+
+        // 1. Simulate YTM playing
+        primarySourceLiveData.value = ytmSource
+        metadataLiveData.value = mockMetadata("Song", "Artist")
+
+        // 2. Simulate opening Spotify (mediaSource updates, but metadata does NOT)
+        primarySourceLiveData.value = spotifySource
+
+        // 3. Click control bar
+        viewModel.openMediaApp(context)
+
+        // It should STILL launch YTM because metadata hasn't updated to Spotify!
+        verify(ytmSource).launchActivity(
+            org.mockito.ArgumentMatchers.eq(context),
+            org.mockito.ArgumentMatchers.any()
+        )
     }
 
     private fun mockMetadata(title: String, subtitle: String): MediaItemMetadata {
@@ -199,13 +301,15 @@ class ReactiveMediaViewModelTest {
         isPlaying: Boolean = false,
         isSkipNextEnabled: Boolean = false,
         isSkipPreviousEnabled: Boolean = false,
-        errorMessage: String? = null
+        errorMessage: String? = null,
+        customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList()
     ): PlaybackViewModel.PlaybackStateWrapper {
         val state = org.mockito.Mockito.mock(PlaybackViewModel.PlaybackStateWrapper::class.java)
         `when`(state.isPlaying).thenReturn(isPlaying)
         `when`(state.isSkipNextEnabled).thenReturn(isSkipNextEnabled)
         `when`(state.isSkipPreviousEnabled).thenReturn(isSkipPreviousEnabled)
         `when`(state.errorMessage).thenReturn(errorMessage)
+        `when`(state.customActions).thenReturn(customActions)
         return state
     }
 

@@ -18,6 +18,8 @@
     <string name="app_title">Car Launcher</string>
 
     <string name="default_media_song_title"></string>
+    <string name="flexible_control_bar_default_song_title">Ready to play</string>
+    <string name="flexible_control_bar_default_song_subtitle">Start playing music or podcasts</string>
 
     <string name="tap_for_more_info_text">Tap card for more info</string>
     <string name="tap_to_launch_text">Tap card to launch</string>
