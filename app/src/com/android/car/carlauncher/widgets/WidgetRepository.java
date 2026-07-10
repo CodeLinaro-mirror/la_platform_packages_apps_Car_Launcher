@@ -51,9 +51,11 @@ public class WidgetRepository {
 
     private static final String PREF_FILE_NAME = "widget_repository_prefs";
     private static final String KEY_WIDGETS = "persisted_widgets";
+    private static final String KEY_HOME_CARD_INDEX = "home_card_index";
     private static final String WIDGET_DELIMITER = "\n";
     private static final String FIELD_DELIMITER = ";";
     private static final long DEBOUNCE_SAVE_DELAY_MS = 300;
+    private static final int DEFAULT_HOME_CARD_INDEX = 0;
 
     private final Context mContext;
     private final SharedPreferences mPrefs;
@@ -63,12 +65,15 @@ public class WidgetRepository {
     private final ScheduledExecutorService mSaveExecutor =
             Executors.newSingleThreadScheduledExecutor();
     private ScheduledFuture<?> mPendingSaveFuture;
+    private ScheduledFuture<?> mPendingHomeCardSaveFuture;
+    private int mHomeCardIndex;
 
     private WidgetRepository(@NonNull Context context) {
         mContext = context.getApplicationContext();
         Context deContext = mContext.createDeviceProtectedStorageContext();
         mPrefs = deContext.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE);
         loadWidgetsFromStorage();
+        mHomeCardIndex = mPrefs.getInt(KEY_HOME_CARD_INDEX, DEFAULT_HOME_CARD_INDEX);
     }
 
     /**
@@ -82,10 +87,37 @@ public class WidgetRepository {
     }
 
     /**
+     * Gets the list of active widget configurations.
+     */
+    @NonNull
+    public synchronized List<WidgetConfiguration> getWidgets() {
+        return new ArrayList<>(mWidgetIdToConfigMap.values());
+    }
+
+    /**
      * Gets the LiveData holding the list of active widget configurations.
      */
-    public LiveData<List<WidgetConfiguration>> getWidgets() {
+    @NonNull
+    public LiveData<List<WidgetConfiguration>> getWidgetsLiveData() {
         return mWidgets;
+    }
+
+    /**
+     * Gets the persisted index of the Home Card in the widget layout list.
+     */
+    public synchronized int getHomeCardIndex() {
+        return mHomeCardIndex;
+    }
+
+    /**
+     * Updates and persists the index of the Home Card.
+     */
+    public synchronized void setHomeCardIndex(int index) {
+        if (mHomeCardIndex == index) {
+            return;
+        }
+        mHomeCardIndex = index;
+        scheduleSaveHomeCardIndex();
     }
 
     /**
@@ -240,6 +272,24 @@ public class WidgetRepository {
         mPendingSaveFuture = null;
     }
 
+    private synchronized void scheduleSaveHomeCardIndex() {
+        cancelPendingHomeCardSave();
+        mPendingHomeCardSaveFuture = mSaveExecutor.schedule(
+                this::saveHomeCardIndexToStorage, DEBOUNCE_SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void cancelPendingHomeCardSave() {
+        if (mPendingHomeCardSaveFuture == null || mPendingHomeCardSaveFuture.isDone()) {
+            return;
+        }
+        mPendingHomeCardSaveFuture.cancel(/* mayInterruptIfRunning= */ false);
+        mPendingHomeCardSaveFuture = null;
+    }
+
+    private synchronized void saveHomeCardIndexToStorage() {
+        mPrefs.edit().putInt(KEY_HOME_CARD_INDEX, mHomeCardIndex).apply();
+    }
+
     /**
      * Resets the singleton instance. Used for testing.
      */
@@ -247,12 +297,13 @@ public class WidgetRepository {
     public static synchronized void resetInstance() {
         if (sInstance != null) {
             sInstance.cancelPendingSave();
+            sInstance.cancelPendingHomeCardSave();
             sInstance.mSaveExecutor.shutdownNow();
             sInstance = null;
         }
     }
 
-    private void setWidgetsValue(List<WidgetConfiguration> value) {
+    private void setWidgetsValue(@NonNull List<WidgetConfiguration> value) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             mWidgets.setValue(value);
         } else {

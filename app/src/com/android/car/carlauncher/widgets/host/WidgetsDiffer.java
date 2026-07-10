@@ -34,8 +34,8 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                 @Override
                 public boolean areItemsTheSame(@NonNull WidgetItem oldItem,
                         @NonNull WidgetItem newItem) {
-                    if (oldItem instanceof WidgetItem.MediaCardItem
-                            && newItem instanceof WidgetItem.MediaCardItem) {
+                    if (oldItem instanceof WidgetItem.HomeCardItem
+                            && newItem instanceof WidgetItem.HomeCardItem) {
                         return true;
                     }
                     if (oldItem instanceof WidgetItem.AddWidgetButtonItem
@@ -54,9 +54,9 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                 @Override
                 public boolean areContentsTheSame(@NonNull WidgetItem oldItem,
                         @NonNull WidgetItem newItem) {
-                    if (oldItem instanceof WidgetItem.MediaCardItem
-                            && newItem instanceof WidgetItem.MediaCardItem) {
-                        return true;
+                    if (oldItem instanceof WidgetItem.HomeCardItem oldHome
+                            && newItem instanceof WidgetItem.HomeCardItem newHome) {
+                        return oldHome.showOverlay() == newHome.showOverlay();
                     }
                     if (oldItem instanceof WidgetItem.AddWidgetButtonItem
                             && newItem instanceof WidgetItem.AddWidgetButtonItem) {
@@ -65,7 +65,7 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                     if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
                             && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
                         return Objects.equals(oldWidget.widgetView(), newWidget.widgetView())
-                                && oldWidget.showRemoveOverlay() == newWidget.showRemoveOverlay();
+                                && oldWidget.showOverlay() == newWidget.showOverlay();
                     }
                     return false;
                 }
@@ -76,10 +76,16 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
                     if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
                             && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
                         boolean overlayChanged =
-                                oldWidget.showRemoveOverlay() != newWidget.showRemoveOverlay();
+                                oldWidget.showOverlay() != newWidget.showOverlay();
                         boolean sameWidgetView =
                                 Objects.equals(oldWidget.widgetView(), newWidget.widgetView());
                         if (overlayChanged && sameWidgetView) {
+                            return WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY;
+                        }
+                    }
+                    if (oldItem instanceof WidgetItem.HomeCardItem oldHome
+                            && newItem instanceof WidgetItem.HomeCardItem newHome) {
+                        if (oldHome.showOverlay() != newHome.showOverlay()) {
                             return WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY;
                         }
                     }

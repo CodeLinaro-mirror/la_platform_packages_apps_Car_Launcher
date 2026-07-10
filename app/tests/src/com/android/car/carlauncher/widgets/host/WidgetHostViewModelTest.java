@@ -76,7 +76,9 @@ public class WidgetHostViewModelTest {
         mApplication = ApplicationProvider.getApplicationContext();
         mMockRepository = mock(WidgetRepository.class);
         mMockWidgetsLiveData = new MutableLiveData<>(FAKE_WIDGETS);
-        when(mMockRepository.getWidgets()).thenReturn(mMockWidgetsLiveData);
+        when(mMockRepository.getWidgetsLiveData()).thenReturn(mMockWidgetsLiveData);
+        when(mMockRepository.getWidgets()).thenAnswer(
+                invocation -> mMockWidgetsLiveData.getValue());
 
         doReturn(mMockRepository)
                 .when(() -> WidgetRepository.getInstance(any()));

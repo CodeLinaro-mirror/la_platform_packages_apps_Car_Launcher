@@ -23,16 +23,21 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.os.SystemClock;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -52,6 +57,8 @@ import org.mockito.MockitoAnnotations;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public final class WidgetHostAdapterTest {
@@ -82,22 +89,22 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testSetItems_delegatesToDiffer() {
-        List<WidgetItem> list = List.of(new WidgetItem.MediaCardItem());
+        List<WidgetItem> list = List.of(new WidgetItem.HomeCardItem());
         mAdapter.setItems(list);
         verify(mMockDiffer).submitList(list);
     }
 
     @Test
     public void testGetItemCount_andItemViewTypes() {
-        WidgetItem mediaCard = new WidgetItem.MediaCardItem();
+        WidgetItem homeCard = new WidgetItem.HomeCardItem();
         WidgetItem widget1 = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
         WidgetItem widget2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
 
-        List<WidgetItem> list = Arrays.asList(mediaCard, widget1, widget2);
+        List<WidgetItem> list = Arrays.asList(homeCard, widget1, widget2);
         when(mMockDiffer.getCurrentList()).thenReturn(list);
 
         assertEquals(3, mAdapter.getItemCount());
-        assertEquals(0, mAdapter.getItemViewType(0)); // TYPE_MEDIA_CARD
+        assertEquals(0, mAdapter.getItemViewType(0)); // TYPE_HOME_CARD
         assertEquals(1, mAdapter.getItemViewType(1)); // TYPE_WIDGET
         assertEquals(1, mAdapter.getItemViewType(2)); // TYPE_WIDGET
     }
@@ -106,10 +113,10 @@ public final class WidgetHostAdapterTest {
     public void testOnCreateViewHolder_inflatesCorrectLayouts() {
         FrameLayout parent = new FrameLayout(mContext);
 
-        // Verify Media Card ViewHolder inflation
-        RecyclerView.ViewHolder mediaHolder = mAdapter.onCreateViewHolder(parent, 0);
-        assertTrue(mediaHolder instanceof MediaCardViewHolder);
-        assertNotNull(mediaHolder.itemView.findViewById(R.id.control_bar_area));
+        // Verify Home Card ViewHolder inflation
+        RecyclerView.ViewHolder homeHolder = mAdapter.onCreateViewHolder(parent, 0);
+        assertTrue(homeHolder instanceof HomeCardViewHolder);
+        assertNotNull(homeHolder.itemView.findViewById(R.id.control_bar_area));
 
         // Verify Widget ViewHolder inflation
         RecyclerView.ViewHolder widgetHolder = mAdapter.onCreateViewHolder(parent, 1);
@@ -143,7 +150,7 @@ public final class WidgetHostAdapterTest {
         View.inflate(mContext, R.layout.control_bar_container, itemView);
         ViewGroup container = itemView.findViewById(R.id.control_bar_area);
 
-        MediaCardViewHolder holder = new MediaCardViewHolder(container);
+        HomeCardViewHolder holder = new HomeCardViewHolder(container);
         assertFalse(holder.isInitialized());
 
         mAdapter.onViewAttachedToWindow(holder);
@@ -153,7 +160,7 @@ public final class WidgetHostAdapterTest {
     }
 
     @Test
-    public void testOnViewAttachedToWindow_ignoresNonMediaCardViewHolders() {
+    public void testOnViewAttachedToWindow_ignoresNonHomeCardViewHolders() {
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.widget_container_item, null, false);
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
@@ -169,7 +176,7 @@ public final class WidgetHostAdapterTest {
         View.inflate(mContext, R.layout.control_bar_container, itemView);
         ViewGroup container = itemView.findViewById(R.id.control_bar_area);
 
-        MediaCardViewHolder holder = new MediaCardViewHolder(container);
+        HomeCardViewHolder holder = new HomeCardViewHolder(container);
         holder.setInitialized(true);
 
         mAdapter.onViewDetachedFromWindow(holder);
@@ -179,7 +186,7 @@ public final class WidgetHostAdapterTest {
     }
 
     @Test
-    public void testOnViewDetachedFromWindow_ignoresNonMediaCardViewHolders() {
+    public void testOnViewDetachedFromWindow_ignoresNonHomeCardViewHolders() {
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.widget_container_item, null, false);
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
@@ -245,7 +252,190 @@ public final class WidgetHostAdapterTest {
         verify(mMockDiffer).submitList(argThat(list ->
                 list.size() == 1
                         && list.get(0) instanceof WidgetItem.AppWidgetItem appWidget
-                        && appWidget.showRemoveOverlay()
+                        && appWidget.showOverlay()
         ));
+    }
+
+    @Test
+    public void testSetItems_preservesHomeCardOverlayState() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // Active overlay
+        WidgetItem widget = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
+        List<WidgetItem> currentList = Arrays.asList(homeCard, widget);
+        when(mMockDiffer.getCurrentList()).thenReturn(currentList);
+
+        // New list from controller (without overlay state)
+        WidgetItem newHomeCard = new WidgetItem.HomeCardItem(false);
+        WidgetItem newWidget = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
+        List<WidgetItem> newList = Arrays.asList(newHomeCard, newWidget);
+
+        mAdapter.setItems(newList);
+
+        // Verify that the list submitted to differ has HomeCard overlay active
+        verify(mMockDiffer).submitList(argThat(list ->
+                list.size() == 2
+                        && list.get(0) instanceof WidgetItem.HomeCardItem hc
+                        && hc.showOverlay()
+                        && list.get(1) instanceof WidgetItem.AppWidgetItem appWidget
+                        && !appWidget.showOverlay()
+        ));
+    }
+
+    @Test
+    public void testOnBindViewHolder_bindsHomeCardViewHolder_listeners() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // showOverlay = true
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+
+        View itemView = LayoutInflater.from(mContext)
+                .inflate(R.layout.control_bar_container, null, false);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+
+        mAdapter.onBindViewHolder(holder, 0);
+
+        // Verify overlay is visible
+        View overlay = itemView.findViewById(R.id.widget_overlay);
+        assertEquals(View.VISIBLE, overlay.getVisibility());
+
+        // Perform click on move buttons
+        View moveNeg = itemView.findViewById(R.id.widget_move_negative_button);
+        View movePos = itemView.findViewById(R.id.widget_move_positive_button);
+
+        assertNotNull(moveNeg);
+        assertNotNull(movePos);
+
+        moveNeg.performClick();
+        verify(mMockInteractionListener).onMoveHomeCardClicked(-1);
+
+        movePos.performClick();
+        verify(mMockInteractionListener).onMoveHomeCardClicked(1);
+    }
+
+    @Test
+    public void testHomeCardLongClick_submitsUpdatedListToDiffer() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(false);
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+
+        // Mock HomeCardManager to add a dummy child when binding
+        View dummyChild = new View(mContext);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            ViewGroup container = invocation.getArgument(0);
+            container.addView(dummyChild);
+            return null;
+        }).when(mMockHomeCardManager).bindContainer(any());
+
+        RecyclerView recyclerView = new RecyclerView(mContext);
+        recyclerView.setLayoutManager(new LinearLayoutManager(mContext));
+        recyclerView.setAdapter(mAdapter);
+
+        // Force layout to bind and attach
+        recyclerView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        recyclerView.layout(0, 0, 1000, 1000);
+
+        // Get the inflated view (ControlBarContainer)
+        View itemView = recyclerView.getChildAt(0);
+        assertNotNull(itemView);
+
+        // Dispatch ACTION_DOWN to the itemView
+        long downTime = SystemClock.uptimeMillis();
+        MotionEvent downEvent = MotionEvent.obtain(downTime, downTime,
+                MotionEvent.ACTION_DOWN, 100, 100, 0);
+        itemView.dispatchTouchEvent(downEvent);
+
+        // Verify updated list (with showOverlay=true for HomeCard) was submitted to differ
+        verify(mMockDiffer, timeout(1000)).submitList(argThat(list ->
+                list.size() == 1
+                        && list.get(0) instanceof WidgetItem.HomeCardItem hc
+                        && hc.showOverlay()
+        ));
+    }
+
+    @Test
+    public void testHomeCardLongClick_withDisallowIntercept_doesNotSubmitUpdatedList() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(false);
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+
+        RecyclerView recyclerView = new RecyclerView(mContext);
+        recyclerView.setLayoutManager(new LinearLayoutManager(mContext));
+        recyclerView.setAdapter(mAdapter);
+
+        // Force layout to bind and attach
+        recyclerView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        recyclerView.layout(0, 0, 1000, 1000);
+
+        // Get the inflated view (ControlBarContainer)
+        View itemView = recyclerView.getChildAt(0);
+        assertNotNull(itemView);
+        assertTrue(itemView instanceof ControlBarContainer);
+        ControlBarContainer container = (ControlBarContainer) itemView;
+
+        // Dispatch ACTION_DOWN to the itemView
+        long downTime = SystemClock.uptimeMillis();
+        MotionEvent downEvent = MotionEvent.obtain(downTime, downTime,
+                MotionEvent.ACTION_DOWN, 100, 100, 0);
+        container.dispatchTouchEvent(downEvent);
+
+        // Disallow intercept
+        container.requestDisallowInterceptTouchEvent(true);
+
+        // Wait for long press timeout
+        CountDownLatch latch = new CountDownLatch(1);
+        try {
+            latch.await(ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            // ignore
+        }
+
+        // Verify updated list was NEVER submitted to differ
+        verify(mMockDiffer, never()).submitList(any());
+    }
+
+    @Test
+    public void testHomeCardOverlayClick_dismissesOverlay() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // Active overlay
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+
+        View itemView = LayoutInflater.from(mContext)
+                .inflate(R.layout.control_bar_container, null, false);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+
+        mAdapter.onBindViewHolder(holder, 0);
+
+        View overlay = itemView.findViewById(R.id.widget_overlay);
+        assertNotNull(overlay);
+        assertEquals(View.VISIBLE, overlay.getVisibility());
+
+        // Click on overlay to dismiss
+        overlay.performClick();
+
+        // Verify updated list (with showOverlay=false) was submitted to differ
+        verify(mMockDiffer).submitList(argThat(list ->
+                list.size() == 1
+                        && list.get(0) instanceof WidgetItem.HomeCardItem hc
+                        && !hc.showOverlay()
+        ));
+    }
+
+    @Test
+    public void testHomeCardOverlay_hasCorrectSizeAfterLayout() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // showOverlay = true
+        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+
+        View itemView = LayoutInflater.from(mContext)
+                .inflate(R.layout.control_bar_container, null, false);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+
+        mAdapter.onBindViewHolder(holder, 0);
+
+        // Force layout
+        itemView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        itemView.layout(0, 0, 1000, 1000);
+
+        View overlay = itemView.findViewById(R.id.widget_overlay);
+        assertNotNull(overlay);
+        assertEquals(View.VISIBLE, overlay.getVisibility());
+        assertEquals(1000, overlay.getWidth());
+        assertEquals(1000, overlay.getHeight());
     }
 }

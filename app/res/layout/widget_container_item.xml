@@ -30,9 +30,9 @@
         app:layout_constraintEnd_toEndOf="parent" />
 
     <FrameLayout
-        android:id="@+id/widget_remove_overlay"
+        android:id="@+id/widget_overlay"
         android:visibility="gone"
-        style="@style/WidgetRemoveOverlay"
+        style="@style/WidgetOverlay"
         app:layout_constraintTop_toTopOf="@id/widget_container"
         app:layout_constraintBottom_toBottomOf="@id/widget_container"
         app:layout_constraintStart_toStartOf="@id/widget_container"

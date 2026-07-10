@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -106,7 +107,7 @@ public final class WidgetFlowControllerTest {
 
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 2
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
@@ -127,7 +128,7 @@ public final class WidgetFlowControllerTest {
         verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
                 && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
@@ -155,7 +156,7 @@ public final class WidgetFlowControllerTest {
         verify(mMockWidgetRepository).updateWidgetId(configId, newAppWidgetId);
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
                 && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() == mMockHostView
@@ -182,7 +183,7 @@ public final class WidgetFlowControllerTest {
 
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
                 && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() instanceof PendingWidgetView
@@ -215,7 +216,7 @@ public final class WidgetFlowControllerTest {
 
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
                 && widget.appWidgetId() == newAppWidgetId
                 && widget.widgetView() instanceof PendingWidgetView
@@ -246,7 +247,7 @@ public final class WidgetFlowControllerTest {
         verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
                 && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
@@ -272,7 +273,7 @@ public final class WidgetFlowControllerTest {
         verify(mMockAppWidgetHost).deleteAppWidgetId(appWidgetId1);
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 2
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
@@ -314,10 +315,7 @@ public final class WidgetFlowControllerTest {
         mController.syncWidgets(configs);
 
         // Configure repository mock to return empty list of widgets
-        androidx.lifecycle.LiveData<List<WidgetConfiguration>> mockLiveData =
-                org.mockito.Mockito.mock(androidx.lifecycle.LiveData.class);
-        when(mMockWidgetRepository.getWidgets()).thenReturn(mockLiveData);
-        when(mockLiveData.getValue()).thenReturn(Collections.emptyList());
+        when(mMockWidgetRepository.getWidgets()).thenReturn(Collections.emptyList());
 
         clearInvocations(mMockAdapter);
 
@@ -331,7 +329,7 @@ public final class WidgetFlowControllerTest {
         // Verify UI is immediately refreshed and placeholder is dropped
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 2
-                && list.get(0) instanceof WidgetItem.MediaCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem
                 && list.get(1) instanceof WidgetItem.AddWidgetButtonItem
         ));
     }
@@ -353,7 +351,7 @@ public final class WidgetFlowControllerTest {
 
         // Capture the items passed to adapter
         ArgumentCaptor<List<WidgetItem>> listCaptor = ArgumentCaptor.forClass(List.class);
-        verify(mMockAdapter).setItems(listCaptor.capture());
+        verify(mMockAdapter, times(2)).setItems(listCaptor.capture());
 
         List<WidgetItem> items = listCaptor.getValue();
         WidgetItem.AppWidgetItem appWidgetItem = (WidgetItem.AppWidgetItem) items.get(1);
@@ -388,7 +386,7 @@ public final class WidgetFlowControllerTest {
 
         // Capture the items passed to adapter
         ArgumentCaptor<List<WidgetItem>> listCaptor = ArgumentCaptor.forClass(List.class);
-        verify(mMockAdapter).setItems(listCaptor.capture());
+        verify(mMockAdapter, times(2)).setItems(listCaptor.capture());
 
         List<WidgetItem> items = listCaptor.getValue();
         WidgetItem.AppWidgetItem appWidgetItem = (WidgetItem.AppWidgetItem) items.get(1);
@@ -407,7 +405,7 @@ public final class WidgetFlowControllerTest {
     }
 
     @Test
-    public void testOnMoveWidgetClicked_validMove_reordersWidgetsInRepository() {
+    public void testOnMoveWidgetClicked_swapWithWidget_reordersWidgets() {
         String configId1 = "config_1";
         String configId2 = "config_2";
         WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, 100);
@@ -417,9 +415,8 @@ public final class WidgetFlowControllerTest {
         configs.add(config1);
         configs.add(config2);
 
-        androidx.lifecycle.MutableLiveData<List<WidgetConfiguration>> liveData =
-                new androidx.lifecycle.MutableLiveData<>(configs);
-        when(mMockWidgetRepository.getWidgets()).thenReturn(liveData);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(0);
 
         mController.onMoveWidgetClicked(configId1, 1);
 
@@ -428,7 +425,7 @@ public final class WidgetFlowControllerTest {
     }
 
     @Test
-    public void testOnMoveWidgetClicked_invalidMove_doesNotReorderInRepository() {
+    public void testOnMoveWidgetClicked_swapWithHomeCard_updatesHomeCardIndex() {
         String configId1 = "config_1";
         String configId2 = "config_2";
         WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, 100);
@@ -438,12 +435,160 @@ public final class WidgetFlowControllerTest {
         configs.add(config1);
         configs.add(config2);
 
-        androidx.lifecycle.MutableLiveData<List<WidgetConfiguration>> liveData =
-                new androidx.lifecycle.MutableLiveData<>(configs);
-        when(mMockWidgetRepository.getWidgets()).thenReturn(liveData);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(0);
 
+        // Move config1 (UI pos 1) left (-1) -> should swap with Home Card (UI pos 0)
         mController.onMoveWidgetClicked(configId1, -1);
 
+        // Home Card should move to 1
+        verify(mMockWidgetRepository).setHomeCardIndex(1);
         verify(mMockWidgetRepository, never()).reorderWidgets(any());
+    }
+
+    @Test
+    public void testOnMoveWidgetClicked_moveToInvalidPos_doesNothing() {
+        String configId1 = "config_1";
+        String configId2 = "config_2";
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, 100);
+        WidgetConfiguration config2 = new WidgetConfiguration(configId2, mProvider1, 101);
+
+        List<WidgetConfiguration> configs = new ArrayList<>();
+        configs.add(config1);
+        configs.add(config2);
+
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(0);
+
+        // Move config2 (UI pos 2) right (+1) -> to UI pos 3 (invalid, N=2)
+        mController.onMoveWidgetClicked(configId2, 1);
+
+        verify(mMockWidgetRepository, never()).setHomeCardIndex(anyInt());
+        verify(mMockWidgetRepository, never()).reorderWidgets(any());
+    }
+
+    @Test
+    public void testOnMoveHomeCardClicked_validMoveRight_updatesRepository() {
+        int appWidgetId1 = 123;
+        int appWidgetId2 = 456;
+        String configId1 = "config_1";
+        String configId2 = "config_2";
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, appWidgetId1);
+        WidgetConfiguration config2 = new WidgetConfiguration(configId2, mProvider1, appWidgetId2);
+        List<WidgetConfiguration> configs = java.util.Arrays.asList(config1, config2);
+
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId1)).thenReturn(mInfo1);
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId2)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId1), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId2), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        mController.syncWidgets(configs);
+        clearInvocations(mMockWidgetRepository);
+
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(0);
+
+        // Move right
+        mController.onMoveHomeCardClicked(1);
+
+        verify(mMockWidgetRepository).setHomeCardIndex(1);
+    }
+
+    @Test
+    public void testOnMoveHomeCardClicked_validMoveLeft_updatesRepository() {
+        int appWidgetId1 = 123;
+        int appWidgetId2 = 456;
+        String configId1 = "config_1";
+        String configId2 = "config_2";
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, appWidgetId1);
+        WidgetConfiguration config2 = new WidgetConfiguration(configId2, mProvider1, appWidgetId2);
+        List<WidgetConfiguration> configs = java.util.Arrays.asList(config1, config2);
+
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId1)).thenReturn(mInfo1);
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId2)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId1), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId2), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        mController.syncWidgets(configs);
+        clearInvocations(mMockWidgetRepository);
+
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(2);
+
+        // Move left
+        mController.onMoveHomeCardClicked(-1);
+
+        verify(mMockWidgetRepository).setHomeCardIndex(1);
+    }
+
+    @Test
+    public void testOnMoveHomeCardClicked_invalidMove_doesNothing() {
+        int appWidgetId1 = 123;
+        int appWidgetId2 = 456;
+        String configId1 = "config_1";
+        String configId2 = "config_2";
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, appWidgetId1);
+        WidgetConfiguration config2 = new WidgetConfiguration(configId2, mProvider1, appWidgetId2);
+        List<WidgetConfiguration> configs = java.util.Arrays.asList(config1, config2);
+
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId1)).thenReturn(mInfo1);
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId2)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId1), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId2), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        mController.syncWidgets(configs);
+        clearInvocations(mMockWidgetRepository);
+
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+
+        // Case 1: At 0, try to move left
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(0);
+        mController.onMoveHomeCardClicked(-1);
+        verify(mMockWidgetRepository, never()).setHomeCardIndex(anyInt());
+
+        // Case 2: At max (2), try to move right
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(2);
+        mController.onMoveHomeCardClicked(1);
+        verify(mMockWidgetRepository, never()).setHomeCardIndex(anyInt());
+    }
+
+    @Test
+    public void testOnRemoveWidgetClicked_beforeHomeCard_decrementsHomeCardIndex() {
+        List<WidgetConfiguration> configs = new ArrayList<>();
+        WidgetConfiguration config1 = new WidgetConfiguration("id1", mProvider1, 1);
+        WidgetConfiguration config2 = new WidgetConfiguration("id2", mProvider1, 2);
+        configs.add(config1);
+        configs.add(config2);
+
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(1);
+
+        mController.onRemoveWidgetClicked("id1");
+
+        verify(mMockWidgetRepository).setHomeCardIndex(0);
+        verify(mMockWidgetRepository).removeWidget("id1");
+    }
+
+    @Test
+    public void testOnRemoveWidgetClicked_afterHomeCard_doesNotDecrementHomeCardIndex() {
+        List<WidgetConfiguration> configs = new ArrayList<>();
+        WidgetConfiguration config1 = new WidgetConfiguration("id1", mProvider1, 1);
+        WidgetConfiguration config2 = new WidgetConfiguration("id2", mProvider1, 2);
+        configs.add(config1);
+        configs.add(config2);
+
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getHomeCardIndex()).thenReturn(0);
+
+        mController.onRemoveWidgetClicked("id2");
+
+        verify(mMockWidgetRepository, never()).setHomeCardIndex(anyInt());
+        verify(mMockWidgetRepository).removeWidget("id2");
     }
 }

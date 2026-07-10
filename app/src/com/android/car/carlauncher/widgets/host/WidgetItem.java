@@ -24,24 +24,51 @@ import androidx.annotation.NonNull;
  * Data model representing an item in the widget host RecyclerView.
  * Can be either a Media Card, an App Widget, or an Add Widget button.
  */
-public sealed interface WidgetItem permits WidgetItem.MediaCardItem,
+public sealed interface WidgetItem permits WidgetItem.HomeCardItem,
         WidgetItem.AppWidgetItem, WidgetItem.AddWidgetButtonItem {
-    /** Represents the Media Card item. */
-    record MediaCardItem() implements WidgetItem {}
+
+    /** Returns a copy of this item with its overlay state set to {@code shown}. */
+    WidgetItem withOverlay(boolean shown);
+
+    /** Represents the Home Card item. */
+    record HomeCardItem(
+            boolean showOverlay
+    ) implements WidgetItem {
+        public HomeCardItem() {
+            this(false);
+        }
+
+        @Override
+        public WidgetItem withOverlay(boolean shown) {
+            return showOverlay == shown ? this : new HomeCardItem(shown);
+        }
+    }
 
     /** Represents a live App Widget item. */
     record AppWidgetItem(
             @NonNull String widgetConfigId,
             int appWidgetId,
             @NonNull View widgetView,
-            boolean showRemoveOverlay
+            boolean showOverlay
     ) implements WidgetItem {
         public AppWidgetItem(
                 @NonNull String widgetConfigId, int appWidgetId, @NonNull View widgetView) {
             this(widgetConfigId, appWidgetId, widgetView, false);
         }
+
+        @Override
+        public WidgetItem withOverlay(boolean shown) {
+            return showOverlay == shown
+                    ? this
+                    : new AppWidgetItem(widgetConfigId, appWidgetId, widgetView, shown);
+        }
     }
 
     /** Represents the "Add Widget" button item. */
-    record AddWidgetButtonItem() implements WidgetItem {}
+    record AddWidgetButtonItem() implements WidgetItem {
+        @Override
+        public WidgetItem withOverlay(boolean shown) {
+            return this;
+        }
+    }
 }

@@ -34,20 +34,20 @@ import org.junit.runner.RunWith;
 public final class WidgetsDifferTest {
 
     @Test
-    public void testAreItemsTheSame_mediaCards_returnsTrue() {
-        WidgetItem item1 = new WidgetItem.MediaCardItem();
-        WidgetItem item2 = new WidgetItem.MediaCardItem();
+    public void testAreItemsTheSame_homeCards_returnsTrue() {
+        WidgetItem item1 = new WidgetItem.HomeCardItem();
+        WidgetItem item2 = new WidgetItem.HomeCardItem();
 
         assertTrue(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(item1, item2));
     }
 
     @Test
-    public void testAreItemsTheSame_mediaCardAndWidget_returnsFalse() {
-        WidgetItem mediaCard = new WidgetItem.MediaCardItem();
+    public void testAreItemsTheSame_homeCardAndWidget_returnsFalse() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem();
         WidgetItem widget = new WidgetItem.AppWidgetItem("config_1", 123, mock(View.class));
 
-        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(mediaCard, widget));
-        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget, mediaCard));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(homeCard, widget));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget, homeCard));
     }
 
     @Test
@@ -79,9 +79,9 @@ public final class WidgetsDifferTest {
     }
 
     @Test
-    public void testAreContentsTheSame_mediaCards_returnsTrue() {
-        WidgetItem item1 = new WidgetItem.MediaCardItem();
-        WidgetItem item2 = new WidgetItem.MediaCardItem();
+    public void testAreContentsTheSame_homeCards_returnsTrue() {
+        WidgetItem item1 = new WidgetItem.HomeCardItem();
+        WidgetItem item2 = new WidgetItem.HomeCardItem();
 
         assertTrue(WidgetsDiffer.DIFF_CALLBACK.areContentsTheSame(item1, item2));
     }
@@ -114,11 +114,11 @@ public final class WidgetsDifferTest {
     @Test
     public void testAreItemsTheSame_addWidgetButtonAndOther_returnsFalse() {
         WidgetItem button = new WidgetItem.AddWidgetButtonItem();
-        WidgetItem mediaCard = new WidgetItem.MediaCardItem();
+        WidgetItem homeCard = new WidgetItem.HomeCardItem();
         WidgetItem widget = new WidgetItem.AppWidgetItem("config_1", 123, mock(View.class));
 
-        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(button, mediaCard));
-        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(mediaCard, button));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(button, homeCard));
+        assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(homeCard, button));
         assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(button, widget));
         assertFalse(WidgetsDiffer.DIFF_CALLBACK.areItemsTheSame(widget, button));
     }

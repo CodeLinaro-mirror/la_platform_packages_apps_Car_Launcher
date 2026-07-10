@@ -77,7 +77,8 @@ public class WidgetHostViewModel extends AndroidViewModel {
         super(application);
         mRepository = WidgetRepository.getInstance(application);
 
-        mActiveWidgets.addSource(mRepository.getWidgets(), widgets -> updateActiveWidgets());
+        mActiveWidgets.addSource(mRepository.getWidgetsLiveData(),
+                widgets -> updateActiveWidgets());
         mActiveWidgets.addSource(mUserUnlocked, unlocked -> updateActiveWidgets());
         mActiveWidgets.addSource(mIsLayoutComplete, complete -> updateActiveWidgets());
 
@@ -127,10 +128,9 @@ public class WidgetHostViewModel extends AndroidViewModel {
     }
 
     private void updateActiveWidgets() {
-        List<WidgetConfiguration> widgets = mRepository.getWidgets().getValue();
+        List<WidgetConfiguration> widgets = mRepository.getWidgets();
         if (Boolean.TRUE.equals(mUserUnlocked.getValue())
-                && Boolean.TRUE.equals(mIsLayoutComplete.getValue())
-                && widgets != null) {
+                && Boolean.TRUE.equals(mIsLayoutComplete.getValue())) {
             mActiveWidgets.setValue(widgets);
         }
     }

@@ -134,10 +134,10 @@ public final class WidgetViewHolderTest {
         WidgetViewHolder.OverlayStateListener overlayListener =
                 mock(WidgetViewHolder.OverlayStateListener.class);
 
-        holder.bind(appWidget, /* showRemoveOverlay= */ true, interactionListener, overlayListener);
+        holder.bind(appWidget, /* showOverlay= */ true, interactionListener, overlayListener);
 
         // Overlay should be visible
-        View overlayContainer = itemView.findViewById(R.id.widget_remove_overlay);
+        View overlayContainer = itemView.findViewById(R.id.widget_overlay);
         assertEquals(View.VISIBLE, overlayContainer.getVisibility());
 
         // Long press on widgetView -> onOverlayActivated

@@ -44,6 +44,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class WidgetRepositoryTest {
@@ -61,6 +63,8 @@ public class WidgetRepositoryTest {
     private SharedPreferences mMockedPrefs;
     private SharedPreferences.Editor mMockedEditor;
     private String mPersistedWidgets;
+    private Integer mPersistedHomeCardIndex;
+    private CountDownLatch mSaveLatch;
     private WidgetRepository mRepository;
 
     @Before
@@ -80,6 +84,8 @@ public class WidgetRepositoryTest {
 
         // Simulate SharedPreferences behavior
         mPersistedWidgets = null;
+        mPersistedHomeCardIndex = null;
+
         when(mMockedPrefs.getString(eq("persisted_widgets"), any())).thenAnswer(
                 invocation -> mPersistedWidgets != null
                         ? mPersistedWidgets : invocation.getArgument(1));
@@ -87,6 +93,22 @@ public class WidgetRepositoryTest {
         when(mMockedEditor.putString(eq("persisted_widgets"), anyString())).thenAnswer(
                 invocation -> {
                     mPersistedWidgets = invocation.getArgument(1);
+                    if (mSaveLatch != null) {
+                        mSaveLatch.countDown();
+                    }
+                    return mMockedEditor;
+                });
+
+        when(mMockedPrefs.getInt(eq("home_card_index"), anyInt())).thenAnswer(
+                invocation -> mPersistedHomeCardIndex != null
+                        ? mPersistedHomeCardIndex : invocation.getArgument(1));
+
+        when(mMockedEditor.putInt(eq("home_card_index"), anyInt())).thenAnswer(
+                invocation -> {
+                    mPersistedHomeCardIndex = invocation.getArgument(1);
+                    if (mSaveLatch != null) {
+                        mSaveLatch.countDown();
+                    }
                     return mMockedEditor;
                 });
 
@@ -99,7 +121,7 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testGetWidgets_initializesWithDefaults() {
-        List<WidgetConfiguration> widgets = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> widgets = mRepository.getWidgets();
 
         assertThat(widgets).hasSize(FAKE_INITIAL_WIDGET_LIST.length);
         for (int i = 0; i < FAKE_INITIAL_WIDGET_LIST.length; i++) {
@@ -114,13 +136,13 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testUpdateWidgetId() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         WidgetConfiguration target = initial.get(0);
         String configId = target.id();
         int newWidgetId = 999;
 
         mRepository.updateWidgetId(configId, newWidgetId);
-        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
 
         WidgetConfiguration updatedConfig = findConfig(updated, configId);
         assertThat(updatedConfig).isNotNull();
@@ -130,13 +152,13 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testRemoveWidget_configExists_configRemoved() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         WidgetConfiguration target = initial.get(0);
         String configId = target.id();
         int initialSize = initial.size();
 
         mRepository.removeWidget(configId);
-        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
 
         assertThat(updated).hasSize(initialSize - 1);
         assertThat(findConfig(updated, configId)).isNull();
@@ -144,12 +166,12 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testAddWidget() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         int initialSize = initial.size();
         ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
 
         mRepository.addWidget(newProvider);
-        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
 
         assertThat(updated).hasSize(initialSize + 1);
         // Find the newly added config
@@ -167,12 +189,12 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testAddWidgetWithId() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         int initialSize = initial.size();
         ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
 
         mRepository.addWidget(newProvider, 100);
-        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
 
         assertThat(updated).hasSize(initialSize + 1);
         // Find the newly added config
@@ -190,12 +212,12 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testAddPinnedWidget_newProvider_addsConfiguration() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         int initialSize = initial.size();
         ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
 
         mRepository.addPinnedWidget(newProvider, 100);
-        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
 
         assertThat(updated).hasSize(initialSize + 1);
         WidgetConfiguration newConfig = updated.get(updated.size() - 1);
@@ -208,34 +230,34 @@ public class WidgetRepositoryTest {
     public void testRemoveWidget_configDoesNotExist_doesNotPostUpdate() {
         final int[] changeCount = { 0 };
         Observer<List<WidgetConfiguration>> observer = widgetConfigurations -> changeCount[0]++;
-        mRepository.getWidgets().observeForever(observer);
+        mRepository.getWidgetsLiveData().observeForever(observer);
         // Reset is needed because observeForever sends an initial callback
         changeCount[0] = 0;
 
         mRepository.removeWidget("non-existent-id");
 
         assertThat(changeCount[0]).isEqualTo(0);
-        mRepository.getWidgets().removeObserver(observer);
+        mRepository.getWidgetsLiveData().removeObserver(observer);
     }
 
     @Test
     public void testUpdateWidgetId_configDoesNotExist_doesNotPostUpdate() {
         final int[] changeCount = { 0 };
         Observer<List<WidgetConfiguration>> observer = widgetConfigurations -> changeCount[0]++;
-        mRepository.getWidgets().observeForever(observer);
+        mRepository.getWidgetsLiveData().observeForever(observer);
         // Reset is needed because observeForever sends an initial callback
         changeCount[0] = 0;
 
         mRepository.updateWidgetId("non-existent-id", 999);
 
         assertThat(changeCount[0]).isEqualTo(0);
-        mRepository.getWidgets().removeObserver(observer);
+        mRepository.getWidgetsLiveData().removeObserver(observer);
     }
 
     @Test
     public void firstBoot_loadsDefaultsFromResources() {
         // SharedPreferences returns null in setUp, so it should have loaded defaults
-        List<WidgetConfiguration> widgets = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> widgets = mRepository.getWidgets();
 
         assertThat(widgets).hasSize(FAKE_INITIAL_WIDGET_LIST.length);
         assertThat(mPersistedWidgets).isNotNull();
@@ -251,7 +273,7 @@ public class WidgetRepositoryTest {
         WidgetRepository.resetInstance();
         WidgetRepository newRepository = WidgetRepository.getInstance(mMockedContext);
 
-        List<WidgetConfiguration> widgets = getValue(newRepository.getWidgets());
+        List<WidgetConfiguration> widgets = newRepository.getWidgets();
         assertThat(widgets).hasSize(FAKE_INITIAL_WIDGET_LIST.length + 1);
 
         WidgetConfiguration restoredNewConfig = null;
@@ -267,21 +289,21 @@ public class WidgetRepositoryTest {
 
     @Test
     public void testReorderWidgets_updatesOrderAndEmitsLiveData() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         assertThat(initial).hasSize(2);
         String id0 = initial.get(0).id();
         String id1 = initial.get(1).id();
 
         mRepository.reorderWidgets(java.util.Arrays.asList(id1, id0));
 
-        List<WidgetConfiguration> reordered = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> reordered = mRepository.getWidgets();
         assertThat(reordered.get(0).id()).isEqualTo(id1);
         assertThat(reordered.get(1).id()).isEqualTo(id0);
     }
 
     @Test
     public void testReorderWidgets_thenRemoveWidget_cancelsPendingSaveAndSavesImmediately() {
-        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
         assertThat(initial).hasSize(2);
         String id0 = initial.get(0).id();
         String id1 = initial.get(1).id();
@@ -289,12 +311,53 @@ public class WidgetRepositoryTest {
         mRepository.reorderWidgets(java.util.Arrays.asList(id1, id0));
         mRepository.removeWidget(id1);
 
-        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
         assertThat(updated).hasSize(1);
         assertThat(updated.get(0).id()).isEqualTo(id0);
         assertThat(mPersistedWidgets).isNotNull();
         assertThat(mPersistedWidgets).contains(id0);
         assertThat(mPersistedWidgets).doesNotContain(id1);
+    }
+
+    @Test
+    public void testGetHomeCardIndex_defaultZero() {
+        assertThat(mRepository.getHomeCardIndex()).isEqualTo(0);
+    }
+
+    @Test
+    public void testSetHomeCardIndex_updatesInMemoryImmediately() {
+        mRepository.setHomeCardIndex(5);
+        assertThat(mRepository.getHomeCardIndex()).isEqualTo(5);
+    }
+
+    @Test
+    public void testSetHomeCardIndex_debouncesSaveToStorage() throws InterruptedException {
+        mSaveLatch = new CountDownLatch(1);
+        mRepository.setHomeCardIndex(5);
+
+        assertThat(mPersistedHomeCardIndex).isNull();
+
+        // Wait for debounce delay (300ms + buffer)
+        assertThat(mSaveLatch.await(500, TimeUnit.MILLISECONDS)).isTrue();
+
+        assertThat(mPersistedHomeCardIndex).isEqualTo(5);
+    }
+
+    @Test
+    public void testSetHomeCardIndex_multipleCalls_debouncesAndSavesLastValue()
+            throws InterruptedException {
+        mSaveLatch = new CountDownLatch(1);
+        mRepository.setHomeCardIndex(2);
+        mRepository.setHomeCardIndex(4);
+        mRepository.setHomeCardIndex(3);
+
+        assertThat(mPersistedHomeCardIndex).isNull();
+
+        // Wait for debounce delay
+        assertThat(mSaveLatch.await(500, TimeUnit.MILLISECONDS)).isTrue();
+
+        // Only the last value should be saved
+        assertThat(mPersistedHomeCardIndex).isEqualTo(3);
     }
 
     private WidgetConfiguration findConfig(List<WidgetConfiguration> list, String id) {
