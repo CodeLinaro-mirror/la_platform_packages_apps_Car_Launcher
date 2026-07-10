@@ -355,6 +355,7 @@ public class InCallViewModel implements AudioModel {
     private CardContent createPhoneCardContent(CardContent.CardBackgroundImage image,
             CharSequence title, /* @Call.CallState */ int callState) {
         switch (callState) {
+            case Call.STATE_CONNECTING:
             case Call.STATE_DIALING:
                 return new DescriptiveTextWithControlsView(image, title, mDialingCallSubtitle,
                         mMuteButton, mEndCallButton, mDialpadButton);
