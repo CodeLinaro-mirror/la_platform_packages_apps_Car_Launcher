@@ -22,7 +22,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
+
 
 import android.content.Context;
 import android.view.ContextThemeWrapper;
@@ -89,16 +89,8 @@ public final class HomeCardViewHolderTest {
         assertNotNull(overlayCard);
         assertEquals(View.VISIBLE, overlayCard.getVisibility());
 
-        View moveNeg = itemView.findViewById(R.id.widget_move_negative_button);
-        assertNotNull(moveNeg);
-        moveNeg.performClick();
-        verify(interactionListener).onMoveHomeCardClicked(-1);
-
-        View movePos = itemView.findViewById(R.id.widget_move_positive_button);
-        assertNotNull(movePos);
-        movePos.performClick();
-        verify(interactionListener).onMoveHomeCardClicked(1);
-
         assertNull(itemView.findViewById(R.id.widget_remove_button));
+
+
     }
 }

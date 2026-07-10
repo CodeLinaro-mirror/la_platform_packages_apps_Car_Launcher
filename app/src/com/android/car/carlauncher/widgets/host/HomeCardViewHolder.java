@@ -47,11 +47,7 @@ public class HomeCardViewHolder extends OverlayViewHolder {
             boolean showOverlay,
             @Nullable WidgetInteractionListener interactionListener,
             @NonNull OverlayStateListener overlayListener) {
-        View.OnClickListener onMoveNeg = interactionListener == null ? null
-                : v -> interactionListener.onMoveHomeCardClicked(-1);
-        View.OnClickListener onMovePos = interactionListener == null ? null
-                : v -> interactionListener.onMoveHomeCardClicked(1);
-
-        bindOverlay(showOverlay, overlayListener, /* onRemove= */ null, onMoveNeg, onMovePos);
+        bindOverlay(showOverlay, overlayListener, /* onRemove= */ null);
     }
+
 }

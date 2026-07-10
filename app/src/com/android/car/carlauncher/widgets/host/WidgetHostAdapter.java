@@ -17,6 +17,8 @@
 package com.android.car.carlauncher.widgets.host;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,9 +40,11 @@ import java.util.stream.Collectors;
  * Delegates list diffing and updates to custom {@link WidgetsDiffer}.
  */
 public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
-    private static final int TYPE_HOME_CARD = 0;
-    private static final int TYPE_WIDGET = 1;
-    private static final int TYPE_ADD_WIDGET_BUTTON = 2;
+    static final int TYPE_HOME_CARD = 0;
+
+    static final int TYPE_WIDGET = 1;
+    @VisibleForTesting
+    static final int TYPE_ADD_WIDGET_BUTTON = 2;
     public static final String PAYLOAD_TOGGLE_OVERLAY = "PAYLOAD_TOGGLE_OVERLAY";
 
     private final HomeCardManager mHomeCardManager;
@@ -48,12 +52,12 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     private WidgetInteractionListener mInteractionListener;
 
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mDismissRunnable = this::dismissAllOverlays;
+    private static final long OVERLAY_AUTO_DISMISS_TIMEOUT_MS = 5000;
+
     private final OverlayViewHolder.OverlayStateListener mOverlayStateListener =
             new OverlayViewHolder.OverlayStateListener() {
-                @Override
-                public void onOverlayActivated(int position) {
-                    activateOverlay(position);
-                }
 
                 @Override
                 public void onOverlayDismissed() {
@@ -224,7 +228,12 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         mHomeCardManager.unbindContainer();
     }
 
-    private void activateOverlay(int targetPosition) {
+    /**
+     * Activates the overlay for the item at the target position, dismissing others.
+     */
+    public void activateOverlay(int targetPosition) {
+
+        mHandler.removeCallbacks(mDismissRunnable);
         List<WidgetItem> currentList = mDiffer.getCurrentList();
         if (targetPosition < 0 || targetPosition >= currentList.size()) {
             return;
@@ -239,11 +248,42 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         mDiffer.submitList(updatedList);
     }
 
-    private void dismissAllOverlays() {
+    /**
+     * Handles local item moves during drag-and-drop.
+     */
+    public void onItemMoved(int fromPosition, int toPosition) {
+        List<WidgetItem> list = new ArrayList<>(mDiffer.getCurrentList());
+        WidgetItem item = list.remove(fromPosition);
+        list.add(toPosition, item);
+        mDiffer.submitList(list);
+    }
+
+    /**
+     * Returns the current list of items.
+     */
+    @NonNull
+    public List<WidgetItem> getCurrentList() {
+        return mDiffer.getCurrentList();
+    }
+
+    /**
+     * Dismisses the overlays on all items in the list.
+     */
+    public void dismissAllOverlays() {
+
+        mHandler.removeCallbacks(mDismissRunnable);
         List<WidgetItem> updatedList = mDiffer.getCurrentList().stream()
                 .map(item -> item.withOverlay(false))
                 .collect(Collectors.toList());
 
         mDiffer.submitList(updatedList);
+    }
+
+    /**
+     * Schedules auto-dismissal of all overlays after a delay.
+     */
+    public void scheduleDismissAllOverlays() {
+        mHandler.removeCallbacks(mDismissRunnable);
+        mHandler.postDelayed(mDismissRunnable, OVERLAY_AUTO_DISMISS_TIMEOUT_MS);
     }
 }

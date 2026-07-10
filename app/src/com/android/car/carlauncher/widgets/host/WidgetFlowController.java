@@ -17,8 +17,6 @@
 package com.android.car.carlauncher.widgets.host;
 
 
-import static java.util.Collections.swap;
-
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
@@ -58,7 +56,8 @@ import java.util.stream.Collectors;
  * via {@link WidgetConfigManager}. Ultimately, it updates the {@link WidgetHostAdapter}
  * with the ordered list of active host views or placeholders.
  */
-public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInteractionListener {
+public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInteractionListener,
+        WidgetTouchHelperCallback.WidgetDragListener {
     private static final String TAG = "WidgetFlowController";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
@@ -389,60 +388,35 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     }
 
     @Override
-    public void onMoveWidgetClicked(String widgetConfigId, int direction) {
-        List<WidgetConfiguration> currentConfigs = mWidgetRepository.getWidgets();
-
-        int fromAppPos = -1;
-        for (int i = 0; i < currentConfigs.size(); i++) {
-            if (currentConfigs.get(i).id().equals(widgetConfigId)) {
-                fromAppPos = i;
+    public void onDragDropped(boolean moved) {
+        if (!moved) {
+            mAdapter.scheduleDismissAllOverlays();
+            return;
+        }
+        mAdapter.dismissAllOverlays();
+        List<WidgetItem> currentList = mAdapter.getCurrentList();
+        if (currentList == null) {
+            return;
+        }
+        int newHomeCardIndex = -1;
+        for (int i = 0; i < currentList.size(); i++) {
+            if (currentList.get(i) instanceof WidgetItem.HomeCardItem) {
+                newHomeCardIndex = i;
                 break;
             }
         }
-        if (fromAppPos == -1) {
-            return;
-        }
-
-        int homeCardIndex = mWidgetRepository.getHomeCardIndex();
-        int appWidgetCount = currentConfigs.size();
-
-        int fromUiPos = fromAppPos < homeCardIndex ? fromAppPos : fromAppPos + 1;
-        int toUiPos = fromUiPos + direction;
-
-        if (toUiPos < 0 || toUiPos > appWidgetCount) {
-            return;
-        }
-
-        if (toUiPos == homeCardIndex) {
-            // Swap with Home Card (shift Home Card index)
-            int newHomeCardIndex = homeCardIndex - direction;
+        if (newHomeCardIndex != -1) {
             mWidgetRepository.setHomeCardIndex(newHomeCardIndex);
-            publishOrderedItems(currentConfigs);
-        } else {
-            // Swap with another app widget
-            int toAppPos = toUiPos < homeCardIndex ? toUiPos : toUiPos - 1;
-            List<String> orderedConfigIds = currentConfigs.stream()
-                    .map(WidgetConfiguration::id)
-                    .collect(Collectors.toList());
-            swap(orderedConfigIds, fromAppPos, toAppPos);
-            mWidgetRepository.reorderWidgets(orderedConfigIds);
         }
+        List<String> orderedConfigIds = currentList.stream()
+                .filter(WidgetItem.AppWidgetItem.class::isInstance)
+                .map(WidgetItem.AppWidgetItem.class::cast)
+                .map(WidgetItem.AppWidgetItem::widgetConfigId)
+                .collect(Collectors.toList());
+        mWidgetRepository.reorderWidgets(orderedConfigIds);
     }
 
-    @Override
-    public void onMoveHomeCardClicked(int direction) {
-        List<WidgetConfiguration> currentConfigs = mWidgetRepository.getWidgets();
-        int configCount = currentConfigs.size();
 
-        int currentHomeCardIndex = mWidgetRepository.getHomeCardIndex();
-        int newHomeCardIndex = currentHomeCardIndex + direction;
-        int clampedIndex = Math.max(0, Math.min(newHomeCardIndex, configCount));
-
-        if (clampedIndex != currentHomeCardIndex) {
-            mWidgetRepository.setHomeCardIndex(clampedIndex);
-            publishOrderedItems(currentConfigs);
-        }
-    }
 
     private void removeWidgetAndAdjustHomeCardIndex(String widgetConfigId) {
         List<WidgetConfiguration> currentConfigs = mWidgetRepository.getWidgets();

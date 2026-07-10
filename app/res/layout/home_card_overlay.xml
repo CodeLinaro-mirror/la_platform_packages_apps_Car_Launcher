@@ -20,19 +20,4 @@
     android:visibility="gone"
     style="@style/WidgetOverlay"
     android:layout_width="0dp"
-    android:layout_height="0dp">
-
-    <LinearLayout
-        style="@style/WidgetOverlayLinearLayout">
-
-        <ImageButton
-            android:id="@+id/widget_move_negative_button"
-            style="@style/WidgetMoveNegativeButton"
-            android:contentDescription="@string/move_widget_negative" />
-
-        <ImageButton
-            android:id="@+id/widget_move_positive_button"
-            style="@style/WidgetMovePositiveButton"
-            android:contentDescription="@string/move_widget_positive" />
-    </LinearLayout>
-</FrameLayout>
+    android:layout_height="0dp" />

@@ -18,8 +18,7 @@ package com.android.car.carlauncher.widgets.host;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
+
 
 import android.content.Context;
 import android.view.ContextThemeWrapper;
@@ -64,19 +63,6 @@ public final class OverlayViewHolderTest {
         assertEquals(View.GONE, overlayCard.getVisibility());
     }
 
-    @Test
-    public void testApplyOverlayLongClickListener() {
-        View itemView = inflateItemView();
-        TestOverlayViewHolder holder = new TestOverlayViewHolder(itemView);
-        OverlayViewHolder.OverlayStateListener listener =
-                mock(OverlayViewHolder.OverlayStateListener.class);
-        View testView = new View(mContext);
-
-        holder.applyOverlayLongClickListener(testView, listener);
-
-        testView.performLongClick();
-        verify(listener).onOverlayActivated(holder.getBindingAdapterPosition());
-    }
 
     private View inflateItemView() {
         return LayoutInflater.from(mContext).inflate(R.layout.widget_container_item, null, false);

@@ -18,9 +18,12 @@ package com.android.car.carlauncher.widgets.host;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
+import androidx.recyclerview.widget.AdapterListUpdateCallback;
+import androidx.recyclerview.widget.AsyncDifferConfig;
 import androidx.recyclerview.widget.AsyncListDiffer;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
+
 
 import java.util.Objects;
 
@@ -94,6 +97,15 @@ public class WidgetsDiffer extends AsyncListDiffer<WidgetItem> {
             };
 
     public WidgetsDiffer(@NonNull RecyclerView.Adapter adapter) {
-        super(adapter, DIFF_CALLBACK);
+        super(new AdapterListUpdateCallback(adapter),
+                new AsyncDifferConfig.Builder<>(DIFF_CALLBACK)
+                        // Synchronous execution is preferred here to ensure immediate adapter
+                        // updates during drag-and-drop, avoiding sync issues with ItemTouchHelper.
+                        // Since the widget list is very small (typically < 10 items, well within
+                        // the safe limit of ~50 items for synchronous diffing), this won't
+                        // cause UI jank.
+                        .setBackgroundThreadExecutor(Runnable::run)
+                        .setMainThreadExecutor(Runnable::run)
+                        .build());
     }
 }

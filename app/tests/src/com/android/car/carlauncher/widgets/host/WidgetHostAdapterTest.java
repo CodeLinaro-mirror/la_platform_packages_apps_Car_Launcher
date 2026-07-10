@@ -23,23 +23,17 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.os.SystemClock;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -57,8 +51,7 @@ import org.mockito.MockitoAnnotations;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+
 
 @RunWith(AndroidJUnit4.class)
 public final class WidgetHostAdapterTest {
@@ -233,20 +226,12 @@ public final class WidgetHostAdapterTest {
 
 
     @Test
-    public void testOnBindViewHolder_widgetViewLongClick_submitsUpdatedListToDiffer() {
+    public void testActivateOverlay_submitsUpdatedListToDiffer() {
         View widgetView = new View(mContext);
         WidgetItem widgetItem = new WidgetItem.AppWidgetItem("config_1", 12, widgetView);
         when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(widgetItem));
 
-        RecyclerView recyclerView = new RecyclerView(mContext);
-        recyclerView.setLayoutManager(new LinearLayoutManager(mContext));
-        recyclerView.setAdapter(mAdapter);
-        recyclerView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
-        recyclerView.layout(0, 0, 1000, 1000);
-
-        // Trigger long click on the widget view itself
-        widgetView.performLongClick();
+        mAdapter.activateOverlay(0);
 
         // Verify updated list (with showRemoveOverlay=true) was submitted to differ
         verify(mMockDiffer).submitList(argThat(list ->
@@ -295,100 +280,11 @@ public final class WidgetHostAdapterTest {
         View overlay = itemView.findViewById(R.id.widget_overlay);
         assertEquals(View.VISIBLE, overlay.getVisibility());
 
-        // Perform click on move buttons
-        View moveNeg = itemView.findViewById(R.id.widget_move_negative_button);
-        View movePos = itemView.findViewById(R.id.widget_move_positive_button);
 
-        assertNotNull(moveNeg);
-        assertNotNull(movePos);
 
-        moveNeg.performClick();
-        verify(mMockInteractionListener).onMoveHomeCardClicked(-1);
-
-        movePos.performClick();
-        verify(mMockInteractionListener).onMoveHomeCardClicked(1);
     }
 
-    @Test
-    public void testHomeCardLongClick_submitsUpdatedListToDiffer() {
-        WidgetItem homeCard = new WidgetItem.HomeCardItem(false);
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
 
-        // Mock HomeCardManager to add a dummy child when binding
-        View dummyChild = new View(mContext);
-        org.mockito.Mockito.doAnswer(invocation -> {
-            ViewGroup container = invocation.getArgument(0);
-            container.addView(dummyChild);
-            return null;
-        }).when(mMockHomeCardManager).bindContainer(any());
-
-        RecyclerView recyclerView = new RecyclerView(mContext);
-        recyclerView.setLayoutManager(new LinearLayoutManager(mContext));
-        recyclerView.setAdapter(mAdapter);
-
-        // Force layout to bind and attach
-        recyclerView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
-        recyclerView.layout(0, 0, 1000, 1000);
-
-        // Get the inflated view (ControlBarContainer)
-        View itemView = recyclerView.getChildAt(0);
-        assertNotNull(itemView);
-
-        // Dispatch ACTION_DOWN to the itemView
-        long downTime = SystemClock.uptimeMillis();
-        MotionEvent downEvent = MotionEvent.obtain(downTime, downTime,
-                MotionEvent.ACTION_DOWN, 100, 100, 0);
-        itemView.dispatchTouchEvent(downEvent);
-
-        // Verify updated list (with showOverlay=true for HomeCard) was submitted to differ
-        verify(mMockDiffer, timeout(1000)).submitList(argThat(list ->
-                list.size() == 1
-                        && list.get(0) instanceof WidgetItem.HomeCardItem hc
-                        && hc.showOverlay()
-        ));
-    }
-
-    @Test
-    public void testHomeCardLongClick_withDisallowIntercept_doesNotSubmitUpdatedList() {
-        WidgetItem homeCard = new WidgetItem.HomeCardItem(false);
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
-
-        RecyclerView recyclerView = new RecyclerView(mContext);
-        recyclerView.setLayoutManager(new LinearLayoutManager(mContext));
-        recyclerView.setAdapter(mAdapter);
-
-        // Force layout to bind and attach
-        recyclerView.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
-        recyclerView.layout(0, 0, 1000, 1000);
-
-        // Get the inflated view (ControlBarContainer)
-        View itemView = recyclerView.getChildAt(0);
-        assertNotNull(itemView);
-        assertTrue(itemView instanceof ControlBarContainer);
-        ControlBarContainer container = (ControlBarContainer) itemView;
-
-        // Dispatch ACTION_DOWN to the itemView
-        long downTime = SystemClock.uptimeMillis();
-        MotionEvent downEvent = MotionEvent.obtain(downTime, downTime,
-                MotionEvent.ACTION_DOWN, 100, 100, 0);
-        container.dispatchTouchEvent(downEvent);
-
-        // Disallow intercept
-        container.requestDisallowInterceptTouchEvent(true);
-
-        // Wait for long press timeout
-        CountDownLatch latch = new CountDownLatch(1);
-        try {
-            latch.await(ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            // ignore
-        }
-
-        // Verify updated list was NEVER submitted to differ
-        verify(mMockDiffer, never()).submitList(any());
-    }
 
     @Test
     public void testHomeCardOverlayClick_dismissesOverlay() {
@@ -437,5 +333,37 @@ public final class WidgetHostAdapterTest {
         assertEquals(View.VISIBLE, overlay.getVisibility());
         assertEquals(1000, overlay.getWidth());
         assertEquals(1000, overlay.getHeight());
+    }
+
+    @Test
+    public void testOnItemMoved_shiftsItemsCorrectly() {
+        WidgetItem item0 = new WidgetItem.HomeCardItem();
+        WidgetItem item1 = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
+        WidgetItem item2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
+        List<WidgetItem> originalList = Arrays.asList(item0, item1, item2);
+
+        when(mMockDiffer.getCurrentList()).thenReturn(originalList);
+
+        // Move item from 0 to 2
+        mAdapter.onItemMoved(0, 2);
+
+        // Expected list: item1, item2, item0
+        verify(mMockDiffer).submitList(Arrays.asList(item1, item2, item0));
+    }
+
+    @Test
+    public void testOnItemMoved_moveBack_shiftsItemsCorrectly() {
+        WidgetItem item0 = new WidgetItem.HomeCardItem();
+        WidgetItem item1 = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
+        WidgetItem item2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
+        List<WidgetItem> originalList = Arrays.asList(item0, item1, item2);
+
+        when(mMockDiffer.getCurrentList()).thenReturn(originalList);
+
+        // Move item from 2 to 0
+        mAdapter.onItemMoved(2, 0);
+
+        // Expected list: item2, item0, item1
+        verify(mMockDiffer).submitList(Arrays.asList(item2, item0, item1));
     }
 }
