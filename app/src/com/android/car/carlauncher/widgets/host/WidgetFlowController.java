@@ -16,6 +16,9 @@
 
 package com.android.car.carlauncher.widgets.host;
 
+
+import static java.util.Collections.swap;
+
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
@@ -387,6 +390,37 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     @Override
     public void onRemoveWidgetClicked(String widgetConfigId) {
         mWidgetRepository.removeWidget(widgetConfigId);
+    }
+
+    @Override
+    public void onMoveWidgetClicked(String widgetConfigId, int direction) {
+        List<WidgetConfiguration> currentConfigs = mWidgetRepository.getWidgets().getValue();
+        if (currentConfigs == null) {
+            return;
+        }
+
+        int fromPos = -1;
+        for (int i = 0; i < currentConfigs.size(); i++) {
+            if (currentConfigs.get(i).id().equals(widgetConfigId)) {
+                fromPos = i;
+                break;
+            }
+        }
+        if (fromPos == -1) {
+            return;
+        }
+
+        int toPos = fromPos + direction;
+        if (toPos < 0 || toPos >= currentConfigs.size()) {
+            return;
+        }
+
+        List<String> orderedConfigIds = currentConfigs.stream()
+                .map(WidgetConfiguration::id)
+                .collect(Collectors.toList());
+        swap(orderedConfigIds, fromPos, toPos);
+
+        mWidgetRepository.reorderWidgets(orderedConfigIds);
     }
 
     private Map<ComponentName, AppWidgetProviderInfo> getInstalledProviders() {

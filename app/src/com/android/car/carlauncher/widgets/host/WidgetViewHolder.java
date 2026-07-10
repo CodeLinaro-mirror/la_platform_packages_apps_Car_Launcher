@@ -42,12 +42,16 @@ public class WidgetViewHolder extends RecyclerView.ViewHolder {
     private final ViewGroup mWidgetContainer;
     private final View mRemoveOverlay;
     private final View mRemoveButton;
+    private final View mMoveNegativeButton;
+    private final View mMovePositiveButton;
 
     public WidgetViewHolder(@NonNull View itemView) {
         super(itemView);
         mWidgetContainer = itemView.findViewById(R.id.widget_container);
         mRemoveOverlay = itemView.findViewById(R.id.widget_remove_overlay);
         mRemoveButton = itemView.findViewById(R.id.widget_remove_button);
+        mMoveNegativeButton = itemView.findViewById(R.id.widget_move_negative_button);
+        mMovePositiveButton = itemView.findViewById(R.id.widget_move_positive_button);
     }
 
     /**
@@ -81,9 +85,17 @@ public class WidgetViewHolder extends RecyclerView.ViewHolder {
             mRemoveOverlay.setOnClickListener(v -> overlayListener.onOverlayDismissed());
         }
 
-        if (interactionListener != null && mRemoveButton != null) {
-            mRemoveButton.setOnClickListener(
-                    v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId()));
+        if (mRemoveButton != null) {
+            mRemoveButton.setOnClickListener(interactionListener == null ? null
+                    : v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId()));
+        }
+        if (mMoveNegativeButton != null) {
+            mMoveNegativeButton.setOnClickListener(interactionListener == null ? null
+                    : v -> interactionListener.onMoveWidgetClicked(appWidget.widgetConfigId(), -1));
+        }
+        if (mMovePositiveButton != null) {
+            mMovePositiveButton.setOnClickListener(interactionListener == null ? null
+                    : v -> interactionListener.onMoveWidgetClicked(appWidget.widgetConfigId(), 1));
         }
     }
 

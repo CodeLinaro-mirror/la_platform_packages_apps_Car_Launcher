@@ -32,4 +32,12 @@ public interface WidgetInteractionListener {
      * @param widgetConfigId the configuration ID of the widget to remove.
      */
     void onRemoveWidgetClicked(String widgetConfigId);
+
+    /**
+     * Called when the user clicks a move button on a widget.
+     *
+     * @param widgetConfigId the configuration ID of the widget being moved.
+     * @param direction -1 for negative direction (left/up), +1 for positive direction (right/down).
+     */
+    void onMoveWidgetClicked(String widgetConfigId, int direction);
 }

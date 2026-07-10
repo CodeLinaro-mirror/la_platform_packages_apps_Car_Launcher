@@ -265,6 +265,38 @@ public class WidgetRepositoryTest {
         assertThat(restoredNewConfig.appWidgetId()).isEqualTo(100);
     }
 
+    @Test
+    public void testReorderWidgets_updatesOrderAndEmitsLiveData() {
+        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        assertThat(initial).hasSize(2);
+        String id0 = initial.get(0).id();
+        String id1 = initial.get(1).id();
+
+        mRepository.reorderWidgets(java.util.Arrays.asList(id1, id0));
+
+        List<WidgetConfiguration> reordered = getValue(mRepository.getWidgets());
+        assertThat(reordered.get(0).id()).isEqualTo(id1);
+        assertThat(reordered.get(1).id()).isEqualTo(id0);
+    }
+
+    @Test
+    public void testReorderWidgets_thenRemoveWidget_cancelsPendingSaveAndSavesImmediately() {
+        List<WidgetConfiguration> initial = getValue(mRepository.getWidgets());
+        assertThat(initial).hasSize(2);
+        String id0 = initial.get(0).id();
+        String id1 = initial.get(1).id();
+
+        mRepository.reorderWidgets(java.util.Arrays.asList(id1, id0));
+        mRepository.removeWidget(id1);
+
+        List<WidgetConfiguration> updated = getValue(mRepository.getWidgets());
+        assertThat(updated).hasSize(1);
+        assertThat(updated.get(0).id()).isEqualTo(id0);
+        assertThat(mPersistedWidgets).isNotNull();
+        assertThat(mPersistedWidgets).contains(id0);
+        assertThat(mPersistedWidgets).doesNotContain(id1);
+    }
+
     private WidgetConfiguration findConfig(List<WidgetConfiguration> list, String id) {
         for (WidgetConfiguration config : list) {
             if (config.id().equals(id)) {
