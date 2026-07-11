@@ -157,7 +157,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
 
 
     @Test
-    public void testWidgetsFlagDisabled_setsMediaCardInAdapter() {
+    public void testWidgetsFlagDisabled_setsHomeCardInAdapter() {
         // Arrange
         mSetFlagsRule.disableFlags(Flags.FLAG_WIDGETS);
         int[] itemCount = new int[1];
@@ -174,7 +174,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         }
 
         // Assert
-        assertTrue("Adapter should contain the fallback media card", itemCount[0] > 0);
+        assertTrue("Adapter should contain the fallback home card", itemCount[0] > 0);
     }
 
     /**

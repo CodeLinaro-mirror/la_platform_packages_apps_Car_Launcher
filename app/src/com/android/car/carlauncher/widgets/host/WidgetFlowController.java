@@ -17,8 +17,6 @@
 package com.android.car.carlauncher.widgets.host;
 
 
-import static java.util.Collections.swap;
-
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
@@ -58,7 +56,8 @@ import java.util.stream.Collectors;
  * via {@link WidgetConfigManager}. Ultimately, it updates the {@link WidgetHostAdapter}
  * with the ordered list of active host views or placeholders.
  */
-public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInteractionListener {
+public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInteractionListener,
+        WidgetTouchHelperCallback.WidgetDragListener {
     private static final String TAG = "WidgetFlowController";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
@@ -78,7 +77,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      * Can contain either real CarAppWidgetHostView or PendingWidgetView placeholders.
      */
     private final Map<String, WidgetItem> mActiveWidgets = new HashMap<>();
-    private final WidgetItem mMediaCardItem = new WidgetItem.MediaCardItem();
+    private final WidgetItem mHomeCardItem = new WidgetItem.HomeCardItem();
     private final WidgetItem mAddWidgetButtonItem = new WidgetItem.AddWidgetButtonItem();
 
     private final BaseWidgetManager.Callback mBindCallback = new BaseWidgetManager.Callback() {
@@ -292,10 +291,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         hostView.bind(info, mWidgetWidth, mWidgetHeight);
         mActiveWidgets.put(widgetConfigId,
                 new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, hostView));
-        if (mWidgetRepository.getWidgets() != null
-                && mWidgetRepository.getWidgets().getValue() != null) {
-            publishOrderedItems(mWidgetRepository.getWidgets().getValue());
-        }
+        publishOrderedItems(mWidgetRepository.getWidgets());
     }
 
     /**
@@ -308,10 +304,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         placeholder.setOnClickListener(v -> handlePlaceholderClick(placeholder));
         mActiveWidgets.put(widgetConfigId,
                 new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, placeholder));
-        if (mWidgetRepository.getWidgets() != null
-                && mWidgetRepository.getWidgets().getValue() != null) {
-            publishOrderedItems(mWidgetRepository.getWidgets().getValue());
-        }
+        publishOrderedItems(mWidgetRepository.getWidgets());
     }
 
     private void handlePlaceholderClick(PendingWidgetView placeholder) {
@@ -337,16 +330,21 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      * Builds a unified, ordered list of active WidgetItems and publishes it to the adapter.
      */
     private void publishOrderedItems(List<WidgetConfiguration> newConfigs) {
-        List<WidgetItem> newList = new ArrayList<>();
-        newList.add(mMediaCardItem);
+        List<WidgetItem> appWidgetItems = new ArrayList<>();
         for (WidgetConfiguration config : newConfigs) {
             WidgetItem item = mActiveWidgets.get(config.id());
             if (item != null) {
-                newList.add(item);
+                appWidgetItems.add(item);
             }
         }
-        newList.add(mAddWidgetButtonItem);
-        mAdapter.setItems(newList);
+        int homeCardIndex = mWidgetRepository.getHomeCardIndex();
+        int clampedIndex = Math.max(0, Math.min(homeCardIndex, appWidgetItems.size()));
+
+        List<WidgetItem> combinedList = new ArrayList<>(appWidgetItems);
+        combinedList.add(clampedIndex, mHomeCardItem);
+        combinedList.add(mAddWidgetButtonItem);
+
+        mAdapter.setItems(combinedList);
     }
 
     /**
@@ -354,12 +352,9 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     public void cleanUpFailedWidget(int appWidgetId, String widgetConfigId) {
         if (widgetConfigId != null) {
-            mWidgetRepository.removeWidget(widgetConfigId);
+            removeWidgetAndAdjustHomeCardIndex(widgetConfigId);
             mActiveWidgets.remove(widgetConfigId);
-            if (mWidgetRepository.getWidgets() != null
-                    && mWidgetRepository.getWidgets().getValue() != null) {
-                publishOrderedItems(mWidgetRepository.getWidgets().getValue());
-            }
+            publishOrderedItems(mWidgetRepository.getWidgets());
         }
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             mAppWidgetHost.deleteAppWidgetId(appWidgetId);
@@ -389,38 +384,56 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
 
     @Override
     public void onRemoveWidgetClicked(String widgetConfigId) {
-        mWidgetRepository.removeWidget(widgetConfigId);
+        removeWidgetAndAdjustHomeCardIndex(widgetConfigId);
     }
 
     @Override
-    public void onMoveWidgetClicked(String widgetConfigId, int direction) {
-        List<WidgetConfiguration> currentConfigs = mWidgetRepository.getWidgets().getValue();
-        if (currentConfigs == null) {
+    public void onDragDropped(boolean moved) {
+        if (!moved) {
+            mAdapter.scheduleDismissAllOverlays();
             return;
         }
-
-        int fromPos = -1;
-        for (int i = 0; i < currentConfigs.size(); i++) {
-            if (currentConfigs.get(i).id().equals(widgetConfigId)) {
-                fromPos = i;
+        mAdapter.dismissAllOverlays();
+        List<WidgetItem> currentList = mAdapter.getCurrentList();
+        if (currentList == null) {
+            return;
+        }
+        int newHomeCardIndex = -1;
+        for (int i = 0; i < currentList.size(); i++) {
+            if (currentList.get(i) instanceof WidgetItem.HomeCardItem) {
+                newHomeCardIndex = i;
                 break;
             }
         }
-        if (fromPos == -1) {
-            return;
+        if (newHomeCardIndex != -1) {
+            mWidgetRepository.setHomeCardIndex(newHomeCardIndex);
         }
-
-        int toPos = fromPos + direction;
-        if (toPos < 0 || toPos >= currentConfigs.size()) {
-            return;
-        }
-
-        List<String> orderedConfigIds = currentConfigs.stream()
-                .map(WidgetConfiguration::id)
+        List<String> orderedConfigIds = currentList.stream()
+                .filter(WidgetItem.AppWidgetItem.class::isInstance)
+                .map(WidgetItem.AppWidgetItem.class::cast)
+                .map(WidgetItem.AppWidgetItem::widgetConfigId)
                 .collect(Collectors.toList());
-        swap(orderedConfigIds, fromPos, toPos);
-
         mWidgetRepository.reorderWidgets(orderedConfigIds);
+    }
+
+
+
+    private void removeWidgetAndAdjustHomeCardIndex(String widgetConfigId) {
+        List<WidgetConfiguration> currentConfigs = mWidgetRepository.getWidgets();
+        int index = -1;
+        for (int i = 0; i < currentConfigs.size(); i++) {
+            if (currentConfigs.get(i).id().equals(widgetConfigId)) {
+                index = i;
+                break;
+            }
+        }
+        if (index != -1) {
+            int homeCardIndex = mWidgetRepository.getHomeCardIndex();
+            if (index < homeCardIndex) {
+                mWidgetRepository.setHomeCardIndex(homeCardIndex - 1);
+            }
+        }
+        mWidgetRepository.removeWidget(widgetConfigId);
     }
 
     private Map<ComponentName, AppWidgetProviderInfo> getInstalledProviders() {

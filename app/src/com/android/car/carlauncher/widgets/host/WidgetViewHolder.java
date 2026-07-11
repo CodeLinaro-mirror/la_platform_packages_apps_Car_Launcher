@@ -21,44 +21,29 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.R;
+
 
 /**
  * ViewHolder for rendering active App Widgets.
  */
-public class WidgetViewHolder extends RecyclerView.ViewHolder {
-
-    /** Callback interface for overlay state changes handled locally by the adapter. */
-    public interface OverlayStateListener {
-        /** Called when a widget at position is long-pressed to activate its remove overlay. */
-        void onOverlayActivated(int position);
-
-        /** Called when the translucent overlay area is clicked to dismiss the overlay. */
-        void onOverlayDismissed();
-    }
+public class WidgetViewHolder extends OverlayViewHolder {
 
     private final ViewGroup mWidgetContainer;
-    private final View mRemoveOverlay;
-    private final View mRemoveButton;
-    private final View mMoveNegativeButton;
-    private final View mMovePositiveButton;
+    private final View mAddWidgetButton;
 
     public WidgetViewHolder(@NonNull View itemView) {
         super(itemView);
         mWidgetContainer = itemView.findViewById(R.id.widget_container);
-        mRemoveOverlay = itemView.findViewById(R.id.widget_remove_overlay);
-        mRemoveButton = itemView.findViewById(R.id.widget_remove_button);
-        mMoveNegativeButton = itemView.findViewById(R.id.widget_move_negative_button);
-        mMovePositiveButton = itemView.findViewById(R.id.widget_move_positive_button);
+        mAddWidgetButton = itemView.findViewById(R.id.widget_add_button);
     }
 
     /**
      * Binds the widget item, overlay state, and interaction listeners.
      */
     public void bind(@NonNull WidgetItem.AppWidgetItem appWidget,
-            boolean showRemoveOverlay,
+            boolean showOverlay,
             @Nullable WidgetInteractionListener interactionListener,
             @NonNull OverlayStateListener overlayListener) {
         View widgetView = appWidget.widgetView();
@@ -69,42 +54,18 @@ public class WidgetViewHolder extends RecyclerView.ViewHolder {
             mWidgetContainer.removeAllViews();
             mWidgetContainer.addView(widgetView);
         }
-        setShowRemoveOverlay(showRemoveOverlay);
+        View.OnClickListener onRemove = interactionListener == null ? null
+                : v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId());
 
-        View.OnLongClickListener longClickListener = v -> {
-            overlayListener.onOverlayActivated(getBindingAdapterPosition());
-            return true;
-        };
+        bindOverlay(showOverlay, overlayListener, onRemove);
 
-        widgetView.setOnLongClickListener(longClickListener);
-        if (mWidgetContainer != null) {
-            mWidgetContainer.setOnLongClickListener(longClickListener);
-        }
-
-        if (mRemoveOverlay != null) {
-            mRemoveOverlay.setOnClickListener(v -> overlayListener.onOverlayDismissed());
-        }
-
-        if (mRemoveButton != null) {
-            mRemoveButton.setOnClickListener(interactionListener == null ? null
-                    : v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId()));
-        }
-        if (mMoveNegativeButton != null) {
-            mMoveNegativeButton.setOnClickListener(interactionListener == null ? null
-                    : v -> interactionListener.onMoveWidgetClicked(appWidget.widgetConfigId(), -1));
-        }
-        if (mMovePositiveButton != null) {
-            mMovePositiveButton.setOnClickListener(interactionListener == null ? null
-                    : v -> interactionListener.onMoveWidgetClicked(appWidget.widgetConfigId(), 1));
-        }
-    }
-
-    /**
-     * Shows or hides the remove overlay.
-     */
-    public void setShowRemoveOverlay(boolean show) {
-        if (mRemoveOverlay != null) {
-            mRemoveOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (mAddWidgetButton != null) {
+            mAddWidgetButton.setOnClickListener(v -> {
+                overlayListener.onOverlayDismissed();
+                if (interactionListener != null) {
+                    interactionListener.onAddWidgetClicked();
+                }
+            });
         }
     }
 }

@@ -19,15 +19,15 @@ package com.android.car.carlauncher.widgets.host;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.annotation.Nullable;
 
 /**
- * ViewHolder for the Media Card fragment container.
+ * ViewHolder for the Home Card fragment container.
  */
-public class MediaCardViewHolder extends RecyclerView.ViewHolder {
+public class HomeCardViewHolder extends OverlayViewHolder {
     private boolean mInitialized = false;
 
-    public MediaCardViewHolder(@NonNull View itemView) {
+    public HomeCardViewHolder(@NonNull View itemView) {
         super(itemView);
         setIsRecyclable(false);
     }
@@ -39,4 +39,15 @@ public class MediaCardViewHolder extends RecyclerView.ViewHolder {
     public void setInitialized(boolean initialized) {
         mInitialized = initialized;
     }
+
+    /**
+     * Binds the Home Card item, overlay state, and interaction listeners.
+     */
+    public void bind(@NonNull WidgetItem.HomeCardItem homeCard,
+            boolean showOverlay,
+            @Nullable WidgetInteractionListener interactionListener,
+            @NonNull OverlayStateListener overlayListener) {
+        bindOverlay(showOverlay, overlayListener, /* onRemove= */ null);
+    }
+
 }

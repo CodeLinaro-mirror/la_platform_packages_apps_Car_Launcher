@@ -134,15 +134,11 @@ public final class WidgetViewHolderTest {
         WidgetViewHolder.OverlayStateListener overlayListener =
                 mock(WidgetViewHolder.OverlayStateListener.class);
 
-        holder.bind(appWidget, /* showRemoveOverlay= */ true, interactionListener, overlayListener);
+        holder.bind(appWidget, /* showOverlay= */ true, interactionListener, overlayListener);
 
         // Overlay should be visible
-        View overlayContainer = itemView.findViewById(R.id.widget_remove_overlay);
+        View overlayContainer = itemView.findViewById(R.id.widget_overlay);
         assertEquals(View.VISIBLE, overlayContainer.getVisibility());
-
-        // Long press on widgetView -> onOverlayActivated
-        widgetView.performLongClick();
-        verify(overlayListener).onOverlayActivated(holder.getBindingAdapterPosition());
 
         // Click on remove button -> onRemoveWidgetClicked
         View removeButton = itemView.findViewById(R.id.widget_remove_button);
@@ -152,5 +148,25 @@ public final class WidgetViewHolderTest {
         // Click on overlay container -> onOverlayDismissed
         overlayContainer.performClick();
         verify(overlayListener).onOverlayDismissed();
+    }
+
+    @Test
+    public void testBind_clickAddButton_triggersOverlayDismissedAndAddWidgetClicked() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        View widgetView = new View(mContext);
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, widgetView);
+        WidgetInteractionListener interactionListener = mock(WidgetInteractionListener.class);
+        WidgetViewHolder.OverlayStateListener overlayListener =
+                mock(WidgetViewHolder.OverlayStateListener.class);
+
+        holder.bind(appWidget, /* showRemoveOverlay= */ true, interactionListener, overlayListener);
+
+        View addButton = itemView.findViewById(R.id.widget_add_button);
+        addButton.performClick();
+
+        verify(overlayListener).onOverlayDismissed();
+        verify(interactionListener).onAddWidgetClicked();
     }
 }

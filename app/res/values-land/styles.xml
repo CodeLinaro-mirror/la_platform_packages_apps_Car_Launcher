@@ -20,6 +20,11 @@
         <item name="android:layout_height">match_parent</item>
     </style>
 
+    <style name="WidgetListItemAttributes">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+    </style>
+
     <style name="WidgetOverlayLinearLayout">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
@@ -30,15 +35,17 @@
 
     <style name="WidgetRemoveButton" parent="WidgetOverlayButton">
         <item name="android:src">@drawable/ic_minus</item>
-        <item name="android:layout_marginStart">16dp</item>
-        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
     </style>
 
     <style name="WidgetMoveNegativeButton" parent="WidgetOverlayButton">
         <item name="android:src">@drawable/ic_arrow_left</item>
+        <item name="android:layout_marginEnd">8dp</item>
     </style>
 
     <style name="WidgetMovePositiveButton" parent="WidgetOverlayButton">
         <item name="android:src">@drawable/ic_arrow_right</item>
+        <item name="android:layout_marginStart">8dp</item>
     </style>
 </resources>
