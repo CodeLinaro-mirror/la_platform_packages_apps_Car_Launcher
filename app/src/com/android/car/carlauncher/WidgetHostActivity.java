@@ -31,6 +31,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.homescreen.HomeCardManager;
@@ -42,6 +43,7 @@ import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
+import com.android.car.carlauncher.widgets.host.WidgetTouchHelperCallback;
 import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 
 import java.util.List;
@@ -111,6 +113,13 @@ public class WidgetHostActivity extends AppCompatActivity {
                     R.integer.config_appwidget_host_id));
             mWidgetFlowController = createWidgetFlowController();
             mAdapter.setInteractionListener(mWidgetFlowController);
+
+            float moveThreshold = getResources().getFloat(R.dimen.widget_drag_move_threshold);
+            WidgetTouchHelperCallback callback = new WidgetTouchHelperCallback(
+                    mAdapter, mWidgetFlowController, moveThreshold);
+
+            ItemTouchHelper touchHelper = new ItemTouchHelper(callback);
+            touchHelper.attachToRecyclerView(mRecyclerView);
 
             mViewModel = acquireViewModel();
             mViewModel.getActiveWidgets().observe(this, widgets -> {

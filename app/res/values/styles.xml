@@ -303,12 +303,18 @@
         <item name="android:layout_height">@dimen/widget_height</item>
     </style>
 
+    <style name="WidgetListItemAttributes">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
     <style name="WidgetOverlay">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">0dp</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:background">@drawable/widget_overlay_bg</item>
+        <item name="android:contentDescription">@string/dismiss_overlay</item>
     </style>
 
     <style name="WidgetOverlayLinearLayout">
@@ -332,6 +338,13 @@
         <item name="android:src">@drawable/ic_minus</item>
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:layout_marginBottom">8dp</item>
+    </style>
+
+    <style name="WidgetAddWidgetButton" parent="WidgetOverlayButton">
+        <item name="android:src">@android:drawable/ic_input_add</item>
+        <item name="android:backgroundTint">?attr/oemColorPrimary</item>
+        <item name="android:tint">?attr/oemColorOnPrimary</item>
+        <item name="android:layout_marginStart">16dp</item>
     </style>
 
     <style name="WidgetMoveNegativeButton" parent="WidgetOverlayButton">

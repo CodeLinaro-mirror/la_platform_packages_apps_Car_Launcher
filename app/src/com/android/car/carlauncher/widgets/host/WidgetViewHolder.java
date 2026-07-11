@@ -24,16 +24,19 @@ import androidx.annotation.Nullable;
 
 import com.android.car.carlauncher.R;
 
+
 /**
  * ViewHolder for rendering active App Widgets.
  */
 public class WidgetViewHolder extends OverlayViewHolder {
 
     private final ViewGroup mWidgetContainer;
+    private final View mAddWidgetButton;
 
     public WidgetViewHolder(@NonNull View itemView) {
         super(itemView);
         mWidgetContainer = itemView.findViewById(R.id.widget_container);
+        mAddWidgetButton = itemView.findViewById(R.id.widget_add_button);
     }
 
     /**
@@ -53,14 +56,16 @@ public class WidgetViewHolder extends OverlayViewHolder {
         }
         View.OnClickListener onRemove = interactionListener == null ? null
                 : v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId());
-        View.OnClickListener onMoveNeg = interactionListener == null ? null
-                : v -> interactionListener.onMoveWidgetClicked(appWidget.widgetConfigId(), -1);
-        View.OnClickListener onMovePos = interactionListener == null ? null
-                : v -> interactionListener.onMoveWidgetClicked(appWidget.widgetConfigId(), 1);
 
-        bindOverlay(showOverlay, overlayListener, onRemove, onMoveNeg, onMovePos);
+        bindOverlay(showOverlay, overlayListener, onRemove);
 
-        applyOverlayLongClickListener(widgetView, overlayListener);
-        applyOverlayLongClickListener(mWidgetContainer, overlayListener);
+        if (mAddWidgetButton != null) {
+            mAddWidgetButton.setOnClickListener(v -> {
+                overlayListener.onOverlayDismissed();
+                if (interactionListener != null) {
+                    interactionListener.onAddWidgetClicked();
+                }
+            });
+        }
     }
 }
