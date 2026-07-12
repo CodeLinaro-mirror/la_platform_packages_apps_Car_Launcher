@@ -166,13 +166,19 @@ class DockViewModelTest {
 
     @Test
     fun addDynamicItem_appInDock_itemsNotChanged() {
-        val existingComponent = createNewComponent(pkg = "da0", clazz = "da0")
-        for (i in 0..<MAX_ITEMS) {
-            model.internalItems[i] = TestUtils.createAppItem(
-                    app = "da$i",
-                    type = DockAppItem.Type.DYNAMIC
-            )
-        }
+        val tasks = createTestRunningTaskInfoList(pkgPrefix = "da", classPrefix = "da")
+        doReturn(tasks).whenever(model).getRunningTasks()
+        model.internalItems.clear()
+        val existingComponent = ComponentName("da1", "da1")
+
+        model.addDynamicItem(existingComponent)
+
+        assertThat(items.map { it.component }).containsExactly(
+            ComponentName("da1", "da1"),
+            ComponentName("da2", "da2"),
+            ComponentName("da3", "da3"),
+            ComponentName("da4", "da4")
+        )
 
         model.addDynamicItem(existingComponent)
 
@@ -182,20 +188,60 @@ class DockViewModelTest {
 
     @Test
     fun addDynamicItem_appInDock_recencyRefreshed() {
-        val existingComponent = createNewComponent(pkg = "da0", clazz = "da0")
+        val tasks = createTestRunningTaskInfoList(pkgPrefix = "da", classPrefix = "da")
+        doReturn(tasks).whenever(model).getRunningTasks()
+        model.internalItems.clear()
+        val existingComponent = ComponentName("da1", "da1")
         val newComponent = createNewComponent(pkg = "newpkg", clazz = "newclass")
-        for (i in 0..<MAX_ITEMS) {
-            model.internalItems[i] = TestUtils.createAppItem(
-                    app = "da$i",
-                    type = DockAppItem.Type.DYNAMIC
-            )
-        }
 
+        model.addDynamicItem(existingComponent)
         model.addDynamicItem(existingComponent)
         model.addDynamicItem(newComponent)
 
         assertThat(items.size).isEqualTo(MAX_ITEMS)
         assertThat(items[1].component).isEqualTo(newComponent)
+    }
+
+    @Test
+    fun addDynamicItem_appInDock_UUIDPreserved() {
+        val tasks = createTestRunningTaskInfoList(pkgPrefix = "da", classPrefix = "da")
+        doReturn(tasks).whenever(model).getRunningTasks()
+        model.internalItems.clear()
+        val existingComponent = ComponentName("da1", "da1")
+
+        model.addDynamicItem(existingComponent)
+
+        val initialItem = items.firstOrNull { it.component == existingComponent }
+        assertThat(initialItem).isNotNull()
+        val existingId = initialItem!!.id
+
+        model.addDynamicItem(existingComponent)
+
+        val dockItem = items.firstOrNull { it.component == existingComponent }
+        assertThat(dockItem).isNotNull()
+        assertThat(dockItem?.id).isEqualTo(existingId)
+    }
+
+    @Test
+    fun addDynamicItem_appWithSamePackageInDock_UUIDPreserved() {
+        val tasks = createTestRunningTaskInfoList(pkgPrefix = "da", classPrefix = "da")
+        doReturn(tasks).whenever(model).getRunningTasks()
+        model.internalItems.clear()
+        val existingComponent = ComponentName("da1", "da1")
+
+        model.addDynamicItem(existingComponent)
+
+        val initialItem = items.firstOrNull { it.component == existingComponent }
+        assertThat(initialItem).isNotNull()
+        val existingId = initialItem!!.id
+
+        val newComponent = createNewComponent(pkg = "da1", clazz = "da1_new")
+
+        model.addDynamicItem(newComponent)
+
+        val dockItem = items.firstOrNull { it.component == newComponent }
+        assertThat(dockItem).isNotNull()
+        assertThat(dockItem?.id).isEqualTo(existingId)
     }
 
     @Test

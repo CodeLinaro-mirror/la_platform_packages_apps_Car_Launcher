@@ -235,10 +235,27 @@ open class DockViewModel(
                         ?: indexOfLeastRecentDynamicItemInDock()
         if (indexToUpdate == null || indexToUpdate >= maxItemsInDock) return
 
+        val existingItem = internalItems[indexToUpdate]
+        if (
+            existingItem != null &&
+                existingItem.component == component &&
+                existingItem.type == DockAppItem.Type.DYNAMIC
+        ) {
+            if (DEBUG) {
+                Log.d(TAG, "Item $component at $indexToUpdate unchanged, updating recency")
+            }
+            internalItems.remove(indexToUpdate)
+            internalItems[indexToUpdate] = existingItem
+            return
+        }
+
+        val existingId =
+            existingItem?.takeIf { it.component.packageName == component.packageName }?.id
         createDockItem(
             component,
             DockAppItem.Type.DYNAMIC,
-            isMediaApp(component)
+            isMediaApp(component),
+            existingId
         )?.let { newDockItem ->
             if (DEBUG) Log.d(TAG, "Updating $component at $indexToUpdate")
             internalItems.remove(indexToUpdate)
@@ -390,6 +407,7 @@ open class DockViewModel(
             componentName: ComponentName,
             itemType: DockAppItem.Type,
             isMediaApp: Boolean,
+            existingId: UUID? = null,
     ): DockAppItem? {
         // TODO: Compare the component against LauncherApps to make sure the component
         // is launchable, similar to what app grid has
@@ -399,7 +417,7 @@ open class DockViewModel(
         val icon = ai.loadIcon(packageManager)
         val iconColor = getIconColor(icon)
         return DockAppItem(
-                id = getUniqueDockItemId(),
+                id = existingId ?: getUniqueDockItemId(),
                 type = itemType,
                 component = componentName,
                 name = ai.loadLabel(packageManager).toString(),
