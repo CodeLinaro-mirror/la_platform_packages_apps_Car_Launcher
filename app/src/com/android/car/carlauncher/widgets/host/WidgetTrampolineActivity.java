@@ -20,6 +20,7 @@ import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -32,6 +33,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.android.car.carlauncher.R;
 
@@ -48,6 +50,8 @@ public class WidgetTrampolineActivity extends ComponentActivity {
     public static final String EXTRA_RESULT_PENDING_INTENT = "extra_result_pending_intent";
     public static final String EXTRA_APPWIDGET_ID = "extra_appwidget_id";
     public static final String EXTRA_RESULT_CODE = "extra_result_code";
+    @VisibleForTesting
+    public static final String EXTRA_SKIP_HOME = "extra_skip_home";
 
     private static final int REQUEST_CONFIGURE = 1;
 
@@ -207,6 +211,16 @@ public class WidgetTrampolineActivity extends ComponentActivity {
                 mResultPendingIntent.send(this, 0, resultIntent);
             } catch (PendingIntent.CanceledException e) {
                 Log.e(TAG, "PendingIntent cancelled", e);
+            }
+        }
+        if (!getIntent().getBooleanExtra(EXTRA_SKIP_HOME, false)) {
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(homeIntent);
+            } catch (ActivityNotFoundException e) {
+                Log.e(TAG, "Home activity not found", e);
             }
         }
         finish();
