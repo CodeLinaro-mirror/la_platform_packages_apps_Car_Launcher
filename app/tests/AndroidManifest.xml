@@ -29,7 +29,10 @@
         <activity android:name="com.android.car.carlauncher.WidgetHostActivityTest$TestWidgetHostActivity"
             android:theme="@style/TestActivityTheme">
         </activity>
-        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeTargetActivity"
+        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeSuccessTargetActivity"
+            android:theme="@style/TestActivityTheme">
+        </activity>
+        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeCanceledTargetActivity"
             android:theme="@style/TestActivityTheme">
         </activity>
         <activity android:name="com.android.car.carlauncher.widgets.picker.WidgetPickerActivityTest$TestCreateWidgetActivity"
