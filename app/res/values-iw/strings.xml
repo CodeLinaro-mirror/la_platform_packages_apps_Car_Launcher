@@ -43,16 +43,36 @@
     <string name="create_widget" msgid="4654097463314645462">"✨ יצירה"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"תצוגה מקדימה של הווידג\'ט"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"סמל הסינון"</string>
-    <string name="control_bar_debug_title" msgid="1983342149631149548">"סביבת בדיקות לאזור לחצנים רספונסיבי"</string>
+    <string name="control_bar_debug_title" msgid="1983342149631149548">"סביבת בדיקות לשורת כפתורים רספונסיבית"</string>
     <string name="control_bar_debug_dialer_mode" msgid="2592078052162531629">"מצב חייגן"</string>
     <string name="control_bar_debug_width_format" msgid="3677494656412751007">"רוחב: %1$ddp"</string>
     <string name="control_bar_debug_height_format" msgid="9127482513434615159">"גובה: %1$ddp"</string>
-    <string name="control_bar_placeholder_title" msgid="3771517691829747052">"אזור הלחצנים"</string>
-    <string name="control_bar_placeholder_initializing" msgid="3930228378213473142">"מתבצע אתחול של הגודל…"</string>
+    <string name="control_bar_placeholder_title" msgid="3771517691829747052">"שורת הכפתורים"</string>
+    <string name="control_bar_placeholder_initializing" msgid="3930228378213473142">"הגודל מוגדר מחדש…"</string>
     <string name="tap_to_bind_widget" msgid="6339432516381674376">"כדי לתת הרשאה, צריך ללחוץ כאן"</string>
     <string name="tap_to_configure_widget" msgid="7732960293631557803">"כדי להגדיר את הווידג\'ט, צריך ללחוץ כאן"</string>
-    <string name="widget_placeholder_title" msgid="7030843795824473042">"נדרשת הגדרת הווידג\'ט"</string>
-    <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"סמל \"נדרשת הגדרת הווידג\'ט\""</string>
+    <string name="widget_placeholder_title" msgid="7030843795824473042">"צריך להגדיר את הווידג\'ט"</string>
+    <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"סמל \"צריך להגדיר את הווידג\'ט\""</string>
     <!-- no translation found for add_widget_text (6861805428911461060) -->
+    <skip />
+    <!-- no translation found for remove_widget (7886903849106228471) -->
+    <skip />
+    <!-- no translation found for move_widget_negative (4253230438313473786) -->
+    <skip />
+    <!-- no translation found for move_widget_positive (6094670034716592216) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_text (7372355677721662170) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_add (750634224951152936) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_cancel (7415777682495171860) -->
+    <skip />
+    <!-- no translation found for control_bar_dialer_hang_up_description (2862076586341802125) -->
+    <skip />
+    <!-- no translation found for control_bar_dialer_mute_description (4812690125599987437) -->
+    <skip />
+    <!-- no translation found for control_bar_dialer_dialpad_description (6554188486999918028) -->
     <skip />
 </resources>

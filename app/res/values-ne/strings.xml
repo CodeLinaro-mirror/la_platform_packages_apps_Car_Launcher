@@ -55,4 +55,24 @@
     <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"विजेट सेटअप गर्नु पर्ने जनाउने आइकन"</string>
     <!-- no translation found for add_widget_text (6861805428911461060) -->
     <skip />
+    <!-- no translation found for remove_widget (7886903849106228471) -->
+    <skip />
+    <!-- no translation found for move_widget_negative (4253230438313473786) -->
+    <skip />
+    <!-- no translation found for move_widget_positive (6094670034716592216) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_text (7372355677721662170) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_add (750634224951152936) -->
+    <skip />
+    <!-- no translation found for widget_pinning_dialog_cancel (7415777682495171860) -->
+    <skip />
+    <!-- no translation found for control_bar_dialer_hang_up_description (2862076586341802125) -->
+    <skip />
+    <!-- no translation found for control_bar_dialer_mute_description (4812690125599987437) -->
+    <skip />
+    <!-- no translation found for control_bar_dialer_dialpad_description (6554188486999918028) -->
+    <skip />
 </resources>
