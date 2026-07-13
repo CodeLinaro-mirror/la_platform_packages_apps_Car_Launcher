@@ -113,7 +113,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toStartOf="@id/button_mute" />
 
-        <!-- Mute Button (fixed circle) -->
+        <!-- Mute Button -->
         <ImageButton
             android:id="@+id/button_mute"
             android:layout_width="@dimen/control_bar_dialer_button_size"
@@ -125,7 +125,7 @@
             android:contentDescription="@string/control_bar_dialer_mute_description"
             app:layout_constraintEnd_toStartOf="@id/button_dialpad" />
 
-        <!-- Dialpad Button (fixed circle) -->
+        <!-- Dialpad Button -->
         <ImageButton
             android:id="@+id/button_dialpad"
             android:layout_width="@dimen/control_bar_dialer_button_size"

@@ -18,12 +18,14 @@ package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.app.ActivityOptions
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.ContactsContract
 import android.telecom.Call
@@ -59,7 +61,9 @@ data class DialerUiState(
     val name: String,
     val status: String,
     val avatar: Bitmap?,
-    val call: Call?
+    val call: Call?,
+    val isSelfManaged: Boolean,
+    val appIcon: Drawable? = null
 )
 
 /**
@@ -97,7 +101,7 @@ class DialerViewModel(
                 resolveContactDetailsAsync(nonNullCall)
             } ?: run {
                 resolveJob?.cancel()
-                value = DialerUiState("", "", null, null)
+                value = DialerUiState("", "", null, null, false)
             }
         }
     }
@@ -107,24 +111,28 @@ class DialerViewModel(
         resolveJob = viewModelScope.launch {
             val context = getApplication<Application>()
             val number = call.details?.handle?.schemeSpecificPart
-            val statusStr = TelecomUtils.callStateToUiString(
-                context,
-                call.details?.state ?: Call.STATE_NEW
-            )
-
             if (number.isNullOrEmpty()) {
+                val appIcon = withContext(backgroundDispatcher) {
+                    getCallingAppIcon(context, call)
+                }
                 if (call == primaryCallLiveData.value) {
+                    val statusStr = TelecomUtils.callStateToUiString(
+                        context,
+                        call.details?.state ?: Call.STATE_NEW
+                    )
                     dialerUiStateLiveData.value = DialerUiState(
                         context.getString(R.string.unknown),
                         statusStr,
                         null,
-                        call
+                        call,
+                        call.details?.hasProperty(Call.Details.PROPERTY_SELF_MANAGED) ?: false,
+                        appIcon
                     )
                 }
                 return@launch
             }
 
-            val (displayName, bitmap) = withContext(backgroundDispatcher) {
+            val (displayName, bitmap, appIcon) = withContext(backgroundDispatcher) {
                 val info = try {
                     TelecomUtils.getPhoneNumberInfo(context, number).await()
                 } catch (e: CancellationException) {
@@ -165,15 +173,23 @@ class DialerViewModel(
                     }
                 }
 
-                Pair(finalName, avatar)
+                val icon = getCallingAppIcon(context, call)
+
+                Triple(finalName, avatar, icon)
             }
 
             if (call == primaryCallLiveData.value) {
+                val statusStr = TelecomUtils.callStateToUiString(
+                    context,
+                    call.details?.state ?: Call.STATE_NEW
+                )
                 dialerUiStateLiveData.value = DialerUiState(
                     displayName,
                     statusStr,
                     bitmap,
-                    call
+                    call,
+                    call.details?.hasProperty(Call.Details.PROPERTY_SELF_MANAGED) ?: false,
+                    appIcon
                 )
             }
         }
@@ -267,21 +283,116 @@ class DialerViewModel(
     }
 
     fun openDialpad(context: Context) {
-        val intent = getDefaultDialerIntent(context) ?: Intent(Intent.ACTION_DIAL).apply {
+        val hasActiveCall = primaryCallLiveData.value != null
+
+        if (hasActiveCall) {
+            val defaultDialerPackage = getDefaultDialerPackage(context)
+            if (defaultDialerPackage == "com.android.car.dialer") {
+                val intent = Intent().apply {
+                    component = ComponentName(
+                        "com.android.car.dialer",
+                        "com.android.car.dialer.ui.activecall.InCallActivity"
+                    )
+                    putExtra(EXTRA_SHOW_DIALPAD, true)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                val options = ActivityOptions.makeBasic()
+                getLaunchDisplayIdSafely(context)?.let { options.setLaunchDisplayId(it) }
+                try {
+                    context.startActivity(intent, options.toBundle())
+                    return
+                } catch (e: ActivityNotFoundException) {
+                    Log.w(TAG, "InCallActivity not found, falling back", e)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to launch InCallActivity directly", e)
+                }
+            }
+
+            try {
+                val telecomManager = context.getSystemService(TelecomManager::class.java)
+                telecomManager?.showInCallScreen(true)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to show in-call screen with dialpad", e)
+                fallbackOpenDialpad(context)
+            }
+        } else {
+            fallbackOpenDialpad(context)
+        }
+    }
+
+    private fun getLaunchDisplayIdSafely(context: Context): Int? {
+        return try {
+            context.display?.displayId
+        } catch (e: UnsupportedOperationException) {
+            null
+        }
+    }
+
+    private fun fallbackOpenDialpad(context: Context) {
+        val defaultDialerPackage = getDefaultDialerPackage(context)
+        val intent = Intent(Intent.ACTION_DIAL).apply {
+            if (defaultDialerPackage != null) {
+                setPackage(defaultDialerPackage)
+            }
+            putExtra(EXTRA_SHOW_DIALPAD, true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
+        val options = ActivityOptions.makeBasic()
+        getLaunchDisplayIdSafely(context)?.let { options.setLaunchDisplayId(it) }
         try {
-            val options = ActivityOptions.makeBasic()
-            context.display?.let { options.setLaunchDisplayId(it.displayId) }
             context.startActivity(intent, options.toBundle())
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Activity not found to launch dialpad", e)
         } catch (e: Exception) {
             Log.e(TAG, "Exception caught during startActivity!", e)
+        }
+    }
+
+    fun getCallingAppIcon(context: Context, call: Call?): Drawable? {
+        val detail = call?.details ?: return getDefaultDialerIcon(context)
+        if (!detail.hasProperty(Call.Details.PROPERTY_SELF_MANAGED)) {
+            return getDefaultDialerIcon(context)
+        }
+        val packageName = detail.accountHandle?.componentName?.packageName
+            ?: return getDefaultDialerIcon(context)
+        return try {
+            context.packageManager.getApplicationIcon(packageName)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.w(TAG, "Package icon not found for package: $packageName", e)
+            getDefaultDialerIcon(context)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get application icon for package: $packageName", e)
+            getDefaultDialerIcon(context)
+        }
+    }
+
+    private fun getDefaultDialerIcon(context: Context): Drawable? {
+        val defaultPkg = getDefaultDialerPackage(context) ?: return null
+        return try {
+            context.packageManager.getApplicationIcon(defaultPkg)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.w(TAG, "Failed to get default dialer app icon for package: $defaultPkg", e)
+            null
+        }
+    }
+
+    fun openInCallApp(context: Context) {
+        val intent = getIntent(context) ?: return
+        val options = ActivityOptions.makeBasic()
+        getLaunchDisplayIdSafely(context)?.let { options.setLaunchDisplayId(it) }
+        try {
+            context.startActivity(intent, options.toBundle())
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Activity not found to launch in-call app", e)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to launch in-call activity", e)
         }
     }
 
     companion object {
         private const val TAG = "DialerViewModel"
         private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
+        private const val EXTRA_SHOW_DIALPAD = "show_dialpad"
         private const val CAR_APP_SERVICE_INTERFACE = "androidx.car.app.CarAppService"
         private const val CAR_APP_ACTIVITY_INTERFACE = "androidx.car.app.activity.CarAppActivity"
         private const val CAR_APP_CATEGORY_CALLING = "androidx.car.app.category.CALLING"

@@ -68,12 +68,14 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
         buttonHangUp.setOnClickListener { onHangUpClickListener?.invoke() }
         buttonMute.setOnClickListener { onMuteClickListener?.invoke() }
         buttonDialpad.setOnClickListener { onDialpadClickListener?.invoke() }
+        this.setOnClickListener { onCardClickListener?.invoke() }
     }
 
     var onAppIconClickListener: (() -> Unit)? = null
     var onHangUpClickListener: (() -> Unit)? = null
     var onMuteClickListener: (() -> Unit)? = null
     var onDialpadClickListener: (() -> Unit)? = null
+    var onCardClickListener: (() -> Unit)? = null
 
     fun setAppIcon(icon: Drawable?) {
         appIcon.setImageDrawable(icon)
@@ -140,6 +142,9 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
             callDuration.stop()
             callDuration.visibility = View.GONE
         }
+
+        setButtonEnabled(buttonDialpad, !state.isSelfManaged)
+        setAppIcon(state.appIcon)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -154,6 +159,13 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
             profileAvatar.visibility = View.VISIBLE
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun setButtonEnabled(button: View, enabled: Boolean) {
+        button.isEnabled = enabled
+        val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+        val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+        button.alpha = if (enabled) enabledAlpha else disabledAlpha
     }
 
     companion object {
