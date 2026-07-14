@@ -54,12 +54,8 @@
     <string name="widget_placeholder_title" msgid="7030843795824473042">"Widget Setup Required"</string>
     <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"Widget setup required icon"</string>
     <string name="add_widget_text" msgid="6861805428911461060">"Add Widget"</string>
-    <!-- no translation found for remove_widget (7886903849106228471) -->
-    <skip />
-    <!-- no translation found for move_widget_negative (4253230438313473786) -->
-    <skip />
-    <!-- no translation found for move_widget_positive (6094670034716592216) -->
-    <skip />
+    <string name="remove_widget" msgid="7886903849106228471">"Remove Widget"</string>
+    <string name="dismiss_overlay" msgid="2473522464175509842">"Dismiss overlay"</string>
     <string name="widget_pinning_dialog_title" msgid="7256971582375604707">"Pin widget to Home?"</string>
     <string name="widget_pinning_dialog_text" msgid="7372355677721662170">"Do you want to add %1$s (from %2$s) to your home screen?"</string>
     <string name="widget_pinning_dialog_add" msgid="750634224951152936">"Add"</string>

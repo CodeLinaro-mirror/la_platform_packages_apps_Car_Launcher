@@ -40,7 +40,7 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"„Карти“ е оневозможена. „Условите за користење“ не се прифатени"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"„Карти“ е оневозможена. Прегледајте по возењето."</string>
     <string name="widget_picker_title" msgid="449760790234863837">"Виџети"</string>
-    <string name="create_widget" msgid="4654097463314645462">"🍌 Создајте"</string>
+    <string name="create_widget" msgid="4654097463314645462">"✨ Создајте"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"Преглед на виџетот"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"Икона за филтер"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"Експериментална средина за респонзивна контролна лента"</string>
@@ -57,9 +57,7 @@
     <skip />
     <!-- no translation found for remove_widget (7886903849106228471) -->
     <skip />
-    <!-- no translation found for move_widget_negative (4253230438313473786) -->
-    <skip />
-    <!-- no translation found for move_widget_positive (6094670034716592216) -->
+    <!-- no translation found for dismiss_overlay (2473522464175509842) -->
     <skip />
     <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
     <skip />
