@@ -53,9 +53,6 @@ import com.android.car.carlauncher.AppItemDragShadowBuilder;
 import com.android.car.carlauncher.AppMetaData;
 import com.android.car.carlauncher.R;
 import com.android.car.carlaunchercommon.toasts.NonDrivingOptimizedLaunchFailedToast;
-import com.android.car.dockutil.events.DockEventSenderHelper;
-
-import java.util.UUID;
 
 /**
  * App item view holder that contains the app icon and name.
@@ -74,7 +71,6 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
     private final TextView mAppName;
     private final AppItemDragCallback mDragCallback;
     private final AppGridPageSnapCallback mSnapCallback;
-    private final DockEventSenderHelper mDockEventSenderHelper;
     private final boolean mConfigReorderAllowed;
     private final int mThresholdToStartDragDrop;
     private Rect mPageBound;
@@ -126,7 +122,6 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
         mAppName = mAppItemView.findViewById(R.id.app_name);
         mDragCallback = dragCallback;
         mSnapCallback = snapCallback;
-        mDockEventSenderHelper = new DockEventSenderHelper(context);
 
         mIconSize = context.getResources().getDimensionPixelSize(R.dimen.app_icon_size);
         mConfigReorderAllowed = context.getResources().getBoolean(R.bool.config_allow_reordering);
@@ -396,10 +391,7 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
     }
 
     private void startDragAndDrop(AppMetaData app, float eventX, float eventY) {
-        String sessionToken = UUID.randomUUID().toString();
-        mDockEventSenderHelper.sendDragStartEvent(sessionToken);
-        String dragLabel = APP_ITEM_DRAG_TAG + ":" + sessionToken;
-        ClipData clipData = ClipData.newPlainText(/* label= */ dragLabel,
+        ClipData clipData = ClipData.newPlainText(/* label= */ APP_ITEM_DRAG_TAG,
                 /* text= */ app.getComponentName().flattenToString());
 
         // since the app icon is scaled, the touch point that users should be holding when drag
@@ -483,6 +475,7 @@ public class AppItemViewHolder extends RecyclerView.ViewHolder {
                 mDragCallback.notifyDragExited(AppItemViewHolder.this, mDragExitDirection);
                 mDragExitDirection = AppItemBoundDirection.NONE;
             }
+
             return true;
         }
     }

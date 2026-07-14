@@ -142,35 +142,29 @@ open class DockViewModel(
      */
     fun pinItem(component: ComponentName, indexToPin: Int? = null) {
         if (DEBUG) Log.d(TAG, "Pin Item, component: $component, indexToPin: $indexToPin")
-        if (isItemExcluded(component)) {
-            if (DEBUG) Log.d(TAG, "Cannot pin excluded item: $component")
-            return
-        }
-        val dockItem = createDockItem(
+        createDockItem(
             component,
             DockAppItem.Type.STATIC,
             isMediaApp(component)
-        ) ?: run {
-            if (DEBUG) Log.d(TAG, "Cannot pin non-launchable component: $component")
-            return
-        }
-        if (indexToPin != null) {
-            if (indexToPin in 0..<maxItemsInDock) {
-                if (DEBUG) Log.d(TAG, "Pinning $component at $indexToPin")
-                internalItems[indexToPin] = dockItem
+        )?.let { dockItem ->
+            if (indexToPin != null) {
+                if (indexToPin in 0..<maxItemsInDock) {
+                    if (DEBUG) Log.d(TAG, "Pinning $component at $indexToPin")
+                    internalItems[indexToPin] = dockItem
+                } else {
+                    if (DEBUG) Log.d(TAG, "Invalid index provided")
+                }
             } else {
-                if (DEBUG) Log.d(TAG, "Invalid index provided")
+                val index = findIndexToPin()
+                if (index == null) {
+                    if (DEBUG) Log.d(TAG, "No dynamic or empty spots available to pin")
+                    // if no dynamic or empty spots available, notify the user
+                    showToast(noSpotAvailableToPinToastMsg)
+                    return@pinItem
+                }
+                if (DEBUG) Log.d(TAG, "Pinning $component at $index")
+                internalItems[index] = dockItem
             }
-        } else {
-            val index = findIndexToPin()
-            if (index == null) {
-                if (DEBUG) Log.d(TAG, "No dynamic or empty spots available to pin")
-                // if no dynamic or empty spots available, notify the user
-                showToast(noSpotAvailableToPinToastMsg)
-                return
-            }
-            if (DEBUG) Log.d(TAG, "Pinning $component at $index")
-            internalItems[index] = dockItem
         }
         // update list regardless to update the listeners
         currentItems.value = createDockList()
@@ -397,10 +391,8 @@ open class DockViewModel(
             itemType: DockAppItem.Type,
             isMediaApp: Boolean,
     ): DockAppItem? {
-        if (!isMediaApp && !launcherActivities.contains(componentName)) {
-            if (DEBUG) Log.d(TAG, "Component $componentName is not launchable")
-            return null
-        }
+        // TODO: Compare the component against LauncherApps to make sure the component
+        // is launchable, similar to what app grid has
 
         val ai = getPackageItemInfo(componentName) ?: return null
         // todo(b/315210225): handle getting icon lazily

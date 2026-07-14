@@ -24,8 +24,7 @@ import androidx.annotation.Nullable;
 public enum DockEvent {
     LAUNCH("com.android.car.docklib.events.LAUNCH"),
     PIN("com.android.car.docklib.events.PIN"),
-    UNPIN("com.android.car.docklib.events.UNPIN"),
-    DRAG_START("com.android.car.docklib.events.DRAG_START");
+    UNPIN("com.android.car.docklib.events.UNPIN");
 
     private final String mStr;
 
@@ -50,8 +49,6 @@ public enum DockEvent {
             return PIN;
         } else if (UNPIN.toString().equals(str)) {
             return UNPIN;
-        } else if (DRAG_START.toString().equals(str)) {
-            return DRAG_START;
         } else {
             return null;
         }
