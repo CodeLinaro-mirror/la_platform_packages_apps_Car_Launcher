@@ -133,12 +133,12 @@
     <dimen name="media_card_view_header_icon_size">32dp</dimen>
     <dimen name="media_card_text_view_guideline_start">248dp</dimen>
 
-    <dimen name="widget_media_card_size">490dp</dimen>
-    <dimen name="widget_width">384dp</dimen>
-    <dimen name="widget_height">276dp</dimen>
+    <dimen name="widget_media_card_size">384dp</dimen>
+    <dimen name="default_widget_width">450dp</dimen>
+    <dimen name="default_widget_height">400dp</dimen>
+    <dimen name="max_widget_width">500dp</dimen>
+    <dimen name="max_widget_height">500dp</dimen>
     <dimen name="widget_divider_size">@dimen/main_screen_widget_margin</dimen>
-    <dimen name="widget_vertical_margin">8dp</dimen>
-    <dimen name="widget_horizontal_margin">@dimen/main_screen_widget_margin</dimen>
     <item name="widget_scale_factor" type="dimen" format="float">1.5</item>
     <item name="widget_drag_move_threshold" type="dimen" format="float">0.15</item>
 

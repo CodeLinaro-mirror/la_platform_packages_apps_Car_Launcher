@@ -21,7 +21,9 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Bundle;
+import android.util.Log;
 import android.util.SizeF;
 import android.view.Gravity;
 import android.view.View;
@@ -40,49 +42,109 @@ import java.util.List;
  */
 public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     private static final String TAG = "CarAppWidgetHostView";
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
     // Flag to suppress default padding applied by the AppWidgetHostView.
     // This is necessary to prevent the system's default widget padding from overriding
     // our custom layout margins and ensuring precise control over the widget's appearance.
     private boolean mDisableSetPadding = false;
     private int mWidth;
     private int mHeight;
-    private final float mScaleFactor;
+    private int mScaledWidth;
+    private int mScaledHeight;
 
     public CarAppWidgetHostView(Context context) {
         super(context);
-        mScaleFactor = getResources().getFloat(R.dimen.widget_scale_factor);
-        setScaleX(mScaleFactor);
-        setScaleY(mScaleFactor);
+        float scaleFactor = getResources().getFloat(R.dimen.widget_scale_factor);
+        setScaleX(scaleFactor);
+        setScaleY(scaleFactor);
         setFocusable(true);
     }
 
     /**
-     * Binds the widget with its provider information and sets its initial size.
+     * Binds the widget with its provider information and sets its initial size using container
+     * dimensions.
      *
-     * @param info   The {@link AppWidgetProviderInfo} for the widget.
-     * @param width  The width of the host view.
-     * @param height The height of the host view.
+     * @param containerWidth  The measured width of the container, or <= 0 for default.
+     * @param containerHeight The measured height of the container, or <= 0 for default.
      */
-    public void bind(AppWidgetProviderInfo info, int width, int height) {
-        mWidth = Math.round((info.maxResizeWidth > 0 ? Math.min(width, info.maxResizeWidth) : width)
-                / mScaleFactor);
-        mHeight = Math.round((info.maxResizeHeight > 0 ? Math.min(height, info.maxResizeHeight)
-                : height) / mScaleFactor);
+    public void bind(int containerWidth, int containerHeight) {
+        AppWidgetProviderInfo info = getAppWidgetInfo();
+        if (info == null) {
+            return;
+        }
+
+        float scaleFactor = getResources().getFloat(R.dimen.widget_scale_factor);
+        setScaleX(scaleFactor);
+        setScaleY(scaleFactor);
+
+        int systemDefaultWidgetWidth = getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int systemDefaultWidgetHeight = getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+        int systemMaxWidgetWidth = getResources().getDimensionPixelSize(
+                R.dimen.max_widget_width);
+        int systemMaxWidgetHeight = getResources().getDimensionPixelSize(
+                R.dimen.max_widget_height);
+
+        if (DEBUG) {
+            Log.d(TAG, String.format(
+                    "systemDefaultDimensions: (%d, %d), systemMaxDimensions: (%d, %d)",
+                    systemDefaultWidgetWidth, systemDefaultWidgetHeight, systemMaxWidgetWidth,
+                    systemMaxWidgetHeight));
+        }
+
+        boolean isHorizontal = getContext().getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+
+        if (DEBUG) {
+            Log.d(TAG, String.format(
+                    "Setting up widget for %s with minDimensions: (%d, %d), minResizeDimensions: "
+                            + "(%d, %d), maxResizeDimensions: (%d, %d) and containerDimensions: "
+                            + "(%d, %d)",
+                    info.provider, info.minWidth, info.minHeight, info.minResizeWidth,
+                    info.minResizeHeight, info.maxResizeWidth, info.maxResizeHeight, containerWidth,
+                    containerHeight));
+        }
+
+        int minHeight = getEffectiveMinHeight(info);
+        int minWidth = getEffectiveMinWidth(info);
+
+        if (isHorizontal) {
+            mHeight = containerHeight > 0 ? containerHeight : calculateCrossAxisDimension(
+                    systemDefaultWidgetHeight, minHeight, info.maxResizeHeight);
+            mWidth = calculateMainAxisDimension(systemDefaultWidgetWidth, minWidth,
+                    info.maxResizeWidth, systemMaxWidgetWidth);
+            mScaledWidth = Math.round(mWidth / scaleFactor);
+            mScaledHeight = Math.round(mHeight / scaleFactor);
+        } else {
+            mHeight = calculateMainAxisDimension(systemDefaultWidgetHeight, minHeight,
+                    info.maxResizeHeight, systemMaxWidgetHeight);
+            mWidth = containerWidth > 0 ? containerWidth : calculateCrossAxisDimension(
+                    systemDefaultWidgetWidth, minWidth, info.maxResizeWidth);
+            mScaledWidth = Math.round(mWidth / scaleFactor);
+            mScaledHeight = Math.round(mHeight / scaleFactor);
+        }
+
+        if (DEBUG) {
+            Log.d(TAG, String.format(
+                    "Widget dimensions for %s is: (%d, %d) and scaled dimensions: (%d, %d)",
+                    info.provider, mWidth, mHeight, mScaledWidth, mScaledHeight));
+        }
 
         ViewGroup.LayoutParams lp = getLayoutParams();
         if (lp != null) {
-            lp.width = mWidth;
-            lp.height = mHeight;
+            lp.width = mScaledWidth;
+            lp.height = mScaledHeight;
             setLayoutParams(lp);
         }
 
         Bundle options = new Bundle();
-        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, mWidth);
-        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, mWidth);
-        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, mHeight);
-        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, mHeight);
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, mScaledWidth);
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, mScaledWidth);
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, mScaledHeight);
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, mScaledHeight);
 
-        updateAppWidgetSize(options, List.of(new SizeF(mWidth, mHeight)));
+        updateAppWidgetSize(options, List.of(new SizeF(mScaledWidth, mScaledHeight)));
     }
 
     @Override
@@ -115,10 +177,10 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
 
             ViewGroup.LayoutParams lp = getLayoutParams();
             if (lp == null) {
-                lp = new LayoutParams(mWidth, mHeight);
+                lp = new LayoutParams(mScaledWidth, mScaledHeight);
             } else {
-                lp.width = mWidth;
-                lp.height = mHeight;
+                lp.width = mScaledWidth;
+                lp.height = mScaledHeight;
             }
             if (lp instanceof LayoutParams) {
                 ((LayoutParams) lp).gravity = Gravity.CENTER;
@@ -129,5 +191,52 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
         } else {
             super.updateAppWidget(remoteViews);
         }
+    }
+
+    /**
+     * Returns the unscaled height of the widget in pixels.
+     */
+    public int getWidgetHeight() {
+        return mHeight;
+    }
+
+    /**
+     * Returns the unscaled width of the widget in pixels.
+     */
+    public int getWidgetWidth() {
+        return mWidth;
+    }
+
+    private static int getEffectiveMinWidth(AppWidgetProviderInfo info) {
+        return info.minResizeWidth > 0 && info.minResizeWidth < info.minWidth
+                ? info.minResizeWidth
+                : info.minWidth;
+    }
+
+    private static int getEffectiveMinHeight(AppWidgetProviderInfo info) {
+        return info.minResizeHeight > 0 && info.minResizeHeight < info.minHeight
+                ? info.minResizeHeight
+                : info.minHeight;
+    }
+
+    private static int calculateMainAxisDimension(int defaultDimension, int minDimension,
+            int maxResize, int maxSystemDimension) {
+        if (maxResize > 0 && maxResize < defaultDimension) {
+            return maxResize;
+        } else if (minDimension > 0 && defaultDimension < minDimension) {
+            return Math.min(minDimension, maxSystemDimension);
+        }
+        return defaultDimension;
+    }
+
+    private static int calculateCrossAxisDimension(int defaultDimension, int minDimension,
+            int maxResize) {
+        if (maxResize > 0 && maxResize < defaultDimension) {
+            return maxResize;
+        } else if (minDimension > 0 && defaultDimension < minDimension) {
+            Log.w(TAG, "System default dimension (" + defaultDimension
+                    + ") is less than widget min dimension (" + minDimension + ")");
+        }
+        return defaultDimension;
     }
 }

@@ -95,7 +95,7 @@ public class RoundedCornerEnforcement {
      * in the given context.
      */
     public static float computeEnforcedRadius(@NonNull Context context) {
-        int[] cornerAttr = new int[] { R.attr.oemShapeCornerLarge };
+        int[] cornerAttr = new int[] { R.attr.oemShapeCornerMedium };
         int indexOfAttr = 0;
         TypedValue typedValue = new TypedValue();
         TypedArray a = context.obtainStyledAttributes(typedValue.data, cornerAttr);

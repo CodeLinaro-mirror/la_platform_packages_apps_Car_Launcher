@@ -125,7 +125,6 @@ public final class WidgetFlowControllerTest {
         mController.syncWidgets(configs);
 
         verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(appWidgetId));
-        verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.HomeCardItem
@@ -244,7 +243,6 @@ public final class WidgetFlowControllerTest {
 
         verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(appWidgetId));
         org.mockito.Mockito.verifyNoInteractions(mMockConfigManager);
-        verify(mMockHostView).bind(eq(mInfo1), anyInt(), anyInt());
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
                 && list.get(0) instanceof WidgetItem.HomeCardItem

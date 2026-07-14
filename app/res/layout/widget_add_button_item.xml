@@ -14,30 +14,21 @@
   See the License for the specific language governing permissions and
   limitations under the License.
   -->
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="@style/WidgetContainerItem"
+    style="@style/WidgetAddButtonListItemAttributes"
     android:clickable="true"
     android:focusable="true"
-    android:background="?android:attr/selectableItemBackground">
+    android:background="@drawable/widget_add_button_background"
+    android:clipToOutline="true"
+    android:foreground="?android:attr/selectableItemBackground">
 
     <ImageView
         android:id="@+id/add_icon"
         style="@style/WidgetAddButtonIcon"
+        android:layout_gravity="center"
         android:src="@android:drawable/ic_input_add"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/add_label"
-        app:layout_constraintHorizontal_chainStyle="packed" />
+        app:tint="?attr/oemColorOnSecondaryContainer"
+        android:contentDescription="@string/add_widget_text" />
 
-    <TextView
-        android:id="@+id/add_label"
-        style="@style/WidgetAddButtonLabel"
-        android:text="@string/add_widget_text"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@id/add_icon"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

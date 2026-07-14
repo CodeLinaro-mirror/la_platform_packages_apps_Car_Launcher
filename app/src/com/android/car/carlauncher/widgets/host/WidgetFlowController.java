@@ -31,7 +31,6 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
-import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.WidgetHostActivity;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
@@ -68,9 +67,6 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     private final WidgetRepository mWidgetRepository;
     private final WidgetBindManager mBindManager;
     private final WidgetConfigManager mConfigManager;
-
-    private final int mWidgetWidth;
-    private final int mWidgetHeight;
 
     /**
      * Cache of active WidgetItems mapped by their configuration ID.
@@ -124,9 +120,6 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         mBindManager = new WidgetBindManager(activity, mBindCallback);
         mConfigManager = new WidgetConfigManager(activity, mConfigCallback);
 
-        mWidgetWidth = (int) activity.getResources().getDimension(R.dimen.widget_width);
-        mWidgetHeight = (int) activity.getResources().getDimension(R.dimen.widget_height);
-
         // Automatically wire up lifecycle and viewmodel observations
         activity.getLifecycle().addObserver(this);
     }
@@ -143,9 +136,6 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         mWidgetRepository = widgetRepository;
         mBindManager = bindManager;
         mConfigManager = configManager;
-
-        mWidgetWidth = (int) context.getResources().getDimension(R.dimen.widget_width);
-        mWidgetHeight = (int) context.getResources().getDimension(R.dimen.widget_height);
     }
 
     @Override
@@ -291,7 +281,6 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         if (hostView == null) {
             return;
         }
-        hostView.bind(info, mWidgetWidth, mWidgetHeight);
         mActiveWidgets.put(widgetConfigId,
                 new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, hostView));
         publishOrderedItems(mWidgetRepository.getWidgets());

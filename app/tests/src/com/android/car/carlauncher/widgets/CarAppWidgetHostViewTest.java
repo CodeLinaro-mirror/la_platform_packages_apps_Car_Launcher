@@ -49,11 +49,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /**
- * Tests for {@link CarAppWidgetHostView} to verify LayoutParams handling.
+ * Tests for {@link CarAppWidgetHostView} to verify LayoutParams handling
+ * and dimension calculations.
  */
 @RunWith(AndroidJUnit4.class)
 public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
-    private static final int WIDGET_SIZE = 100;
 
     private Context mContext;
     private CarAppWidgetHostView mCarAppWidgetHostView;
@@ -72,35 +72,41 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
     @Test
     public void testUpdateAppWidget_withNullLayoutParams_setsExpectedParams() {
         assertNull(mCarAppWidgetHostView.getLayoutParams());
-        bindWidget(/* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+        bindWidget(/* width= */ 0, /* height= */ 0);
         RemoteViews mockRemoteViews = createMockRemoteViews();
 
         mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
         assertNotNull(lp);
-        FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
-        verifyLayoutParams(flp, /* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, defaultWidth, defaultHeight);
     }
 
     @Test
     public void testUpdateAppWidget_withExistingLayoutParams_setsExpectedParams() {
         FrameLayout.LayoutParams existingLp = new FrameLayout.LayoutParams(10, 10);
         mCarAppWidgetHostView.setLayoutParams(existingLp);
-        bindWidget(/* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+        bindWidget(/* width= */ 0, /* height= */ 0);
         RemoteViews mockRemoteViews = createMockRemoteViews();
 
         mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
         assertNotNull(lp);
-        verifyLayoutParams((FrameLayout.LayoutParams) lp,
-                /* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, defaultWidth, defaultHeight);
     }
 
     @Test
     public void testUpdateAppWidget_callsRemoteComposeApplier() {
-        bindWidget(/* width= */ WIDGET_SIZE, /* height= */ WIDGET_SIZE);
+        bindWidget(/* width= */ 0, /* height= */ 0);
         RemoteViews mockRemoteViews = createMockRemoteViews();
 
         mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
@@ -109,13 +115,163 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
                 eq(mockRemoteViews), eq("com.example.widget")));
     }
 
-    private void bindWidget(int width, int height) {
+    @Test
+    public void testBind_horizontal_maxConstraintsEnforced() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+
+        AppWidgetProviderInfo info = createProviderInfo();
+        info.maxResizeWidth = 80;
+        info.maxResizeHeight = 60;
+
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        mCarAppWidgetHostView.bind(/* width= */ 0, /* height= */ 0);
+        mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
+
+        ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
+        assertNotNull(lp);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, /* width= */ 80, /* height= */ 60);
+    }
+
+    @Test
+    public void testBind_horizontal_minWidthEnforced() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+        int maxSystemWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.max_widget_width);
+        int targetMinWidth = defaultWidth + (maxSystemWidth - defaultWidth) / 2;
+
+        AppWidgetProviderInfo info = createProviderInfo();
+        info.minWidth = targetMinWidth;
+
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        mCarAppWidgetHostView.bind(/* width= */ 0, /* height= */ 0);
+        mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
+
+        ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
+        assertNotNull(lp);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, /* width= */ targetMinWidth,
+                /* height= */ defaultHeight);
+    }
+
+    @Test
+    public void testBind_vertical_minHeightEnforced() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+        int maxSystemHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.max_widget_height);
+        int targetMinHeight = defaultHeight + (maxSystemHeight - defaultHeight) / 2;
+
+        AppWidgetProviderInfo info = createProviderInfo();
+        info.minHeight = targetMinHeight;
+
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        mCarAppWidgetHostView.bind(/* width= */ 0, /* height= */ 0);
+        mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
+
+        ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
+        assertNotNull(lp);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, /* width= */ defaultWidth,
+                /* height= */ targetMinHeight);
+    }
+
+    @Test
+    public void testBind_horizontal_minWidthExceedsMaxSystemWidth_cappedAtMaxSystemWidth() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+
+        AppWidgetProviderInfo info = createProviderInfo();
+        info.minWidth = 2000; // Exceeds maxSystemWidth
+
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        mCarAppWidgetHostView.bind(/* width= */ 0, /* height= */ 0);
+        mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
+
+        ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
+        assertNotNull(lp);
+        int maxSystemWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.max_widget_width);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, /* width= */ maxSystemWidth,
+                /* height= */ defaultHeight);
+    }
+
+    @Test
+    public void testBind_vertical_minHeightExceedsMaxSystemHeight_cappedAtMaxSystemHeight() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+
+        AppWidgetProviderInfo info = createProviderInfo();
+        info.minHeight = 2000; // Exceeds maxSystemHeight
+
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        mCarAppWidgetHostView.bind(/* width= */ 0, /* height= */ 0);
+        mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
+
+        ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
+        assertNotNull(lp);
+        int maxSystemHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.max_widget_height);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, /* width= */ defaultWidth,
+                /* height= */ maxSystemHeight);
+    }
+
+    @Test
+    public void testBind_containerDimensionsOverrideCrossAxis() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+
+        AppWidgetProviderInfo info = createProviderInfo();
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        mCarAppWidgetHostView.bind(/* containerWidth= */ 500, /* containerHeight= */ 250);
+        mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
+
+        ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
+        assertNotNull(lp);
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, /* width= */ defaultWidth,
+                /* height= */ 250);
+    }
+
+    @Test
+    public void testBind_setsWidgetWidthAndHeightGetters() {
+        mContext.getResources().getConfiguration().orientation =
+                android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
+
+        bindWidget(/* width= */ 0, /* height= */ 0);
+
+        assertEquals(defaultWidth, mCarAppWidgetHostView.getWidgetWidth());
+        assertEquals(defaultHeight, mCarAppWidgetHostView.getWidgetHeight());
+    }
+
+    private AppWidgetProviderInfo createProviderInfo() {
         AppWidgetProviderInfo info = new AppWidgetProviderInfo();
         info.provider = new ComponentName("com.example.widget", "com.example.widget.Provider");
         info.providerInfo = new ActivityInfo();
         info.providerInfo.applicationInfo = new ApplicationInfo();
+        return info;
+    }
+
+    private void bindWidget(int width, int height) {
+        AppWidgetProviderInfo info = createProviderInfo();
         mCarAppWidgetHostView.setAppWidget(1, info);
-        mCarAppWidgetHostView.bind(info, width, height);
+        mCarAppWidgetHostView.bind(width, height);
     }
 
     private RemoteViews createMockRemoteViews() {
@@ -125,13 +281,20 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         return mockRemoteViews;
     }
 
-    private void verifyLayoutParams(FrameLayout.LayoutParams lp, int width, int height) {
+    /**
+     * Verifies that LayoutParams matches the expected scaled dimensions.
+     * Note: LayoutParams in CarAppWidgetHostView hold scaled dimensions
+     * (mScaledWidth/mScaledHeight), which are calculated by dividing unscaled pixel
+     * dimensions by widget_scale_factor.
+     */
+    private void verifyLayoutParams(FrameLayout.LayoutParams lp, int unscaledWidth,
+            int unscaledHeight) {
         float scaleFactor = mContext.getResources().getFloat(R.dimen.widget_scale_factor);
-        int expectedWidth = Math.round(width / scaleFactor);
-        int expectedHeight = Math.round(height / scaleFactor);
+        int expectedScaledWidth = Math.round(unscaledWidth / scaleFactor);
+        int expectedScaledHeight = Math.round(unscaledHeight / scaleFactor);
 
-        assertEquals(expectedWidth, lp.width);
-        assertEquals(expectedHeight, lp.height);
+        assertEquals(expectedScaledWidth, lp.width);
+        assertEquals(expectedScaledHeight, lp.height);
         assertEquals(Gravity.CENTER, lp.gravity);
     }
 }

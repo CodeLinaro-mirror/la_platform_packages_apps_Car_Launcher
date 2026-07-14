@@ -23,6 +23,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 
 
 /**
@@ -32,6 +33,7 @@ public class WidgetViewHolder extends OverlayViewHolder {
 
     private final ViewGroup mWidgetContainer;
     private final View mAddWidgetButton;
+    private View.OnLayoutChangeListener mLayoutChangeListener;
 
     public WidgetViewHolder(@NonNull View itemView) {
         super(itemView);
@@ -54,6 +56,11 @@ public class WidgetViewHolder extends OverlayViewHolder {
             mWidgetContainer.removeAllViews();
             mWidgetContainer.addView(widgetView);
         }
+
+        if (widgetView instanceof CarAppWidgetHostView hostView) {
+            setupHostViewAndOverlay(hostView);
+        }
+
         View.OnClickListener onRemove = interactionListener == null ? null
                 : v -> interactionListener.onRemoveWidgetClicked(appWidget.widgetConfigId());
 
@@ -66,6 +73,59 @@ public class WidgetViewHolder extends OverlayViewHolder {
                     interactionListener.onAddWidgetClicked();
                 }
             });
+        }
+    }
+
+    /**
+     * Unbinds the view holder, canceling any pending layout listeners.
+     */
+    public void unbind() {
+        clearLayoutChangeListener();
+    }
+
+    private void clearLayoutChangeListener() {
+        if (mLayoutChangeListener != null && mWidgetContainer != null) {
+            mWidgetContainer.removeOnLayoutChangeListener(mLayoutChangeListener);
+            mLayoutChangeListener = null;
+        }
+    }
+
+    private void setupHostViewAndOverlay(CarAppWidgetHostView hostView) {
+        clearLayoutChangeListener();
+
+        if (mWidgetContainer == null) {
+            hostView.bind(/* containerWidth= */ 0, /* containerHeight= */ 0);
+            updateContainerHeight(hostView);
+            return;
+        }
+
+        if (mWidgetContainer.isLaidOut() && mWidgetContainer.getWidth() > 0
+                && mWidgetContainer.getHeight() > 0) {
+            hostView.bind(mWidgetContainer.getWidth(), mWidgetContainer.getHeight());
+            updateContainerHeight(hostView);
+            return;
+        }
+
+        mLayoutChangeListener = new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                v.removeOnLayoutChangeListener(this);
+                mLayoutChangeListener = null;
+                hostView.bind(right - left, bottom - top);
+                updateContainerHeight(hostView);
+            }
+        };
+        mWidgetContainer.addOnLayoutChangeListener(mLayoutChangeListener);
+    }
+
+    private void updateContainerHeight(CarAppWidgetHostView hostView) {
+        if (mWidgetContainer != null && hostView.getWidgetHeight() > 0) {
+            ViewGroup.LayoutParams lp = mWidgetContainer.getLayoutParams();
+            if (lp != null && lp.height != hostView.getWidgetHeight()) {
+                lp.height = hostView.getWidgetHeight();
+                mWidgetContainer.setLayoutParams(lp);
+            }
         }
     }
 }

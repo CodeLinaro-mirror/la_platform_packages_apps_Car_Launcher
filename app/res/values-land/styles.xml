@@ -15,13 +15,36 @@
     limitations under the License.
 -->
 <resources>
+    <style name="WidgetHostRecyclerView" parent="WidgetHostRecyclerViewBase">
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">24dp</item>
+        <item name="android:paddingBottom">24dp</item>
+    </style>
+
     <style name="WidgetContainerItem" parent="WidgetContainerItemBase">
-        <item name="android:layout_width">@dimen/widget_width</item>
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">match_parent</item>
     </style>
 
-    <style name="WidgetListItemAttributes">
+    <style name="WidgetListItemBase">
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+    </style>
+
+    <style name="WidgetListItemAttributes" parent="WidgetListItemBase">
         <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+    </style>
+
+    <style name="MediaCardListItemAttributes" parent="WidgetListItemBase">
+        <item name="android:layout_width">@dimen/widget_media_card_size</item>
+        <item name="android:layout_height">match_parent</item>
+    </style>
+
+    <style name="WidgetAddButtonListItemAttributes" parent="WidgetListItemBase">
+        <item name="android:layout_width">72dp</item>
         <item name="android:layout_height">match_parent</item>
     </style>
 
