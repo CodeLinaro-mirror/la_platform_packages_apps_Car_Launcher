@@ -59,7 +59,4 @@ interface DockInterface {
 
     /** get the set of all media service components */
     fun getMediaServiceComponents(): Set<ComponentName>
-
-    /** set active drag session token */
-    fun setDragSessionToken(token: String?) {}
 }
