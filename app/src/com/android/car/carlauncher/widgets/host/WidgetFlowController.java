@@ -234,14 +234,16 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     private void setupNewWidget(int appWidgetId, AppWidgetProviderInfo info,
             String widgetConfigId, boolean isNewWidget) {
-        AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
-        if (boundInfo != null && boundInfo.provider.equals(info.provider)) {
-            if (DEBUG) {
-                Log.d(TAG, "Widget ID: " + appWidgetId + " is already bound to "
-                        + boundInfo.provider);
+        if (!isNewWidget) {
+            AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
+            if (boundInfo != null && boundInfo.provider.equals(info.provider)) {
+                if (DEBUG) {
+                    Log.d(TAG, "Widget ID: " + appWidgetId + " is already bound to "
+                            + boundInfo.provider);
+                }
+                setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget);
+                return;
             }
-            setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget);
-            return;
         }
 
         boolean isBound = mAppWidgetManager.bindAppWidgetIdIfAllowed(appWidgetId, info.provider);
@@ -268,14 +270,15 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     public void setupAndConfigureWidget(int appWidgetId, AppWidgetProviderInfo info,
             String widgetConfigId, boolean isNewWidget) {
-        mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
         if (info.configure != null && isNewWidget) {
             inflateAndRenderPlaceholder(appWidgetId, info, widgetConfigId,
                     PendingWidgetView.State.NEEDS_CONFIG);
+            mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
             mConfigManager.start(widgetConfigId, appWidgetId, info);
             return;
         }
         inflateAndRenderHostView(appWidgetId, info, widgetConfigId);
+        mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
     }
 
     /**

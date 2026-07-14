@@ -31,6 +31,9 @@ import androidx.annotation.Nullable;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -79,7 +82,6 @@ public class WidgetTrampolineActivityTest {
     @Test
     public void testLaunch_missingExtras_finishesImmediately() {
         Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         try (ActivityScenario<WidgetTrampolineActivity> scenario =
                      ActivityScenario.launch(intent)) {
@@ -89,20 +91,16 @@ public class WidgetTrampolineActivityTest {
 
     @Test
     public void testLaunch_withTargetIntent_forwardsResultSuccess() throws InterruptedException {
-        // Create target intent pointing to our FakeTargetActivity, configured to return success
-        Intent targetIntent = new Intent(mContext, FakeTargetActivity.class);
-        targetIntent.putExtra(FakeTargetActivity.EXTRA_RESULT_CODE, Activity.RESULT_OK);
-        Intent resultData = new Intent();
-        resultData.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 100);
-        targetIntent.putExtra(FakeTargetActivity.EXTRA_RESULT_DATA, resultData);
+        // Create target intent pointing to our FakeSuccessTargetActivity
+        Intent targetIntent = new Intent(mContext, FakeSuccessTargetActivity.class);
 
         Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_TARGET_INTENT, targetIntent);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER, mMockReceiver);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        try (ActivityScenario<WidgetTrampolineActivity> scenario =
-                     ActivityScenario.launchActivityForResult(intent)) {
+        try (LifecycleWatcher watcher = new LifecycleWatcher();
+                ActivityScenario<WidgetTrampolineActivity> scenario =
+                        ActivityScenario.launchActivityForResult(intent)) {
             // Verify STATUS_STARTED was received
             boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
             assertThat(startedTriggered).isTrue();
@@ -123,22 +121,22 @@ public class WidgetTrampolineActivityTest {
             assertThat(returnedWidgetId).isEqualTo(100);
 
             scenario.getResult();
+            assertThat(watcher.waitForDestroy(5, TimeUnit.SECONDS)).isTrue();
         }
     }
 
     @Test
     public void testLaunch_withTargetIntent_forwardsResultCanceled() throws InterruptedException {
-        // Create target intent pointing to our FakeTargetActivity, configured to return canceled
-        Intent targetIntent = new Intent(mContext, FakeTargetActivity.class);
-        targetIntent.putExtra(FakeTargetActivity.EXTRA_RESULT_CODE, Activity.RESULT_CANCELED);
+        // Create target intent pointing to our FakeCanceledTargetActivity
+        Intent targetIntent = new Intent(mContext, FakeCanceledTargetActivity.class);
 
         Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_TARGET_INTENT, targetIntent);
         intent.putExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER, mMockReceiver);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        try (ActivityScenario<WidgetTrampolineActivity> scenario =
-                     ActivityScenario.launchActivityForResult(intent)) {
+        try (LifecycleWatcher watcher = new LifecycleWatcher();
+                ActivityScenario<WidgetTrampolineActivity> scenario =
+                        ActivityScenario.launchActivityForResult(intent)) {
             // Verify STATUS_STARTED was received
             boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
             assertThat(startedTriggered).isTrue();
@@ -151,25 +149,57 @@ public class WidgetTrampolineActivityTest {
             assertThat(mFinalResultCode).isEqualTo(Activity.RESULT_CANCELED);
 
             scenario.getResult();
+            assertThat(watcher.waitForDestroy(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private static class LifecycleWatcher implements AutoCloseable {
+        private final CountDownLatch mLatch = new CountDownLatch(1);
+        private final ActivityLifecycleCallback mCallback = (activity, stage) -> {
+            if (activity instanceof WidgetTrampolineActivity && stage == Stage.DESTROYED) {
+                mLatch.countDown();
+            }
+        };
+
+        LifecycleWatcher() {
+            ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(mCallback);
+        }
+
+        public boolean waitForDestroy(long timeout, TimeUnit unit) throws InterruptedException {
+            return mLatch.await(timeout, unit);
+        }
+
+        @Override
+        public void close() {
+            ActivityLifecycleMonitorRegistry.getInstance()
+                    .removeLifecycleCallback(mCallback);
         }
     }
 
     /**
-     * A real test activity that immediately finishes and returns a result configured in extras.
+     * A real test activity that immediately finishes and returns RESULT_OK with widget ID 100.
      * Declared in app/tests/AndroidManifest.xml.
      */
-    public static class FakeTargetActivity extends Activity {
-        public static final String EXTRA_RESULT_CODE = "extra_result_code";
-        public static final String EXTRA_RESULT_DATA = "extra_result_data";
-
+    public static class FakeSuccessTargetActivity extends Activity {
         @Override
         protected void onCreate(@Nullable Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
+            Intent data = new Intent();
+            data.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 100);
+            setResult(RESULT_OK, data);
+            finish();
+        }
+    }
 
-            int resultCode = getIntent().getIntExtra(EXTRA_RESULT_CODE, RESULT_CANCELED);
-            Intent data = getIntent().getParcelableExtra(EXTRA_RESULT_DATA, Intent.class);
-
-            setResult(resultCode, data);
+    /**
+     * A real test activity that immediately finishes and returns RESULT_CANCELED.
+     * Declared in app/tests/AndroidManifest.xml.
+     */
+    public static class FakeCanceledTargetActivity extends Activity {
+        @Override
+        protected void onCreate(@Nullable Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            setResult(RESULT_CANCELED);
             finish();
         }
     }
