@@ -18,15 +18,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
-
-    <!--
-      Core Metadata and Seek Bar component.
-      Note: Action buttons (play/pause, skips) and album art are intentionally excluded
-      from this core layout. Their layout constraints reflow completely based on screen
-      orientation, so they are declared in parent orientation-specific wrapper layouts
-      (control_bar_portrait.xml / control_bar_landscape.xml) in ticket b/518914398.
-    -->
+    android:layout_height="match_parent">
 
     <!-- Song Title -->
     <TextView
@@ -60,11 +52,75 @@
     <com.android.car.carlauncher.homescreen.flexiblecontrolbar.ResponsiveSeekBar
         android:id="@+id/playback_seek_bar"
         android:layout_width="0dp"
-        android:layout_height="@dimen/control_bar_media_card_seek_bar_height"
-        android:layout_marginTop="8dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
         app:layout_constraintTop_toBottomOf="@id/subtitle"
+        app:layout_constraintBottom_toTopOf="@id/buttons_container"
+        app:layout_constraintVertical_bias="1.0"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Centered Playback Buttons Row -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/buttons_container"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <!-- Play / Pause (Large Pill) -->
+        <ImageButton
+            android:id="@+id/play_pause_button"
+            android:layout_width="@dimen/control_bar_media_card_pill_button_width"
+            android:layout_height="@dimen/media_card_large_button_size"
+            android:src="@drawable/ic_play_pause_selector"
+            android:scaleType="center"
+            android:tint="?oemColorSurfaceContainerHigh"
+            android:background="@drawable/pill_button_shape"
+            android:backgroundTint="?oemColorPrimary"
+            android:contentDescription="@null"
+            app:layout_constraintHorizontal_chainStyle="packed"
+            app:layout_constraintHorizontal_bias="0.0"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/playback_action_id1"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <!-- Skip Previous (Circle) -->
+        <ImageButton
+            android:id="@+id/playback_action_id1"
+            android:layout_width="@dimen/control_bar_secondary_action_button_size"
+            android:layout_height="@dimen/control_bar_secondary_action_button_size"
+            android:layout_marginStart="12dp"
+            android:src="@drawable/ic_skip_previous"
+            android:scaleType="fitCenter"
+            android:padding="@dimen/control_bar_secondary_action_button_padding"
+            android:tint="?oemColorOnSurfaceVariant"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@null"
+            app:layout_constraintStart_toEndOf="@id/play_pause_button"
+            app:layout_constraintEnd_toStartOf="@id/playback_action_id2"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <!-- Skip Next (Circle) -->
+        <ImageButton
+            android:id="@+id/playback_action_id2"
+            android:layout_width="@dimen/control_bar_secondary_action_button_size"
+            android:layout_height="@dimen/control_bar_secondary_action_button_size"
+            android:layout_marginStart="12dp"
+            android:src="@drawable/ic_skip_next"
+            android:scaleType="fitCenter"
+            android:padding="@dimen/control_bar_secondary_action_button_padding"
+            android:tint="?oemColorOnSurfaceVariant"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@null"
+            app:layout_constraintStart_toEndOf="@id/playback_action_id1"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

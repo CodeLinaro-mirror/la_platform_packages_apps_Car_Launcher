@@ -26,11 +26,11 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.media3.session.CommandButton
 import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.source.MediaSource
-import com.android.car.media.common.source.MediaSourceViewModel
 
 data class MediaUiState(
     val title: CharSequence?,
@@ -40,7 +40,8 @@ data class MediaUiState(
     val canSkipPrev: Boolean,
     val hasError: Boolean,
     val artworkRef: MediaItemMetadata.ArtworkRef?,
-    val appIcon: Drawable?
+    val appIcon: Drawable?,
+    val customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList()
 )
 
 /**
@@ -48,18 +49,30 @@ data class MediaUiState(
  * Directly observes the car-media-common PlaybackViewModel to produce a clean MediaUiState.
  * Ensures perfect architectural consistency with the DialerViewModel.
  */
-class ReactiveMediaViewModel(
+class MediaViewModel(
     application: Application,
-    val playbackViewModel: PlaybackViewModel,
-    val mediaSourceViewModel: MediaSourceViewModel
+    val playbackViewModel: PlaybackViewModel
 ) : AndroidViewModel(application) {
+
+    private var currentSource: MediaSource? = null
 
     val mediaUiStateLiveData = MediatorLiveData<MediaUiState>().apply {
         var currentMetadata: MediaItemMetadata? = null
         var currentPlaybackState: PlaybackViewModel.PlaybackStateWrapper? = null
-        var currentSource: MediaSource? = null
 
         val updateState = {
+            val rawActions = currentPlaybackState?.customActions ?: emptyList()
+            val filteredActions = rawActions.filter { action ->
+                val standardIconId = action.mExtras?.getInt(CUSTOM_ACTION_ICON_KEY, 0) ?: 0
+                // Exclude Play, Pause, Next, Prev standard actions
+                standardIconId != CommandButton.ICON_PLAY &&
+                        standardIconId != CommandButton.ICON_PAUSE &&
+                        standardIconId != CommandButton.ICON_NEXT &&
+                        standardIconId != CommandButton.ICON_PREVIOUS
+            }
+            // Limit to 9 slots as per the design requirements. We ignore any extra actions for now.
+            val limitedActions = filteredActions.take(9)
+
             val newState = MediaUiState(
                 title = currentMetadata?.title,
                 subtitle = currentMetadata?.subtitle,
@@ -68,14 +81,24 @@ class ReactiveMediaViewModel(
                 canSkipPrev = currentPlaybackState?.isSkipPreviousEnabled ?: false,
                 hasError = currentPlaybackState?.errorMessage != null,
                 artworkRef = currentMetadata?.artworkKey,
-                appIcon = currentSource?.icon
+                appIcon = currentSource?.icon,
+                customActions = limitedActions
             )
             logDebug("Emitting new MediaUiState: $newState")
             value = newState
         }
 
         addSource(playbackViewModel.metadata) { metadata ->
+            val titleChanged = currentMetadata?.title != metadata?.title
+            val subtitleChanged = currentMetadata?.subtitle != metadata?.subtitle
+            val idChanged = currentMetadata?.id != metadata?.id
+            val artworkChanged = currentMetadata?.artworkKey != metadata?.artworkKey
+            val metadataChanged = titleChanged || subtitleChanged || idChanged || artworkChanged
+
             currentMetadata = metadata
+            if (metadataChanged || currentSource == null) {
+                currentSource = playbackViewModel.mediaSource.value
+            }
             updateState()
         }
 
@@ -84,9 +107,11 @@ class ReactiveMediaViewModel(
             updateState()
         }
 
-        addSource(mediaSourceViewModel.primaryMediaSource) { source ->
-            currentSource = source
-            updateState()
+        addSource(playbackViewModel.mediaSource) { source ->
+            if (currentSource == null || currentMetadata == null) {
+                currentSource = source
+                updateState()
+            }
         }
     }
 
@@ -129,22 +154,16 @@ class ReactiveMediaViewModel(
 
     fun openMediaApp(context: Context) {
         logInfo("openMediaApp() invoked to launch active media source")
-        val source = mediaSourceViewModel.primaryMediaSource.value
-        val packageName = source?.packageName
-        val intent = if (!packageName.isNullOrEmpty()) {
-            context.packageManager.getLaunchIntentForPackage(packageName)
-        } else {
-            null
-        }
+        val source = currentSource
 
-        intent?.let { nonNullIntent ->
+        if (source != null) {
             val options = ActivityOptions.makeBasic()
             context.display?.let { options.setLaunchDisplayId(it.displayId) }
-            context.startActivity(nonNullIntent, options.toBundle())
-            logDebug("Launched active media source via package manager intent.")
-        } ?: run {
+            source.launchActivity(context, options)
+            logDebug("Launched active media source via MediaSource.launchActivity.")
+        } else {
             // Fallback to default system media player.
-            logWarn("MediaSource package intent is null! Falling back to system media player.")
+            logWarn("MediaSource is null! Falling back to system media player.")
             val mediaIntent = context.packageManager
                 .getLaunchIntentForPackage(DEFAULT_MEDIA_PACKAGE)
             mediaIntent?.let { fallbackIntent ->
@@ -178,6 +197,15 @@ class ReactiveMediaViewModel(
         }
     }
 
+    fun doCustomAction(action: PlaybackViewModel.RawCustomPlaybackAction) {
+        logInfo("doCustomAction() invoked for: ${action.mAction}")
+        val controller = playbackViewModel.playbackController.value ?: run {
+            logWarn("doCustomAction failed: controller is null")
+            return
+        }
+        controller.doCustomAction(action.mAction, action.mExtras)
+    }
+
     private fun logInfo(msg: String) {
         if (INFO) {
             Log.i(TAG, msg)
@@ -196,16 +224,14 @@ class ReactiveMediaViewModel(
 
     class Factory(
         private val application: Application,
-        private val playbackViewModel: PlaybackViewModel,
-        private val mediaSourceViewModel: MediaSourceViewModel
+        private val playbackViewModel: PlaybackViewModel
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(ReactiveMediaViewModel::class.java)) {
+            if (modelClass.isAssignableFrom(MediaViewModel::class.java)) {
                 @Suppress("UNCHECKED_CAST")
-                return ReactiveMediaViewModel(
+                return MediaViewModel(
                     application,
-                    playbackViewModel,
-                    mediaSourceViewModel
+                    playbackViewModel
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class")
@@ -213,9 +239,10 @@ class ReactiveMediaViewModel(
     }
 
     companion object {
-        private const val TAG = "ReactiveMediaViewModel"
+        private const val TAG = "MediaViewModel"
         private const val DEFAULT_MEDIA_PACKAGE = "com.android.car.media"
         private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
         private val INFO = Log.isLoggable(TAG, Log.INFO)
+        private const val CUSTOM_ACTION_ICON_KEY = "androidx.media.utils.extras.CUSTOM_ACTION_ICON"
     }
 }

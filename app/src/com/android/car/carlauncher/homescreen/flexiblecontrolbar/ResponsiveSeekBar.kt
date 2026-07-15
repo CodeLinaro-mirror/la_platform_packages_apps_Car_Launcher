@@ -92,7 +92,7 @@ class ResponsiveSeekBar @JvmOverloads constructor(
         val h = View.MeasureSpec.getSize(heightMeasureSpec)
 
         if (w > 0 && h > 0) {
-            // 1. Horizontal Space Rule (Timer Visibility) - Checked directly in pixels!
+            // Evaluate timer text visibility based on current layout width threshold.
             val timerWidthThresholdPx = resources.getDimensionPixelSize(
                 R.dimen.control_bar_seekbar_timer_width_threshold
             )
