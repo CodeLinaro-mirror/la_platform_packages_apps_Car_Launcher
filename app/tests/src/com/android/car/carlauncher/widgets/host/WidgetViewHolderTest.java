@@ -19,7 +19,9 @@ package com.android.car.carlauncher.widgets.host;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import android.content.Context;
@@ -168,5 +170,61 @@ public final class WidgetViewHolderTest {
 
         verify(overlayListener).onOverlayDismissed();
         verify(interactionListener).onAddWidgetClicked();
+    }
+
+    @Test
+    public void testUnbind_removesLayoutChangeListener() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView =
+                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+
+        holder.bind(appWidget, /* showOverlay= */ false, null,
+                mock(WidgetViewHolder.OverlayStateListener.class));
+
+        holder.unbind();
+
+        verify(mockHostView, never()).bind(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testBind_removesPreviousLayoutChangeListener() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+
+        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView1 =
+                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        WidgetItem.AppWidgetItem appWidget1 =
+                new WidgetItem.AppWidgetItem("config_1", 1, mockHostView1);
+
+        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView2 =
+                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        WidgetItem.AppWidgetItem appWidget2 =
+                new WidgetItem.AppWidgetItem("config_2", 2, mockHostView2);
+
+        holder.bind(appWidget1, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
+        holder.bind(appWidget2, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
+
+        verify(mockHostView1, never()).bind(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testBind_updatesWidgetContainerHeightFromHostView() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
+        widgetContainer.layout(0, 0, 300, 300);
+
+        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView =
+                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        org.mockito.Mockito.when(mockHostView.getWidgetHeight()).thenReturn(500);
+
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+        holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
+
+        assertEquals(500, widgetContainer.getLayoutParams().height);
     }
 }

@@ -218,6 +218,14 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     }
 
     @Override
+    public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+        super.onViewRecycled(holder);
+        if (holder instanceof WidgetViewHolder widgetHolder) {
+            widgetHolder.unbind();
+        }
+    }
+
+    @Override
     public void onViewDetachedFromWindow(@NonNull RecyclerView.ViewHolder holder) {
         super.onViewDetachedFromWindow(holder);
         if (!(holder instanceof HomeCardViewHolder)) {
