@@ -102,12 +102,12 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     @Override
     public void updateAppWidget(RemoteViews remoteViews) {
         if (remoteViews != null) {
+            Context contextToUse = Token.createOemStyledContext(getContext());
             AppWidgetProviderInfo info = getAppWidgetInfo();
             if (info != null) {
-                CarRemoteComposeApplier.applyCarRemoteComposePlayer(remoteViews,
+                contextToUse = CarRemoteComposeApplier.createContext(contextToUse,
                         info.provider.getPackageName());
             }
-            Context contextToUse = Token.createOemStyledContext(getContext());
             View view = remoteViews.apply(contextToUse, this);
 
             removeAllViews();
