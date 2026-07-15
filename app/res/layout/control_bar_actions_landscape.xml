@@ -38,8 +38,7 @@
             android:layout_height="@dimen/control_bar_additional_button_size"
             android:layout_gravity="center"
             android:src="@drawable/ic_overflow_horizontal"
-            android:background="@drawable/pill_button_shape"
-            android:backgroundTint="@color/control_bar_media_card_panel_button_background"
+            android:background="@drawable/bg_control_bar_icon_button"
             android:tint="@color/control_bar_media_card_panel_button_foreground"
             android:scaleType="center"
             android:contentDescription="@null" />
@@ -58,8 +57,7 @@
             android:layout_height="@dimen/control_bar_additional_button_size"
             android:layout_gravity="center"
             android:src="@drawable/ic_queue"
-            android:background="@drawable/pill_button_shape"
-            android:backgroundTint="@color/control_bar_media_card_panel_button_background"
+            android:background="@drawable/bg_control_bar_icon_button"
             android:tint="@color/control_bar_media_card_panel_button_foreground"
             android:scaleType="center"
             android:contentDescription="@null" />
@@ -78,8 +76,7 @@
             android:layout_height="@dimen/control_bar_additional_button_size"
             android:layout_gravity="center"
             android:src="@drawable/ic_history"
-            android:background="@drawable/pill_button_shape"
-            android:backgroundTint="@color/control_bar_media_card_panel_button_background"
+            android:background="@drawable/bg_control_bar_icon_button"
             android:tint="@color/control_bar_media_card_panel_button_foreground"
             android:scaleType="center"
             android:contentDescription="@null" />

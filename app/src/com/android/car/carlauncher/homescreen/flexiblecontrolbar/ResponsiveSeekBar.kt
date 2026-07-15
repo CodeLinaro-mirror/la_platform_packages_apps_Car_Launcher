@@ -39,6 +39,10 @@ class ResponsiveSeekBar @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : ConstraintLayout(context, attrs, defStyleAttr) {
 
+    override fun dispatchSetPressed(pressed: Boolean) {
+        // Do not dispatch pressed state to children (SeekBar) so the thumb doesn't highlight when the parent card is pressed.
+    }
+
     val seekBar: SeekBar
     val timerText: TextView
 
@@ -74,12 +78,11 @@ class ResponsiveSeekBar @JvmOverloads constructor(
     fun updateProgress(progress: PlaybackProgress?) {
         if (progress == null) return
 
-        val seekBarMax = 1000
-        seekBar.max = seekBarMax
+        seekBar.max = SEEK_BAR_MAX_PROGRESS
 
         val progressFraction = progress.progressFraction
         val calculatedProgress =
-            if (progressFraction < 0) 0 else (seekBarMax * progressFraction).toInt()
+            if (progressFraction < 0) 0 else (SEEK_BAR_MAX_PROGRESS * progressFraction).toInt()
         seekBar.progress = calculatedProgress
 
         val currentTime = progress.currentTimeText ?: "0:00"
@@ -110,5 +113,6 @@ class ResponsiveSeekBar @JvmOverloads constructor(
 
     companion object {
         private const val TAG = "ResponsiveSeekBar"
+        private const val SEEK_BAR_MAX_PROGRESS = 1000
     }
 }

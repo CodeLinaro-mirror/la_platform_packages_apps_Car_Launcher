@@ -222,10 +222,11 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             iconView.setImageDrawable(uiState.appIcon ?: defaultIcon)
         }
 
-        holder.skipNextBtn?.isEnabled = uiState.canSkipNext
-        holder.skipPrevBtn?.isEnabled = uiState.canSkipPrev
+        holder.skipNextBtn?.setControlBarEnabled(uiState.canSkipNext)
+        holder.skipPrevBtn?.setControlBarEnabled(uiState.canSkipPrev)
         holder.playPauseBtn?.isSelected = uiState.isPlaying
         holder.actionPanelView?.setCustomActions(uiState.customActions)
+        holder.actionPanelView?.setQueueEnabled(uiState.hasQueue)
     }
 
     /**
@@ -362,27 +363,33 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             R.dimen.control_bar_portrait_medium_height_threshold
         )
 
+        val appIconSpace = holder.coreControls?.findViewById<View>(R.id.app_icon_space)
         when {
             heightPx < smallThreshold -> {
                 holder.albumArtView?.visibility = View.GONE
                 holder.actionPanelView?.setPanelVisibility(View.GONE)
                 holder.additionalControlsPlaceholder?.visibility = View.GONE
+                appIconSpace?.visibility = View.VISIBLE
             }
             heightPx < mediumThreshold -> {
                 holder.albumArtView?.visibility = View.VISIBLE
                 holder.actionPanelView?.setPanelVisibility(View.GONE)
                 holder.additionalControlsPlaceholder?.visibility = View.GONE
+                appIconSpace?.visibility = View.GONE
             }
             else -> {
                 holder.albumArtView?.visibility = View.VISIBLE
                 holder.actionPanelView?.setPanelVisibility(View.VISIBLE)
                 holder.additionalControlsPlaceholder?.visibility = View.VISIBLE
+                appIconSpace?.visibility = View.GONE
             }
         }
     }
 
     private fun applyLandscapeThresholds(widthPx: Float) {
         val holder = activeHolder ?: return
+        val appIconSpace = holder.coreControls?.findViewById<View>(R.id.app_icon_space)
+        appIconSpace?.visibility = View.VISIBLE
 
         val narrowThreshold = resources.getDimension(
             R.dimen.control_bar_landscape_narrow_width_threshold
@@ -421,4 +428,14 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         resources.getValue(R.dimen.control_bar_aspect_ratio_threshold, ratioTypedVal, true)
         return ratioTypedVal.float
     }
+}
+
+/**
+ * Safely sets the enabled state and corresponding alpha transparency for Flexible Control Bar views.
+ */
+fun View.setControlBarEnabled(enabled: Boolean) {
+    this.isEnabled = enabled
+    val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+    val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+    this.alpha = if (enabled) enabledAlpha else disabledAlpha
 }

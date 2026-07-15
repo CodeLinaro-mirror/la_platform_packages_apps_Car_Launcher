@@ -15,9 +15,6 @@
   -->
 
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="?oemColorSurfaceContainerHigh"/>
-    <corners android:topLeftRadius="?oemShapeCornerExtraLarge"
-        android:topRightRadius="?oemShapeCornerExtraLarge"
-        android:bottomLeftRadius="?oemShapeCornerExtraLarge"
-        android:bottomRightRadius="?oemShapeCornerExtraLarge"/>
+    <solid android:color="?attr/oemColorSurfaceContainerHigh"/>
+    <corners android:radius="?attr/oemShapeCornerMedium"/>
 </shape>

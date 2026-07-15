@@ -449,8 +449,7 @@
         <item name="android:layout_width">@dimen/control_bar_additional_button_size</item>
         <item name="android:layout_height">@dimen/control_bar_additional_button_size</item>
         <item name="android:layout_gravity">center</item>
-        <item name="android:background">@drawable/media_card_button_background</item>
-        <item name="android:backgroundTint">@color/control_bar_media_card_panel_button_background</item>
+        <item name="android:background">@drawable/bg_control_bar_icon_button</item>
         <item name="android:tint">@color/control_bar_media_card_panel_button_foreground</item>
         <item name="android:scaleType">centerInside</item>
     </style>
