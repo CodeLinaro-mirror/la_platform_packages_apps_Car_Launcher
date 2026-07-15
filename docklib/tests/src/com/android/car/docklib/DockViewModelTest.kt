@@ -250,6 +250,19 @@ class DockViewModelTest {
     }
 
     @Test
+    fun pinItem_nonLauncherComponent_itemNotPinned() {
+        val nonLauncherComponent = ComponentName(
+            "untrusted.attacker.app",
+            "untrusted.attacker.InternalActivity"
+        )
+        model.pinItem(nonLauncherComponent, indexToPin = 0)
+
+        items.forEach {
+            assertThat(it.component).isNotEqualTo(nonLauncherComponent)
+        }
+    }
+
+    @Test
     fun pinItem_indexGreaterThanMaxItems_itemNotPinned() {
         val newComponent = createNewComponent(pkg = "newpkg", clazz = "newclass")
         for (i in 0..<MAX_ITEMS) {
