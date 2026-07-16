@@ -19,6 +19,7 @@ package com.android.car.carlauncher.widgets.host;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,6 +41,9 @@ import java.util.stream.Collectors;
  * Delegates list diffing and updates to custom {@link WidgetsDiffer}.
  */
 public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+    private static final String TAG = "WidgetHostAdapter";
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+
     static final int TYPE_HOME_CARD = 0;
 
     static final int TYPE_WIDGET = 1;
@@ -101,6 +105,9 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                 .map(WidgetItem.HomeCardItem.class::cast)
                 .anyMatch(WidgetItem.HomeCardItem::showOverlay);
 
+        if (DEBUG) {
+            Log.d(TAG, "setItems: newItemsCount=" + newItems.size());
+        }
         if (activeOverlayConfigId == null && !isHomeCardOverlayActive) {
             mDiffer.submitList(newItems);
             return;

@@ -226,6 +226,10 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     private void setupNewWidget(int appWidgetId, AppWidgetProviderInfo info,
             String widgetConfigId, boolean isNewWidget) {
+        if (DEBUG) {
+            Log.d(TAG, "setupNewWidget: appWidgetId=" + appWidgetId + ", configId=" + widgetConfigId
+                    + ", isNewWidget=" + isNewWidget + ", provider=" + info.provider);
+        }
         if (!isNewWidget) {
             AppWidgetProviderInfo boundInfo = mAppWidgetManager.getAppWidgetInfo(appWidgetId);
             if (boundInfo != null && boundInfo.provider.equals(info.provider)) {
@@ -262,6 +266,10 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     public void setupAndConfigureWidget(int appWidgetId, AppWidgetProviderInfo info,
             String widgetConfigId, boolean isNewWidget) {
+        if (DEBUG) {
+            Log.d(TAG, "setupAndConfigureWidget: appWidgetId=" + appWidgetId + ", configId="
+                    + widgetConfigId + ", isNewWidget=" + isNewWidget);
+        }
         if (info.configure != null && isNewWidget) {
             inflateAndRenderPlaceholder(appWidgetId, info, widgetConfigId,
                     PendingWidgetView.State.NEEDS_CONFIG);
@@ -278,9 +286,14 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     public void inflateAndRenderHostView(int appWidgetId, AppWidgetProviderInfo info,
             String widgetConfigId) {
+        if (DEBUG) {
+            Log.d(TAG, "inflateAndRenderHostView: appWidgetId=" + appWidgetId + ", configId="
+                    + widgetConfigId + ", provider=" + info.provider);
+        }
         CarAppWidgetHostView hostView = (CarAppWidgetHostView) mAppWidgetHost.createView(
                 mContext, appWidgetId, info);
         if (hostView == null) {
+            Log.w(TAG, "inflateAndRenderHostView: mAppWidgetHost.createView returned null!");
             return;
         }
         mActiveWidgets.put(widgetConfigId,

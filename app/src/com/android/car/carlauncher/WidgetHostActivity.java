@@ -44,6 +44,7 @@ import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
+import com.android.car.carlauncher.widgets.host.WidgetSnapHelper;
 import com.android.car.carlauncher.widgets.host.WidgetTouchHelperCallback;
 import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 
@@ -108,6 +109,9 @@ public class WidgetHostActivity extends AppCompatActivity {
         mRecyclerView = findViewById(R.id.widget_recycler_view);
         mAdapter = new WidgetHostAdapter(this, mHomeCardManager);
         mRecyclerView.setAdapter(mAdapter);
+
+        WidgetSnapHelper snapHelper = new WidgetSnapHelper();
+        snapHelper.attachToRecyclerView(mRecyclerView);
 
         if (Flags.widgets()) {
             mCarAppWidgetHost = new CarAppWidgetHost(this, getResources().getInteger(
