@@ -28,6 +28,9 @@ import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -38,11 +41,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.oem.tokens.Token;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -55,6 +60,9 @@ import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
 public final class WidgetHostAdapterTest {
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private Context mContext;
     @Mock
@@ -138,6 +146,7 @@ public final class WidgetHostAdapterTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_FLEXIBLE_CONTROL_BAR)
     public void testOnViewAttachedToWindow_bindsHomeCardManager() {
         FrameLayout itemView = new FrameLayout(mContext);
         View.inflate(mContext, R.layout.control_bar_container, itemView);
@@ -164,6 +173,7 @@ public final class WidgetHostAdapterTest {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_FLEXIBLE_CONTROL_BAR)
     public void testOnViewDetachedFromWindow_unbindsHomeCardManager() {
         FrameLayout itemView = new FrameLayout(mContext);
         View.inflate(mContext, R.layout.control_bar_container, itemView);
@@ -365,5 +375,40 @@ public final class WidgetHostAdapterTest {
 
         // Expected list: item2, item0, item1
         verify(mMockDiffer).submitList(Arrays.asList(item2, item0, item1));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FLEXIBLE_CONTROL_BAR)
+    public void testOnViewAttached_flexibleControlBar_doesNotBindHomeCardManager() {
+        FrameLayout itemView = new FrameLayout(mContext);
+        View.inflate(mContext, R.layout.flexible_control_bar_container, itemView);
+
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+
+        mAdapter.onViewAttachedToWindow(holder);
+
+        verify(mMockHomeCardManager, never()).bindContainer(any());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FLEXIBLE_CONTROL_BAR)
+    public void testOnViewDetached_flexibleControlBar_doesNotUnbindHomeCardManager() {
+        FrameLayout itemView = new FrameLayout(mContext);
+        View.inflate(mContext, R.layout.flexible_control_bar_container, itemView);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+
+        mAdapter.onViewDetachedFromWindow(holder);
+
+        verify(mMockHomeCardManager, never()).unbindContainer();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FLEXIBLE_CONTROL_BAR)
+    public void testOnViewRecycled_withFlexibleControlBarEnabled_unbindsViewHolder() {
+        HomeCardViewHolder mockHolder = org.mockito.Mockito.mock(HomeCardViewHolder.class);
+
+        mAdapter.onViewRecycled(mockHolder);
+
+        verify(mockHolder).unbind();
     }
 }

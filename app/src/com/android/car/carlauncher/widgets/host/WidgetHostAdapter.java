@@ -29,6 +29,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 
@@ -44,7 +45,7 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     private static final String TAG = "WidgetHostAdapter";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
-    static final int TYPE_HOME_CARD = 0;
+    public static final int TYPE_HOME_CARD = 0;
 
     static final int TYPE_WIDGET = 1;
     @VisibleForTesting
@@ -150,7 +151,11 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         if (viewType == TYPE_HOME_CARD) {
-            View view = inflater.inflate(R.layout.control_bar_container, parent, false);
+            // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
+            int layoutRes = Flags.flexibleControlBar()
+                    ? R.layout.flexible_control_bar_container
+                    : R.layout.control_bar_container;
+            View view = inflater.inflate(layoutRes, parent, false);
             return new HomeCardViewHolder(view);
         } else if (viewType == TYPE_ADD_WIDGET_BUTTON) {
             View view = inflater.inflate(R.layout.widget_add_button_item, parent, false);
@@ -220,8 +225,11 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
             return;
         }
         homeCardHolder.setInitialized(true);
-        ViewGroup container = homeCardHolder.itemView.findViewById(R.id.control_bar_area);
-        mHomeCardManager.bindContainer(container);
+        // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
+        if (!Flags.flexibleControlBar()) {
+            ViewGroup container = homeCardHolder.itemView.findViewById(R.id.control_bar_area);
+            mHomeCardManager.bindContainer(container);
+        }
     }
 
     @Override
@@ -229,6 +237,11 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         super.onViewRecycled(holder);
         if (holder instanceof WidgetViewHolder widgetHolder) {
             widgetHolder.unbind();
+        } else if (holder instanceof HomeCardViewHolder homeCardHolder) {
+            // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
+            if (Flags.flexibleControlBar()) {
+                homeCardHolder.unbind();
+            }
         }
     }
 
@@ -240,7 +253,10 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         }
         HomeCardViewHolder homeCardHolder = (HomeCardViewHolder) holder;
         homeCardHolder.setInitialized(false);
-        mHomeCardManager.unbindContainer();
+        // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
+        if (!Flags.flexibleControlBar()) {
+            mHomeCardManager.unbindContainer();
+        }
     }
 
     /**

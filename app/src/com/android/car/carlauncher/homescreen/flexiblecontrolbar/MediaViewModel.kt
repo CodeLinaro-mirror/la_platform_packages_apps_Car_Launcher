@@ -109,16 +109,8 @@ class MediaViewModel(
         }
 
         addSource(playbackViewModel.metadata) { metadata ->
-            val titleChanged = currentMetadata?.title != metadata?.title
-            val subtitleChanged = currentMetadata?.subtitle != metadata?.subtitle
-            val idChanged = currentMetadata?.id != metadata?.id
-            val artworkChanged = currentMetadata?.artworkKey != metadata?.artworkKey
-            val metadataChanged = titleChanged || subtitleChanged || idChanged || artworkChanged
-
             currentMetadata = metadata
-            if (metadataChanged || currentSource == null) {
-                currentSource = playbackViewModel.mediaSource.value
-            }
+            currentSource = playbackViewModel.mediaSource.value
             updateState()
         }
 
