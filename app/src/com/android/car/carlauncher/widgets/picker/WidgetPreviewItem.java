@@ -16,6 +16,7 @@
 
 package com.android.car.carlauncher.widgets.picker;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 
 import androidx.annotation.NonNull;
@@ -27,21 +28,17 @@ import androidx.annotation.Nullable;
 public class WidgetPreviewItem {
     private final String mLabel;
     private final int mPreviewLayoutId;
-    private final int mPreviewImageId;
-    private final ComponentName mComponentName;
+    private final AppWidgetProviderInfo mInfo;
 
     /**
      * @param label           The label for the widget preview.
      * @param previewLayoutId The layout id for the preview.
-     * @param previewImage    The image id for the preview.
-     * @param componentName   The ComponentName of the widget provider.
+     * @param info            The AppWidgetProviderInfo of the widget provider.
      */
-    public WidgetPreviewItem(@Nullable String label, int previewLayoutId, int previewImage,
-            @NonNull ComponentName componentName) {
+    public WidgetPreviewItem(@Nullable String label, @NonNull AppWidgetProviderInfo info) {
         mLabel = label;
-        mPreviewLayoutId = previewLayoutId;
-        mPreviewImageId = previewImage;
-        mComponentName = componentName;
+        mPreviewLayoutId = (info.previewLayout != 0) ? info.previewLayout : info.initialLayout;
+        mInfo = info;
     }
 
     /**
@@ -63,7 +60,7 @@ public class WidgetPreviewItem {
      * Returns the image id for the widget preview.
      */
     public int getPreviewImageId() {
-        return mPreviewImageId;
+        return mInfo.previewImage;
     }
 
     /**
@@ -71,7 +68,7 @@ public class WidgetPreviewItem {
      */
     @NonNull
     public String getPackageName() {
-        return mComponentName.getPackageName();
+        return mInfo.provider.getPackageName();
     }
 
     /**
@@ -79,6 +76,14 @@ public class WidgetPreviewItem {
      */
     @NonNull
     public ComponentName getComponentName() {
-        return mComponentName;
+        return mInfo.provider;
+    }
+
+    /**
+     * Returns the AppWidgetProviderInfo of the widget provider.
+     */
+    @NonNull
+    public AppWidgetProviderInfo getInfo() {
+        return mInfo;
     }
 }

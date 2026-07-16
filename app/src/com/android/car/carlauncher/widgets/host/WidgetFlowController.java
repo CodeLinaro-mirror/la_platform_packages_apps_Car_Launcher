@@ -31,10 +31,12 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.WidgetHostActivity;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
+import com.android.car.carlauncher.widgets.WidgetConstants;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 import com.android.car.carlauncher.widgets.picker.WidgetPickerActivity;
 
@@ -357,6 +359,14 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     @Override
     public void onAddWidgetClicked() {
         Intent pickerIntent = new Intent(mContext, WidgetPickerActivity.class);
+        pickerIntent.putExtra(WidgetConstants.EXTRA_DEFAULT_WIDGET_WIDTH,
+                mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_width));
+        pickerIntent.putExtra(WidgetConstants.EXTRA_DEFAULT_WIDGET_HEIGHT,
+                mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height));
+        pickerIntent.putExtra(WidgetConstants.EXTRA_MAX_WIDGET_WIDTH,
+                mContext.getResources().getDimensionPixelSize(R.dimen.max_widget_width));
+        pickerIntent.putExtra(WidgetConstants.EXTRA_MAX_WIDGET_HEIGHT,
+                mContext.getResources().getDimensionPixelSize(R.dimen.max_widget_height));
         Intent resultIntent = new Intent(WidgetHostActivity.ACTION_WIDGET_PICK_RESULT);
         resultIntent.setPackage(mContext.getPackageName());
         PendingIntent pendingIntent = PendingIntent.getBroadcast(

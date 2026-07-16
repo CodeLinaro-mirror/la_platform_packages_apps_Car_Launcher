@@ -18,6 +18,7 @@ package com.android.car.carlauncher.widgets.picker;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -34,7 +35,12 @@ public class WidgetPreviewItemTest {
         int imageId = 456;
         ComponentName componentName = new ComponentName("com.test.package", "com.test.Class");
 
-        WidgetPreviewItem item = new WidgetPreviewItem(label, layoutId, imageId, componentName);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewLayout = layoutId;
+        info.previewImage = imageId;
+        info.provider = componentName;
+
+        WidgetPreviewItem item = new WidgetPreviewItem(label, info);
 
         assertThat(item.getLabel()).isEqualTo(label);
         assertThat(item.getPreviewLayoutId()).isEqualTo(layoutId);
@@ -46,7 +52,12 @@ public class WidgetPreviewItemTest {
     @Test
     public void testWidgetPreviewItem_nullLabel() {
         ComponentName componentName = new ComponentName("pkg", "cls");
-        WidgetPreviewItem item = new WidgetPreviewItem(null, 1, 2, componentName);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewLayout = 1;
+        info.previewImage = 2;
+        info.provider = componentName;
+
+        WidgetPreviewItem item = new WidgetPreviewItem(null, info);
         assertThat(item.getLabel()).isNull();
         assertThat(item.getPackageName()).isEqualTo("pkg");
         assertThat(item.getComponentName()).isEqualTo(componentName);

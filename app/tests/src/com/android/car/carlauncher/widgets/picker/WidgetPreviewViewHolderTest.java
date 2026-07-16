@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.junit.Assert.assertNotNull;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.content.ComponentName;
 import android.content.Context;
@@ -89,6 +90,8 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
         when(mMockItemView.findViewById(R.id.widget_preview_click_overlay))
                 .thenReturn(mMockClickOverlay);
         when(mMockItemView.getContext()).thenReturn(mMockContext);
+        when(mMockContext.getResources()).thenReturn(mMockResources);
+        when(mMockResources.getFloat(R.dimen.widget_scale_factor)).thenReturn(1.0f);
 
         when(mMockContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE))
                 .thenReturn(mMockLayoutInflater);
@@ -104,8 +107,10 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
                 .thenThrow(new PackageManager.NameNotFoundException());
 
         ComponentName componentName = new ComponentName("com.test", "cls");
-        WidgetPreviewItem item = new WidgetPreviewItem("Test", 0, 0, componentName);
-        mViewHolder.bind(item, mMockListener);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
 
         verify(mMockPreviewImage).setImageResource(android.R.drawable.ic_menu_gallery);
         verify(mMockPreviewImage).setVisibility(View.VISIBLE);
@@ -119,8 +124,11 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
                 .thenReturn(mMockInflatedLayout);
 
         ComponentName componentName = new ComponentName("com.test", "cls");
-        WidgetPreviewItem item = new WidgetPreviewItem("Test", 123, 0, componentName);
-        mViewHolder.bind(item, mMockListener);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewLayout = 123;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
 
         verify(mMockPreviewContainer).removeAllViews();
         verify(mMockPreviewContainer).addView(mMockInflatedLayout);
@@ -136,8 +144,11 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
                 .thenReturn(mMockDrawable);
 
         ComponentName componentName = new ComponentName("com.test", "cls");
-        WidgetPreviewItem item = new WidgetPreviewItem("Test", 0, 456, componentName);
-        mViewHolder.bind(item, mMockListener);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewImage = 456;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
 
         verify(mMockPreviewImage).setImageDrawable(mMockDrawable);
         verify(mMockPreviewImage).setVisibility(View.VISIBLE);
@@ -149,13 +160,18 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
                 .thenReturn(mMockRemoteContext);
 
         ComponentName componentName = new ComponentName("com.test", "cls");
-        WidgetPreviewItem itemWithLabel = new WidgetPreviewItem("Label", 0, 0, componentName);
-        mViewHolder.bind(itemWithLabel, mMockListener);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = componentName;
+
+        WidgetPreviewItem itemWithLabel = new WidgetPreviewItem("Label", info);
+        mViewHolder.bind(itemWithLabel, mMockListener, 0, 0, Integer.MAX_VALUE,
+                Integer.MAX_VALUE);
         verify(mMockWidgetLabel).setVisibility(View.VISIBLE);
         verify(mMockWidgetLabel).setText("Label");
 
-        WidgetPreviewItem itemWithoutLabel = new WidgetPreviewItem(null, 0, 0, componentName);
-        mViewHolder.bind(itemWithoutLabel, mMockListener);
+        WidgetPreviewItem itemWithoutLabel = new WidgetPreviewItem(null, info);
+        mViewHolder.bind(itemWithoutLabel, mMockListener, 0, 0, Integer.MAX_VALUE,
+                Integer.MAX_VALUE);
         verify(mMockWidgetLabel, atLeastOnce()).setVisibility(View.GONE);
     }
 
@@ -165,8 +181,10 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
                 .thenReturn(mMockRemoteContext);
 
         ComponentName componentName = new ComponentName("com.test", "cls");
-        WidgetPreviewItem item = new WidgetPreviewItem("Test", 0, 0, componentName);
-        mViewHolder.bind(item, mMockListener);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
 
         // Capture click listener on CardView
         ArgumentCaptor<View.OnClickListener> cardClickCaptor =
@@ -187,5 +205,18 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
         // Trigger click on ClickOverlay and verify listener is called
         overlayClickCaptor.getValue().onClick(mMockClickOverlay);
         verify(mMockListener, times(2)).onWidgetPreviewClick(item);
+    }
+
+    @Test
+    public void testBind_withNullInteractionListener_doesNotCrash() throws Exception {
+        ComponentName componentName = new ComponentName("com.test", "cls");
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+
+        mViewHolder.bind(item, null, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+        verify(mMockCardView).setOnClickListener(any());
+        verify(mMockClickOverlay).setOnClickListener(any());
     }
 }
