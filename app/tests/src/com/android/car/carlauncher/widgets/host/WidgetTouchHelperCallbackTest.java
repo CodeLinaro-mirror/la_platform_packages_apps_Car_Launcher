@@ -59,8 +59,8 @@ public final class WidgetTouchHelperCallbackTest {
     }
 
     @Test
-    public void testIsLongPressDragEnabled_returnsTrue() {
-        assertThat(mCallback.isLongPressDragEnabled()).isTrue();
+    public void testIsLongPressDragEnabled_returnsFalse() {
+        assertThat(mCallback.isLongPressDragEnabled()).isFalse();
     }
 
     @Test

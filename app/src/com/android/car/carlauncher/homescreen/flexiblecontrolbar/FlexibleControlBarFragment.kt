@@ -17,14 +17,14 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import com.android.car.carlauncher.MediaSessionUtils
 import com.android.car.media.common.playback.PlaybackViewModel
-import com.android.car.media.common.source.MediaSourceViewModel
+import com.android.car.media.common.ui.PlaybackCardViewModel
 
 /**
  * A Fragment that hosts the Flexible Control Bar.
@@ -33,6 +33,7 @@ import com.android.car.media.common.source.MediaSourceViewModel
 class FlexibleControlBarFragment : Fragment() {
 
     private lateinit var adaptiveControlBar: AdaptiveControlBar
+    private lateinit var binder: FlexibleControlBarBinder
     private var pendingIsDialer: Boolean? = null
 
     override fun onCreateView(
@@ -50,84 +51,49 @@ class FlexibleControlBarFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setupMediaBindings()
-        setupDialerBindings()
+        setupBindings()
     }
 
-    private fun setupMediaBindings() {
+    override fun onDestroyView() {
+        super.onDestroyView()
+        if (this::binder.isInitialized) {
+            binder.destroy()
+        }
+    }
+
+    private fun setupBindings() {
         val app = requireActivity().application
         val mode = android.car.media.CarMediaManager.MEDIA_SOURCE_MODE_PLAYBACK
 
         // Retrieve ViewModel instances.
-        val mediaSourceVM = MediaSourceViewModel.get(app, mode)
         val playbackVM = PlaybackViewModel.get(app, mode)
 
         val mediaVM = ViewModelProvider(
             this,
-            ReactiveMediaViewModel.Factory(app, playbackVM, mediaSourceVM)
-        ).get(ReactiveMediaViewModel::class.java)
+            MediaViewModel.Factory(app, playbackVM)
+        ).get(MediaViewModel::class.java)
 
-        // 1. Observe Media UI State and Progress
-        mediaVM.mediaUiStateLiveData.observe(viewLifecycleOwner) { state ->
-            adaptiveControlBar.mediaView.setMediaUiState(state)
-        }
-        mediaVM.progressLiveData.observe(viewLifecycleOwner) { progress ->
-            adaptiveControlBar.mediaView.setMediaProgress(progress)
-        }
-
-        // 2. Bind Media interaction callbacks
-        adaptiveControlBar.mediaView.onPlayPauseClickListener = { mediaVM.playPause() }
-        adaptiveControlBar.mediaView.onSkipNextClickListener = { mediaVM.skipNext() }
-        adaptiveControlBar.mediaView.onSkipPrevClickListener = { mediaVM.skipPrev() }
-        adaptiveControlBar.mediaView.onCardClickListener = {
-            mediaVM.openMediaApp(requireContext())
-        }
-        adaptiveControlBar.mediaView.onSeekListener = { fraction -> mediaVM.seekTo(fraction) }
-    }
-
-    private fun setupDialerBindings() {
-        val dialerViewModel = ViewModelProvider(
+        val dialerVM = ViewModelProvider(
             this,
-            DialerViewModel.Factory(requireActivity().application)
+            DialerViewModel.Factory(app)
         ).get(DialerViewModel::class.java)
-        val dialerView = adaptiveControlBar.dialerView
 
-        dialerView.onHangUpClickListener = { dialerViewModel.disconnectCall() }
-        dialerView.onMuteClickListener = {
-            // Optimistic UI update: toggle the visual state immediately to mask IPC latency
-            dialerView.setCallAudioState(!dialerView.isMuted)
-            dialerViewModel.toggleMute()
-        }
-        val launchDialpad: () -> Unit = {
-            dialerViewModel.openDialpad(requireContext())
-        }
-        dialerView.onDialpadClickListener = launchDialpad
-        dialerView.onAppIconClickListener = launchDialpad
-
-        dialerViewModel.getDefaultDialerPackage(requireContext())?.let { pkg ->
-            try {
-                val icon = requireContext().packageManager.getApplicationIcon(pkg)
-                dialerView.setAppIcon(icon)
-            } catch (e: Exception) {
-                Log.e("FlexibleControlBar", "Failed to load default dialer app icon", e)
-            }
+        val playbackCardVM = ViewModelProvider(this).get(PlaybackCardViewModel::class.java)
+        if (playbackCardVM.needsInitialization()) {
+            val models = MediaSessionUtils.getMediaModels(requireContext())
+            playbackCardVM.init(models)
         }
 
-        dialerViewModel.dialerUiStateLiveData.observe(viewLifecycleOwner) { state ->
-            if (state != null) dialerView.setDialerUiState(state)
-        }
-
-        dialerViewModel.callAudioStateLiveData.observe(viewLifecycleOwner) { audioState ->
-            if (audioState != null) {
-                @Suppress("DEPRECATION")
-                dialerView.setCallAudioState(audioState.isMuted)
-            }
-        }
-
-        // Observe Dialer Primary Call stream.
-        dialerViewModel.primaryCallLiveData.observe(viewLifecycleOwner) { call ->
-            adaptiveControlBar.setDialerMode(call != null)
-        }
+        binder = FlexibleControlBarBinder(
+            requireContext(),
+            viewLifecycleOwner,
+            adaptiveControlBar,
+            mediaVM,
+            dialerVM,
+            playbackVM,
+            playbackCardVM
+        )
+        binder.bind()
     }
 
     /**

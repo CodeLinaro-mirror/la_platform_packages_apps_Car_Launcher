@@ -43,7 +43,7 @@
     <string name="create_widget" msgid="4654097463314645462">"🍌 Luo"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"Widgetin esikatselu"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"Suodatinkuvake"</string>
-    <string name="control_bar_debug_title" msgid="1983342149631149548">"Responsiivisen säätöpalkin Playground"</string>
+    <string name="control_bar_debug_title" msgid="1983342149631149548">"Responsiivisen säätöpalkin kokeiluympäristö"</string>
     <string name="control_bar_debug_dialer_mode" msgid="2592078052162531629">"Puhelutila"</string>
     <string name="control_bar_debug_width_format" msgid="3677494656412751007">"Leveys: %1$ddp"</string>
     <string name="control_bar_debug_height_format" msgid="9127482513434615159">"Korkeus: %1$ddp"</string>
@@ -57,9 +57,7 @@
     <skip />
     <!-- no translation found for remove_widget (7886903849106228471) -->
     <skip />
-    <!-- no translation found for move_widget_negative (4253230438313473786) -->
-    <skip />
-    <!-- no translation found for move_widget_positive (6094670034716592216) -->
+    <!-- no translation found for dismiss_overlay (2473522464175509842) -->
     <skip />
     <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
     <skip />

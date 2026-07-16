@@ -39,6 +39,7 @@ import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebug
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
 import com.android.car.carlauncher.widgets.WidgetRepository;
+import com.android.car.carlauncher.widgets.host.WidgetDragTouchListener;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
@@ -120,6 +121,10 @@ public class WidgetHostActivity extends AppCompatActivity {
 
             ItemTouchHelper touchHelper = new ItemTouchHelper(callback);
             touchHelper.attachToRecyclerView(mRecyclerView);
+
+            // Add custom long-press detection that respects requestDisallowInterceptTouchEvent
+            mRecyclerView.addOnItemTouchListener(
+                    new WidgetDragTouchListener(mRecyclerView, touchHelper));
 
             mViewModel = acquireViewModel();
             mViewModel.getActiveWidgets().observe(this, widgets -> {

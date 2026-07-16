@@ -16,14 +16,18 @@
 
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
+import android.util.TypedValue
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -31,13 +35,292 @@ import org.junit.runner.RunWith
 class AdaptiveMediaControlBarViewTest {
 
     @Test
-    fun testInitialization_inflatesCoreLayout() {
+    fun testInitialization_doesNotInflateUntilMeasured() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val mediaView = AdaptiveMediaControlBarView(activity)
+                assertNull(mediaView.findViewById<View>(R.id.title))
+            }
+        }
+    }
+
+    @Test
+    fun testOnMeasure_withPortraitDimensions_inflatesPortraitLayout() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val heightPx = 400
+                val widthPx = (heightPx * (aspectRatioThreshold - 0.2f)).toInt()
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                assertNotNull(mediaView.findViewById<View>(R.id.buttons_container))
                 assertNotNull(mediaView.findViewById<View>(R.id.title))
-                assertNotNull(mediaView.findViewById<View>(R.id.subtitle))
-                assertNotNull(mediaView.findViewById<View>(R.id.playback_seek_bar))
+                assertNull(mediaView.findViewById<View>(R.id.left_column))
+            }
+        }
+    }
+
+    @Test
+    fun testOnMeasure_withLandscapeDimensions_inflatesLandscapeLayout() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val heightPx = 200
+                val widthPx = (heightPx * (aspectRatioThreshold + 0.5f)).toInt()
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                assertNotNull(additionalControls)
+                assertNotNull(mediaView.findViewById<View>(R.id.left_column))
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_portrait_small() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val smallThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_portrait_small_height_threshold
+                )
+                val heightPx = (smallThresholdPx - 10 * density).toInt()
+                val widthPx = 400
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val albumArt = mediaView.findViewById<View>(R.id.album_art)
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+
+                assertEquals(View.GONE, albumArt?.visibility)
+                assertEquals(View.GONE, additionalControls?.visibility)
+                assertEquals(false, seekbar?.isInteractive)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_portrait_medium() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val smallThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_portrait_small_height_threshold
+                )
+                val mediumThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_portrait_medium_height_threshold
+                )
+                val heightPx = ((smallThresholdPx + mediumThresholdPx) / 2).toInt()
+                val widthPx = 400
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val albumArt = mediaView.findViewById<View>(R.id.album_art)
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+
+                assertEquals(View.VISIBLE, albumArt?.visibility)
+                assertEquals(View.GONE, additionalControls?.visibility)
+                assertEquals(true, seekbar?.isInteractive)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_portrait_large() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val mediumThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_portrait_medium_height_threshold
+                )
+                val heightPx = (mediumThresholdPx + 50 * density).toInt()
+                val widthPx = 400
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val albumArt = mediaView.findViewById<View>(R.id.album_art)
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+
+                assertEquals(View.VISIBLE, albumArt?.visibility)
+                assertEquals(View.VISIBLE, additionalControls?.visibility)
+                assertEquals(true, seekbar?.isInteractive)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_landscape_narrow() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val narrowThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_landscape_narrow_width_threshold
+                )
+                val widthPx = (narrowThresholdPx - 10 * density).toInt()
+
+                // Choose height to guarantee Landscape aspect ratio >= threshold
+                val widthDp = widthPx / density
+                val heightDp = widthDp / (aspectRatioThreshold + 0.1f)
+                val heightPx = (heightDp * density).toInt()
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val albumArt = mediaView.findViewById<View>(R.id.album_art)
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+
+                assertEquals(View.GONE, albumArt?.visibility)
+                assertEquals(View.GONE, additionalControls?.visibility)
+                assertEquals(false, seekbar?.isInteractive)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_landscape_medium() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val narrowThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_landscape_narrow_width_threshold
+                )
+                val mediumThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_landscape_medium_width_threshold
+                )
+                val widthPx = ((narrowThresholdPx + mediumThresholdPx) / 2).toInt()
+
+                // Choose height to guarantee Landscape aspect ratio >= threshold
+                val widthDp = widthPx / density
+                val heightDp = widthDp / (aspectRatioThreshold + 0.1f)
+                val heightPx = (heightDp * density).toInt()
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val albumArt = mediaView.findViewById<View>(R.id.album_art)
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+
+                assertEquals(View.VISIBLE, albumArt?.visibility)
+                assertEquals(View.GONE, additionalControls?.visibility)
+                assertEquals(true, seekbar?.isInteractive)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_landscape_large() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val mediumThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_landscape_medium_width_threshold
+                )
+                val widthPx = (mediumThresholdPx + 50 * density).toInt()
+
+                // Choose height to guarantee Landscape aspect ratio >= threshold
+                val widthDp = widthPx / density
+                val heightDp = widthDp / (aspectRatioThreshold + 0.1f)
+                val heightPx = (heightDp * density).toInt()
+
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val albumArt = mediaView.findViewById<View>(R.id.album_art)
+                val additionalControls = mediaView.findViewById<View>(R.id.additional_controls)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+
+                assertEquals(View.VISIBLE, albumArt?.visibility)
+                assertEquals(View.VISIBLE, additionalControls?.visibility)
+                assertEquals(true, seekbar?.isInteractive)
             }
         }
     }
@@ -45,8 +328,16 @@ class AdaptiveMediaControlBarViewTest {
     @Test
     fun testSetMediaUiState_updatesMetadata() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
             scenario.onActivity { activity ->
-                val mediaView = AdaptiveMediaControlBarView(activity)
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(400, 500)
+                activity.setContentView(mediaView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
                 val state = MediaUiState(
                     title = "Test Song",
                     subtitle = "Test Artist",
@@ -58,7 +349,9 @@ class AdaptiveMediaControlBarViewTest {
                     appIcon = null
                 )
                 mediaView.setMediaUiState(state)
+            }
 
+            scenario.onActivity {
                 val titleView = mediaView.findViewById<TextView>(R.id.title)
                 val subtitleView = mediaView.findViewById<TextView>(R.id.subtitle)
 

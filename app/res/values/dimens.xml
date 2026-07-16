@@ -143,10 +143,26 @@
     <item name="widget_drag_move_threshold" type="dimen" format="float">0.15</item>
 
 
-    <!-- Control bar dimens -->
+    <dimen name="car_panel_border_width">3dp</dimen>
+
+    <!-- Control Bar Static Configuration -->
     <dimen name="control_bar_height">411dp</dimen>
     <dimen name="control_bar_media_card_radius">48dp</dimen>
     <dimen name="control_bar_media_card_padding">32dp</dimen>
+    <!-- ============================================== -->
+    <!-- Flexible Media Control Bar dimens              -->
+    <!-- ============================================== -->
+
+    <!-- Media Breakpoints -->
+    <item name="control_bar_aspect_ratio_threshold" format="float" type="dimen">2.0</item>
+    <dimen name="control_bar_portrait_small_height_threshold">320dp</dimen>
+    <dimen name="control_bar_portrait_medium_height_threshold">440dp</dimen>
+    <dimen name="control_bar_landscape_narrow_width_threshold">580dp</dimen>
+    <dimen name="control_bar_landscape_medium_width_threshold">830dp</dimen>
+    <dimen name="control_bar_seekbar_timer_width_threshold">400dp</dimen>
+
+    <!-- Static Media Configs -->
+    <dimen name="control_bar_core_controls_min_height">108dp</dimen>
     <dimen name="control_bar_media_card_view_end_margin">48dp</dimen>
     <dimen name="control_bar_media_card_icon_size">48dp</dimen>
     <dimen name="control_bar_media_card_custom_action_spacing">72dp</dimen>
@@ -156,6 +172,7 @@
     <dimen name="control_bar_media_card_half_pill_button_width">120dp</dimen>
     <dimen name="control_bar_media_card_pill_button_width">160dp</dimen>
     <dimen name="control_bar_media_card_app_icon_size">26dp</dimen>
+    <dimen name="control_bar_app_icon_size">36dp</dimen>
     <dimen name="control_bar_media_card_album_art_size">200dp</dimen>
     <dimen name="control_bar_media_card_custom_action_layout_horizontal_padding">38dp</dimen>
     <dimen name="control_bar_media_card_queue_item_thumbnail_size">112dp</dimen>
@@ -170,57 +187,43 @@
     <dimen name="control_bar_media_card_history_thumbnail_size">30dp</dimen>
     <dimen name="control_bar_media_card_history_item_margin_small">12dp</dimen>
     <dimen name="control_bar_media_card_history_item_margin_large">24dp</dimen>
+    <dimen name="control_bar_action_panel_item_spacing">8dp</dimen>
     <dimen name="control_bar_media_card_history_item_width_active">316dp</dimen>
     <dimen name="control_bar_media_card_history_item_width_inactive">220dp</dimen>
     <dimen name="control_bar_media_card_subtitle_top_margin">8dp</dimen>
     <dimen name="control_bar_media_card_playback_button_icon_padding">20dp</dimen>
     <dimen name="control_bar_additional_panel_size">88dp</dimen>
     <dimen name="control_bar_additional_button_size">56dp</dimen>
+    <dimen name="control_bar_secondary_action_button_size">64dp</dimen>
+    <dimen name="control_bar_secondary_action_button_padding">16dp</dimen>
+    <dimen name="control_bar_seekbar_track_thickness">8dp</dimen>
+    <dimen name="control_bar_album_art_max_height">264dp</dimen>
+    <dimen name="control_bar_album_art_min_height">36dp</dimen>
+    <dimen name="control_bar_drag_handle_length">72dp</dimen>
+    <dimen name="control_bar_drag_handle_thickness">8dp</dimen>
 
-    <dimen name="car_panel_border_width">3dp</dimen>
-
-    <!-- Flexible Control Bar Breakpoints -->
-    <!-- Aspect ratio threshold to trigger landscape mode -->
-    <item name="control_bar_aspect_ratio_threshold" format="float" type="dimen">2.0</item>
-
-    <!-- Portrait progressive height thresholds -->
-    <dimen name="control_bar_portrait_small_height_threshold">320dp</dimen>
-    <dimen name="control_bar_portrait_medium_height_threshold">440dp</dimen>
-    <dimen name="control_bar_dialer_avatar_height_threshold">312dp</dimen>
-
-    <!-- Landscape progressive width thresholds -->
-    <dimen name="control_bar_landscape_narrow_width_threshold">580dp</dimen>
-    <dimen name="control_bar_landscape_medium_width_threshold">830dp</dimen>
-
-    <!-- SeekBar thresholds -->
-    <dimen name="control_bar_seekbar_timer_width_threshold">400dp</dimen>
-
-    <!-- Flexible Control Bar Sizing Allocations -->
-    <!-- Portrait small core controls height -->
+    <!-- Portrait-Specific Media Configs -->
     <dimen name="control_bar_portrait_small_core_controls_height">88dp</dimen>
 
-    <!-- Core controls minimum height -->
-    <dimen name="control_bar_core_controls_min_height">108dp</dimen>
+    <!-- Landscape-Specific Media Configs -->
+    <dimen name="control_bar_queue_item_height">96dp</dimen>
+    <dimen name="control_bar_queue_item_width_landscape">480dp</dimen>
+    <dimen name="control_bar_history_item_width_landscape">480dp</dimen>
+    <dimen name="control_bar_app_icon_spacer_width_landscape">52dp</dimen>
 
-    <!-- SeekBar track thickness -->
-    <dimen name="control_bar_seekbar_track_thickness">4dp</dimen>
+    <!-- ============================================== -->
+    <!-- Flexible Dialer Control Bar dimens             -->
+    <!-- ============================================== -->
 
-    <!-- Flexible Dialer Control Bar dimens -->
+    <!-- Dialer Breakpoints -->
     <dimen name="control_bar_dialer_avatar_hide_threshold">240dp</dimen>
+    <dimen name="control_bar_dialer_avatar_height_threshold">312dp</dimen>
+
+    <!-- Static Dialer Configs -->
     <dimen name="control_bar_dialer_avatar_size_large">200dp</dimen>
     <dimen name="control_bar_dialer_avatar_size_small">48dp</dimen>
-    <dimen name="control_bar_dialer_padding">16dp</dimen>
-    <dimen name="control_bar_dialer_avatar_margin_top">16dp</dimen>
-    <dimen name="control_bar_dialer_avatar_margin_start">16dp</dimen>
-    <dimen name="control_bar_dialer_text_margin_top">16dp</dimen>
-    <dimen name="control_bar_dialer_text_margin_start">16dp</dimen>
-    <dimen name="control_bar_dialer_gone_margin_top">16dp</dimen>
+    <dimen name="control_bar_dialer_margin">16dp</dimen>
     <dimen name="control_bar_dialer_phone_number_margin_top">4dp</dimen>
     <dimen name="control_bar_dialer_chronometer_margin_top">8dp</dimen>
-    <dimen name="control_bar_dialer_app_icon_size">36dp</dimen>
-    <dimen name="control_bar_dialer_app_icon_margin_top">16dp</dimen>
-    <dimen name="control_bar_dialer_app_icon_margin_end">16dp</dimen>
-    <dimen name="control_bar_dialer_buttons_height">72dp</dimen>
-    <dimen name="control_bar_dialer_button_width">72dp</dimen>
-    <dimen name="control_bar_dialer_button_margin_end">16dp</dimen>
+    <dimen name="control_bar_dialer_button_size">72dp</dimen>
 </resources>
