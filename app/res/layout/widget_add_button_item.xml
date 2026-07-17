@@ -28,7 +28,7 @@
         style="@style/WidgetAddButtonIcon"
         android:layout_gravity="center"
         android:src="@android:drawable/ic_input_add"
-        app:tint="?attr/oemColorOnSecondaryContainer"
+        app:tint="?attr/oemColorOnSurface"
         android:contentDescription="@string/add_widget_text" />
 
 </FrameLayout>

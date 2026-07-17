@@ -42,6 +42,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.IntentSanitizer;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.WidgetConstants;
 
 import java.util.List;
 
@@ -228,6 +229,10 @@ public class WidgetTrampolineActivity extends ComponentActivity {
                         .allowExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, Bundle.class)
                         .allowExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, int[].class)
                         .allowExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS, int[].class)
+                        .allowExtra(WidgetConstants.EXTRA_DEFAULT_WIDGET_WIDTH, Integer.class)
+                        .allowExtra(WidgetConstants.EXTRA_DEFAULT_WIDGET_HEIGHT, Integer.class)
+                        .allowExtra(WidgetConstants.EXTRA_MAX_WIDGET_WIDTH, Integer.class)
+                        .allowExtra(WidgetConstants.EXTRA_MAX_WIDGET_HEIGHT, Integer.class)
                         .allowHistoryStackFlags()
                         .build()
                         .sanitizeByFiltering(intentToSanitize);

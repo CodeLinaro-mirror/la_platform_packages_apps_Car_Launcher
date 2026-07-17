@@ -18,14 +18,14 @@
     <!-- Pressed State -->
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <corners android:radius="?attr/oemShapeCornerLarge" />
+            <corners android:radius="?attr/oemShapeCornerMedium" />
             <solid android:color="?attr/oemColorSurfaceContainerHighest" />
         </shape>
     </item>
     <!-- Focus State -->
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <corners android:radius="?attr/oemShapeCornerLarge" />
+            <corners android:radius="?attr/oemShapeCornerMedium" />
             <solid android:color="?attr/oemColorSurfaceContainerHigh" />
             <stroke android:width="2dp" android:color="?attr/oemColorPrimary" />
         </shape>
@@ -33,7 +33,7 @@
     <!-- Normal/Default State -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="?attr/oemShapeCornerLarge" />
+            <corners android:radius="?attr/oemShapeCornerMedium" />
             <solid android:color="?attr/oemColorSurfaceContainerHigh" />
         </shape>
     </item>

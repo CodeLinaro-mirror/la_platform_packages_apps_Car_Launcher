@@ -40,9 +40,19 @@ public class WidgetPreviewAdapter extends RecyclerView.Adapter<WidgetPreviewView
 
     private final List<WidgetPreviewItem> mWidgetPreviews = new ArrayList<>();
     private final OnWidgetPreviewClickListener mListener;
+    private final int mDefaultWidgetWidth;
+    private final int mDefaultWidgetHeight;
+    private final int mMaxWidgetWidth;
+    private final int mMaxWidgetHeight;
 
-    public WidgetPreviewAdapter(@NonNull OnWidgetPreviewClickListener listener) {
+    public WidgetPreviewAdapter(@NonNull OnWidgetPreviewClickListener listener,
+            int defaultWidgetWidth, int defaultWidgetHeight,
+            int maxWidgetWidth, int maxWidgetHeight) {
         mListener = listener;
+        mDefaultWidgetWidth = defaultWidgetWidth;
+        mDefaultWidgetHeight = defaultWidgetHeight;
+        mMaxWidgetWidth = maxWidgetWidth;
+        mMaxWidgetHeight = maxWidgetHeight;
     }
 
     @NonNull
@@ -55,7 +65,9 @@ public class WidgetPreviewAdapter extends RecyclerView.Adapter<WidgetPreviewView
 
     @Override
     public void onBindViewHolder(@NonNull WidgetPreviewViewHolder holder, int position) {
-        holder.bind(mWidgetPreviews.get(position), mListener);
+        holder.bind(mWidgetPreviews.get(position), mListener,
+                mDefaultWidgetWidth, mDefaultWidgetHeight,
+                mMaxWidgetWidth, mMaxWidgetHeight);
     }
 
     @Override

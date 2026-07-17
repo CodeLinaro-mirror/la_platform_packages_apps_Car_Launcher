@@ -30,6 +30,8 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
@@ -42,6 +44,7 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.intent.matcher.IntentMatchers;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -64,6 +67,7 @@ import java.util.List;
 public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
     public static class TestCreateWidgetActivity extends Activity {
     }
+
     @Rule
     public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
@@ -73,6 +77,7 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
     private MutableLiveData<List<WidgetFilterItem>> mFilterItems;
     private MutableLiveData<List<WidgetPreviewItem>> mPreviewItems;
     private MutableLiveData<ComponentName> mCreateActivityComponent;
+    private Intent mWidgetPickerActivityIntent;
 
     @Override
     protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
@@ -115,6 +120,13 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
             }
         };
         WidgetPickerActivity.sTestAppWidgetHost = mAppWidgetHost;
+
+        Context context = ApplicationProvider.getApplicationContext();
+        mWidgetPickerActivityIntent = new Intent(context, WidgetPickerActivity.class);
+        mWidgetPickerActivityIntent.putExtra(WidgetConstants.EXTRA_DEFAULT_WIDGET_WIDTH, 200);
+        mWidgetPickerActivityIntent.putExtra(WidgetConstants.EXTRA_DEFAULT_WIDGET_HEIGHT, 200);
+        mWidgetPickerActivityIntent.putExtra(WidgetConstants.EXTRA_MAX_WIDGET_WIDTH, 1000);
+        mWidgetPickerActivityIntent.putExtra(WidgetConstants.EXTRA_MAX_WIDGET_HEIGHT, 1000);
     }
 
     @After
@@ -126,8 +138,8 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
     @Test
     @DisableFlags(Flags.FLAG_WIDGETS)
     public void testActivityFinishesWhenFlagDisabled() {
-        try (ActivityScenario<WidgetPickerActivity> scenario =
-                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(
+                mWidgetPickerActivityIntent)) {
             assertThat(scenario.getState()).isEqualTo(Lifecycle.State.DESTROYED);
         }
     }
@@ -138,8 +150,8 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
         WidgetFilterItem filterItem = new WidgetFilterItem("App 1", null, "com.pkg1");
         mFilterItems.postValue(List.of(filterItem));
 
-        try (ActivityScenario<WidgetPickerActivity> scenario =
-                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(
+                mWidgetPickerActivityIntent)) {
 
             scenario.onActivity(activity -> {
                 RecyclerView filterRecyclerView = activity.findViewById(R.id.widget_category_list);
@@ -161,8 +173,8 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
         mCreateActivityComponent.postValue(
                 new ComponentName("com.pkg.create", "com.pkg.create.CreateActivity"));
 
-        try (ActivityScenario<WidgetPickerActivity> scenario =
-                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(
+                mWidgetPickerActivityIntent)) {
 
             scenario.onActivity(activity -> {
                 RecyclerView filterRecyclerView = activity.findViewById(R.id.widget_category_list);
@@ -183,8 +195,8 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
                 TestCreateWidgetActivity.class.getName());
         mCreateActivityComponent.postValue(createComponent);
 
-        try (ActivityScenario<WidgetPickerActivity> scenario =
-                     ActivityScenario.launch(WidgetPickerActivity.class)) {
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(
+                mWidgetPickerActivityIntent)) {
 
             Intents.init();
             try {

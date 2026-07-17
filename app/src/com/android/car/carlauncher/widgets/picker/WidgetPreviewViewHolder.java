@@ -20,8 +20,10 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -30,6 +32,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.WidgetSizingCalculator;
 
 /**
  * View holder for a widget preview item.
@@ -52,13 +55,18 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
     }
 
     /**
-     * Binds the provided widget preview item to this view holder.
+     * Binds the widget preview item to this view holder.
      *
      * @param widgetPreviewItem The item to bind.
-     * @param listener The listener to trigger when the item is clicked.
+     * @param listener          The listener to trigger when the item is clicked.
+     * @param defaultWidth      Host default widget width.
+     * @param defaultHeight     Host default widget height.
+     * @param maxWidth          Host max widget width.
+     * @param maxHeight         Host max widget height.
      */
     public void bind(WidgetPreviewItem widgetPreviewItem,
-            WidgetPreviewAdapter.OnWidgetPreviewClickListener listener) {
+            WidgetPreviewAdapter.OnWidgetPreviewClickListener listener,
+            int defaultWidth, int defaultHeight, int maxWidth, int maxHeight) {
         mWidgetLabel.setVisibility(View.GONE);
         mPreviewImage.setVisibility(View.GONE);
         mPreviewContainer.setVisibility(View.GONE);
@@ -94,9 +102,30 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
             return;
         }
 
-        if (setupPreviewLayout(remoteContext, widgetPreviewItem)) {
+        WidgetSizingCalculator.WidgetDimensions dims =
+                WidgetSizingCalculator.calculatePreviewDimensions(
+                        itemView.getContext(), widgetPreviewItem.getInfo(),
+                        defaultWidth, defaultHeight, maxWidth, maxHeight);
+
+        float scaleFactor = itemView.getContext().getResources()
+                .getFloat(R.dimen.widget_scale_factor);
+
+        if (setupPreviewLayout(remoteContext, widgetPreviewItem, dims, scaleFactor)) {
             // successfully setup preview layout
+            ViewGroup.LayoutParams containerLp = mPreviewContainer.getLayoutParams();
+            if (containerLp != null) {
+                containerLp.width = dims.width;
+                containerLp.height = dims.height;
+                mPreviewContainer.setLayoutParams(containerLp);
+            }
             return;
+        }
+
+        ViewGroup.LayoutParams imageLp = mPreviewImage.getLayoutParams();
+        if (imageLp != null) {
+            imageLp.width = dims.width;
+            imageLp.height = dims.height;
+            mPreviewImage.setLayoutParams(imageLp);
         }
 
         if (setupPreviewImage(remoteContext, widgetPreviewItem)) {
@@ -108,7 +137,10 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
         setupDefaultPreview();
     }
 
-    private boolean setupPreviewLayout(Context remoteContext, WidgetPreviewItem widgetPreviewItem) {
+    private boolean setupPreviewLayout(Context remoteContext,
+            WidgetPreviewItem widgetPreviewItem,
+            WidgetSizingCalculator.WidgetDimensions dims,
+            float scaleFactor) {
         if (widgetPreviewItem.getPreviewLayoutId() == 0) {
             return false;
         }
@@ -127,6 +159,14 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
             return false;
 
         }
+        previewLayoutView.setScaleX(scaleFactor);
+        previewLayoutView.setScaleY(scaleFactor);
+
+        FrameLayout.LayoutParams childLp = new FrameLayout.LayoutParams(
+                dims.scaledWidth, dims.scaledHeight);
+        childLp.gravity =  Gravity.CENTER;
+        previewLayoutView.setLayoutParams(childLp);
+
         mPreviewContainer.addView(previewLayoutView);
         mPreviewContainer.setVisibility(View.VISIBLE);
         return true;

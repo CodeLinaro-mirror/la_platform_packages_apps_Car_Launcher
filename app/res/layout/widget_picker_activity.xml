@@ -24,10 +24,12 @@
         android:id="@+id/header_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginStart="32dp"
         android:text="@string/widget_picker_title"
-        android:textAppearance="?attr/oemTextAppearanceHeadlineMedium"
+        android:textAppearance="?attr/oemTextAppearanceHeadlineSmall"
         android:textColor="?attr/oemColorOnSurface"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toTopOf="@id/create_button"
+        app:layout_constraintBottom_toBottomOf="@id/create_button"
         app:layout_constraintStart_toStartOf="parent" />
 
     <Button
@@ -41,25 +43,16 @@
         android:id="@+id/widget_category_list"
         style="@style/WidgetPickerCategoryList"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        app:layout_constraintTop_toBottomOf="@id/header_title"
+        app:layout_constraintTop_toBottomOf="@id/create_button"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
-
-    <View
-        android:id="@+id/vertical_divider"
-        style="@style/WidgetPickerDivider"
-        app:layout_constraintTop_toTopOf="@id/widget_category_list"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@id/widget_category_list" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/widget_preview_list"
         style="@style/WidgetPickerPreviewList"
-        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-        app:spanCount="@integer/widget_picker_columns"
         app:layout_constraintTop_toTopOf="@id/widget_category_list"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@id/vertical_divider"
+        app:layout_constraintStart_toEndOf="@id/widget_category_list"
         app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -26,7 +26,7 @@
     <item android:state_selected="true">
         <shape android:shape="rectangle">
             <corners android:radius="?attr/oemShapeCornerSmall" />
-            <solid android:color="?attr/oemColorSurfaceVariant" />
+            <solid android:color="?attr/oemColorPrimaryContainer" />
         </shape>
     </item>
     <!-- Focus State -->

@@ -49,6 +49,17 @@ public class WidgetFilterViewHolder extends RecyclerView.ViewHolder {
     public void bind(@NonNull Drawable filterIcon, @NonNull String filterName, boolean isSelected) {
         mFilterIcon.setImageDrawable(filterIcon);
         mFilterName.setText(filterName);
+        setSelected(isSelected);
+    }
+
+    /**
+     * Updates the selection state and typeface weight of this filter item view holder.
+     *
+     * @param isSelected Whether the filter item is selected.
+     */
+    public void setSelected(boolean isSelected) {
         itemView.setSelected(isSelected);
+        mFilterName.setTypeface(null,
+                isSelected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
     }
 }

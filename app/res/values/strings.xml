@@ -70,7 +70,7 @@
 
     <!-- Widget Picker strings -->
     <string name="widget_picker_title">Widgets</string>
-    <string name="create_widget">✨ Create</string>
+    <string name="create_widget">Create</string>
     <string name="widget_preview_description">Widget Preview</string>
     <string name="widget_picker_filter_icon_description">Filter Icon</string>
 
