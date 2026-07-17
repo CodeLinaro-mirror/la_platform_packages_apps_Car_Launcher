@@ -18,6 +18,7 @@ package com.android.car.carlauncher.widgets.picker;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -34,14 +35,17 @@ public class WidgetPreviewAdapterTest {
 
     @Before
     public void setUp() {
-        mAdapter = new WidgetPreviewAdapter(item -> {});
+        mAdapter = new WidgetPreviewAdapter(item -> {}, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
 
     @Test
     public void testSetupNewPreviews() {
         ComponentName componentName = new ComponentName("pkg", "cls");
-        WidgetPreviewItem item1 = new WidgetPreviewItem("P1", 0, 0, componentName);
-        WidgetPreviewItem item2 = new WidgetPreviewItem("P2", 0, 0, componentName);
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.provider = componentName;
+
+        WidgetPreviewItem item1 = new WidgetPreviewItem("P1", info);
+        WidgetPreviewItem item2 = new WidgetPreviewItem("P2", info);
 
         mAdapter.setupNewPreviews(Arrays.asList(item1, item2));
 

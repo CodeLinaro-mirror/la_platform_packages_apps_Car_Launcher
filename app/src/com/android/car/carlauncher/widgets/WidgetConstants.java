@@ -26,4 +26,16 @@ public final class WidgetConstants {
      * Intent action to launch a configuration activity for creating a custom widget.
      */
     public static final String ACTION_CREATE = "com.android.car.widgets.ACTION_CREATE";
+
+    /** Extra key for host default widget width dimension. */
+    public static final String EXTRA_DEFAULT_WIDGET_WIDTH = "extra_default_widget_width";
+
+    /** Extra key for host default widget height dimension. */
+    public static final String EXTRA_DEFAULT_WIDGET_HEIGHT = "extra_default_widget_height";
+
+    /** Extra key for host max widget width dimension. */
+    public static final String EXTRA_MAX_WIDGET_WIDTH = "extra_max_widget_width";
+
+    /** Extra key for host max widget height dimension. */
+    public static final String EXTRA_MAX_WIDGET_HEIGHT = "extra_max_widget_height";
 }

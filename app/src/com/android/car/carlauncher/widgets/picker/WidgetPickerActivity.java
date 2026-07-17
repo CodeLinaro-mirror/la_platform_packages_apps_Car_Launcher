@@ -138,8 +138,21 @@ public class WidgetPickerActivity extends AppCompatActivity {
         mFilterRecyclerView = findViewById(R.id.widget_category_list);
         mWidgetsRecyclerView = findViewById(R.id.widget_preview_list);
         mCreateButton = findViewById(R.id.create_button);
+        Intent hostIntent = getIntent();
+        int fallbackWidth = getResources().getDimensionPixelSize(R.dimen.default_widget_width);
+        int fallbackHeight = getResources().getDimensionPixelSize(R.dimen.default_widget_height);
+        int defaultWidgetWidth = hostIntent != null ? hostIntent.getIntExtra(
+                WidgetConstants.EXTRA_DEFAULT_WIDGET_WIDTH, fallbackWidth) : fallbackWidth;
+        int defaultWidgetHeight = hostIntent != null ? hostIntent.getIntExtra(
+                WidgetConstants.EXTRA_DEFAULT_WIDGET_HEIGHT, fallbackHeight) : fallbackHeight;
+        int maxWidgetWidth = hostIntent != null ? hostIntent.getIntExtra(
+                WidgetConstants.EXTRA_MAX_WIDGET_WIDTH, Integer.MAX_VALUE) : Integer.MAX_VALUE;
+        int maxWidgetHeight = hostIntent != null ? hostIntent.getIntExtra(
+                WidgetConstants.EXTRA_MAX_WIDGET_HEIGHT, Integer.MAX_VALUE) : Integer.MAX_VALUE;
 
-        mWidgetPreviewAdapter = new WidgetPreviewAdapter(this::handleWidgetSelected);
+        mWidgetPreviewAdapter = new WidgetPreviewAdapter(this::handleWidgetSelected,
+                defaultWidgetWidth, defaultWidgetHeight, maxWidgetWidth, maxWidgetHeight);
+        mWidgetsRecyclerView.setLayoutManager(new FlowLayoutManager());
         mWidgetsRecyclerView.setAdapter(mWidgetPreviewAdapter);
 
         mWidgetFilterAdapter = new WidgetFilterAdapter(
@@ -156,6 +169,9 @@ public class WidgetPickerActivity extends AppCompatActivity {
         });
 
         mViewModel.getCreateActivityComponent().observe(this, component -> {
+            if (mCreateButton == null) {
+                return;
+            }
             if (component != null) {
                 mCreateButton.setVisibility(View.VISIBLE);
                 mCreateButton.setOnClickListener(v -> {
@@ -224,8 +240,6 @@ public class WidgetPickerActivity extends AppCompatActivity {
         registerReceiver(mPackageReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         mReceiverRegistered = true;
     }
-
-
 
     private void cleanupAllocatedWidget() {
         if (mAllocatedAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {

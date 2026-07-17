@@ -96,7 +96,7 @@ public class WidgetFilterAdapter extends RecyclerView.Adapter<WidgetFilterViewHo
     public void onBindViewHolder(@NonNull WidgetFilterViewHolder holder, int position,
             @NonNull List<Object> payloads) {
         if (!payloads.isEmpty() && payloads.contains(PAYLOAD_SELECTION_CHANGE)) {
-            holder.itemView.setSelected(position == mSelectedPosition);
+            holder.setSelected(position == mSelectedPosition);
             return;
         }
         super.onBindViewHolder(holder, position, payloads);
