@@ -54,7 +54,7 @@
             android:layout_gravity="center_vertical"
             android:layout_marginStart="12dp"
             android:textColor="@color/chip_text_color"
-            android:textAppearance="?oemTextAppearanceBodyMedium"
+            android:textAppearance="?attr/oemTextAppearanceTitleMedium"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false" />
     </LinearLayout>
@@ -67,6 +67,6 @@
         android:layout_gravity="center_vertical"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:background="?oemColorOutlineVariant"
+        android:background="?attr/oemColorOutlineVariant"
         android:visibility="gone" />
 </LinearLayout>
