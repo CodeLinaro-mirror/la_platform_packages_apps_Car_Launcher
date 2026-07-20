@@ -111,8 +111,8 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
 
         mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
 
-        verify(() -> CarRemoteComposeApplier.applyCarRemoteComposePlayer(
-                eq(mockRemoteViews), eq("com.example.widget")));
+        verify(() -> CarRemoteComposeApplier.createContext(
+                any(Context.class), eq("com.example.widget")));
     }
 
     @Test
