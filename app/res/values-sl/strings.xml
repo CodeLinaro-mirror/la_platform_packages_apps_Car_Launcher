@@ -19,6 +19,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"Zaganjalnik za avtomobil"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
+    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
+    <skip />
+    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
+    <skip />
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"Dotaknite se kartice za več informacij"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"Dotaknite se kartice za zagon"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -40,7 +44,8 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"Zemljevidi so onemogočeni. Pogoji storitve niso sprejeti"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"Zemljevidi so onemogočeni. Preglejte po končani vožnji."</string>
     <string name="widget_picker_title" msgid="449760790234863837">"Pripomočki"</string>
-    <string name="create_widget" msgid="4654097463314645462">"✨ Ustvarjanje"</string>
+    <!-- no translation found for create_widget (521424301255186323) -->
+    <skip />
     <string name="widget_preview_description" msgid="1245141919493692088">"Predogled pripomočka"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"Ikona filtra"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"Preizkušanje odzivne ploščice s kontrolniki"</string>
