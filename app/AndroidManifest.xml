@@ -87,6 +87,16 @@
     <uses-permission android:name="android.car.permission.READ_ADAS_SETTINGS"/>
     <!-- Permission to read vehicle basic information (e.g. driver seat location) -->
     <uses-permission android:name="android.car.permission.CAR_INFO"/>
+
+    <!-- Permissions needed for RemoteCompose CarPropertySupport -->
+    <uses-permission android:name="android.car.permission.CAR_EXTERIOR_LIGHTS"/>
+    <uses-permission android:name="android.car.permission.CAR_MILEAGE"/>
+    <uses-permission android:name="android.car.permission.CAR_TIRES"/>
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_SEATS"/>
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_WINDOWS"/>
+    <uses-permission android:name="android.car.permission.READ_CAR_DISPLAY_UNITS"/>
+    <uses-permission android:name="android.car.permission.READ_CAR_STEERING"/>
+    <uses-permission android:name="android.car.permission.READ_WINDSHIELD_WIPERS"/>
     <!-- Permission to read notifications -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATIONS"/>
     <!-- Permission to bind to an AppWidget service. -->
