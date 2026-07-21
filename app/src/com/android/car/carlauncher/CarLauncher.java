@@ -168,7 +168,7 @@ public class CarLauncher extends FragmentActivity {
         // Don't show the maps panel in multi window mode.
         // NOTE: CTS tests for split screen are not compatible with activity views on the
         // default activity of the launcher
-        if (isInMultiWindowMode() || isInPictureInPictureMode()) {
+        if (!isPassengerDisplay && (isInMultiWindowMode() || isInPictureInPictureMode())) {
             setContentView(R.layout.car_launcher_multiwindow);
         } else {
             setContentView(R.layout.car_launcher);
