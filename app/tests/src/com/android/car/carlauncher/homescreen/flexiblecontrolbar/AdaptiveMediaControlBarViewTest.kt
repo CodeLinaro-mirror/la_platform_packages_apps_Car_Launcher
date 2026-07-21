@@ -360,4 +360,104 @@ class AdaptiveMediaControlBarViewTest {
             }
         }
     }
+
+    @Test
+    fun testSetMediaUiState_updatesButtonEnablementAndAlpha() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(400, 500)
+                activity.setContentView(mediaView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = false,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null
+                )
+                mediaView.setMediaUiState(state)
+            }
+
+            scenario.onActivity {
+                val skipNextBtn = mediaView.findViewById<View>(R.id.playback_action_id2)
+                val skipPrevBtn = mediaView.findViewById<View>(R.id.playback_action_id1)
+
+                assertEquals(false, skipNextBtn.isEnabled)
+                assertEquals(0.5f, skipNextBtn.alpha, 0.01f)
+
+                assertEquals(true, skipPrevBtn.isEnabled)
+                assertEquals(1.0f, skipPrevBtn.alpha, 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun testSetMediaUiState_updatesQueueButtonEnablementAndAlpha() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val density = activity.resources.displayMetrics.density
+                val mediumThreshold = activity.resources.getDimension(
+                    R.dimen.control_bar_portrait_medium_height_threshold
+                )
+                val heightPx = (mediumThreshold + 100 * density).toInt()
+                val params = FrameLayout.LayoutParams(400, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            // 1. Set state with queue
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null,
+                    hasQueue = true
+                )
+                mediaView.setMediaUiState(state)
+            }
+            scenario.onActivity {
+                val queueBtn = mediaView.findViewById<View>(R.id.queue_button)
+                assertEquals(true, queueBtn.isEnabled)
+                assertEquals(1.0f, queueBtn.alpha, 0.01f)
+            }
+
+            // 2. Set state without queue
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null,
+                    hasQueue = false
+                )
+                mediaView.setMediaUiState(state)
+            }
+            scenario.onActivity {
+                val queueBtn = mediaView.findViewById<View>(R.id.queue_button)
+                assertEquals(false, queueBtn.isEnabled)
+                assertEquals(0.5f, queueBtn.alpha, 0.01f)
+            }
+        }
+    }
 }

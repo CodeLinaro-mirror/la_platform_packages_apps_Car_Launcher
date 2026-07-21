@@ -31,6 +31,9 @@ import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.source.MediaSource
+import com.android.car.media.common.ui.PlaybackCardControllerUtilities.getFirstCustomActionInSet
+import com.android.car.media.common.ui.PlaybackCardControllerUtilities.skipBackStandardActions
+import com.android.car.media.common.ui.PlaybackCardControllerUtilities.skipForwardStandardActions
 
 data class MediaUiState(
     val title: CharSequence?,
@@ -41,7 +44,8 @@ data class MediaUiState(
     val hasError: Boolean,
     val artworkRef: MediaItemMetadata.ArtworkRef?,
     val appIcon: Drawable?,
-    val customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList()
+    val customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList(),
+    val hasQueue: Boolean = false
 )
 
 /**
@@ -55,34 +59,48 @@ class MediaViewModel(
 ) : AndroidViewModel(application) {
 
     private var currentSource: MediaSource? = null
+    private var customSkipNextAction: PlaybackViewModel.RawCustomPlaybackAction? = null
+    private var customSkipPrevAction: PlaybackViewModel.RawCustomPlaybackAction? = null
 
     val mediaUiStateLiveData = MediatorLiveData<MediaUiState>().apply {
         var currentMetadata: MediaItemMetadata? = null
         var currentPlaybackState: PlaybackViewModel.PlaybackStateWrapper? = null
+        var currentQueue: List<MediaItemMetadata>? = null
 
         val updateState = {
             val rawActions = currentPlaybackState?.customActions ?: emptyList()
+
+            val customSkipNext = getFirstCustomActionInSet(rawActions, skipForwardStandardActions)
+            val customSkipPrev = getFirstCustomActionInSet(rawActions, skipBackStandardActions)
+
+            customSkipNextAction = customSkipNext
+            customSkipPrevAction = customSkipPrev
+
             val filteredActions = rawActions.filter { action ->
                 val standardIconId = action.mExtras?.getInt(CUSTOM_ACTION_ICON_KEY, 0) ?: 0
-                // Exclude Play, Pause, Next, Prev standard actions
+                val isSkipAction = action == customSkipNext || action == customSkipPrev
+                !isSkipAction &&
                 standardIconId != CommandButton.ICON_PLAY &&
                         standardIconId != CommandButton.ICON_PAUSE &&
                         standardIconId != CommandButton.ICON_NEXT &&
                         standardIconId != CommandButton.ICON_PREVIOUS
             }
-            // Limit to 9 slots as per the design requirements. We ignore any extra actions for now.
-            val limitedActions = filteredActions.take(9)
+            // Limit slots as per the design requirements. We ignore any extra actions for now.
+            val limitedActions = filteredActions.take(MAX_CUSTOM_ACTIONS_COUNT)
 
             val newState = MediaUiState(
                 title = currentMetadata?.title,
                 subtitle = currentMetadata?.subtitle,
                 isPlaying = currentPlaybackState?.isPlaying ?: false,
-                canSkipNext = currentPlaybackState?.isSkipNextEnabled ?: false,
-                canSkipPrev = currentPlaybackState?.isSkipPreviousEnabled ?: false,
+                canSkipNext = currentPlaybackState?.isSkipNextEnabled == true ||
+                        customSkipNext != null,
+                canSkipPrev = currentPlaybackState?.isSkipPreviousEnabled == true ||
+                        customSkipPrev != null,
                 hasError = currentPlaybackState?.errorMessage != null,
                 artworkRef = currentMetadata?.artworkKey,
                 appIcon = currentSource?.icon,
-                customActions = limitedActions
+                customActions = limitedActions,
+                hasQueue = currentQueue != null
             )
             logDebug("Emitting new MediaUiState: $newState")
             value = newState
@@ -104,6 +122,11 @@ class MediaViewModel(
 
         addSource(playbackViewModel.playbackStateWrapper) { stateWrapper ->
             currentPlaybackState = stateWrapper
+            updateState()
+        }
+
+        addSource(playbackViewModel.getQueue()) { queue ->
+            currentQueue = queue
             updateState()
         }
 
@@ -140,7 +163,14 @@ class MediaViewModel(
             logWarn("Cannot skip next: playbackController is null")
             return
         }
-        controller.skipToNext()
+        val customAction = customSkipNextAction
+        if (customAction != null) {
+            logInfo("Skipping next via custom action: ${customAction.mAction}")
+            controller.doCustomAction(customAction.mAction, customAction.mExtras)
+        } else {
+            logInfo("Skipping next via standard action")
+            controller.skipToNext()
+        }
     }
 
     fun skipPrev() {
@@ -149,7 +179,14 @@ class MediaViewModel(
             logWarn("Cannot skip previous: playbackController is null")
             return
         }
-        controller.skipToPrevious()
+        val customAction = customSkipPrevAction
+        if (customAction != null) {
+            logInfo("Skipping previous via custom action: ${customAction.mAction}")
+            controller.doCustomAction(customAction.mAction, customAction.mExtras)
+        } else {
+            logInfo("Skipping previous via standard action")
+            controller.skipToPrevious()
+        }
     }
 
     fun openMediaApp(context: Context) {
@@ -244,5 +281,8 @@ class MediaViewModel(
         private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
         private val INFO = Log.isLoggable(TAG, Log.INFO)
         private const val CUSTOM_ACTION_ICON_KEY = "androidx.media.utils.extras.CUSTOM_ACTION_ICON"
+
+        /** Maximum custom actions allowed in the control bar overflow grid */
+        const val MAX_CUSTOM_ACTIONS_COUNT = 9
     }
 }

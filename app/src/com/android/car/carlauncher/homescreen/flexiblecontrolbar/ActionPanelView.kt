@@ -22,7 +22,9 @@ import android.util.AttributeSet
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -73,6 +75,8 @@ class ActionPanelView @JvmOverloads constructor(
 
     private var startTouchCoord = 0f
     private var startTranslation = 0f
+    private var velocityTracker: VelocityTracker? = null
+    private var isDragging = false
 
     private val gridButtons = ArrayList<ImageButton>()
     private var customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList()
@@ -83,6 +87,10 @@ class ActionPanelView @JvmOverloads constructor(
         if (activeButtonId == R.id.overflow_button) {
             rebuildGrid()
         }
+    }
+
+    fun setQueueEnabled(enabled: Boolean) {
+        queueBtn?.setControlBarEnabled(enabled)
     }
 
     override fun onFinishInflate() {
@@ -143,16 +151,31 @@ class ActionPanelView @JvmOverloads constructor(
         dragHandle?.setOnTouchListener { v, event ->
             val portrait = isPortrait
             val panel = slidingPanel ?: return@setOnTouchListener false
+            fun addMovementRaw(e: MotionEvent) {
+                val copy = MotionEvent.obtain(e)
+                copy.setLocation(e.rawX, e.rawY)
+                velocityTracker?.addMovement(copy)
+                copy.recycle()
+            }
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     v.parent?.requestDisallowInterceptTouchEvent(true)
                     startTouchCoord = if (portrait) event.rawY else event.rawX
                     startTranslation = if (portrait) panel.translationY else panel.translationX
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain()
+                    addMovementRaw(event)
+                    isDragging = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    addMovementRaw(event)
                     val currentCoord = if (portrait) event.rawY else event.rawX
                     val diff = currentCoord - startTouchCoord
+                    val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                    if (kotlin.math.abs(diff) > touchSlop) {
+                        isDragging = true
+                    }
                     if (portrait) {
                         panel.translationY = (startTranslation + diff).coerceAtLeast(0f)
                     } else {
@@ -160,37 +183,44 @@ class ActionPanelView @JvmOverloads constructor(
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (portrait) {
-                        if (panel.translationY > panel.height * 0.3f) {
-                            closePanel()
-                        } else {
-                            openPanel()
-                        }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    addMovementRaw(event)
+                    velocityTracker?.computeCurrentVelocity(VELOCITY_UNITS_PIXELS_PER_SECOND)
+                    val vc = ViewConfiguration.get(context)
+                    val minFling = vc.scaledMinimumFlingVelocity.toFloat()
+
+                    if (!isDragging && event.action == MotionEvent.ACTION_UP) {
+                        if (_isPanelOpen) closePanel() else openPanel()
+                        v.performClick()
                     } else {
-                        if (panel.translationX < -panel.width * 0.3f) {
+                        val shouldClose = if (portrait) {
+                            val yVel = velocityTracker?.yVelocity ?: 0f
+                            if (yVel > minFling) {
+                                true
+                            } else if (yVel < -minFling) {
+                                false
+                            } else {
+                                panel.translationY > panel.height * DRAG_CLOSE_THRESHOLD_PERCENTAGE
+                            }
+                        } else {
+                            val xVel = velocityTracker?.xVelocity ?: 0f
+                            if (xVel < -minFling) {
+                                true
+                            } else if (xVel > minFling) {
+                                false
+                            } else {
+                                panel.translationX < -panel.width * DRAG_CLOSE_THRESHOLD_PERCENTAGE
+                            }
+                        }
+                        if (shouldClose) {
                             closePanel()
                         } else {
                             openPanel()
                         }
                     }
-                    v.performClick()
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    if (portrait) {
-                        if (panel.translationY > panel.height * 0.3f) {
-                            closePanel()
-                        } else {
-                            openPanel()
-                        }
-                    } else {
-                        if (panel.translationX < -panel.width * 0.3f) {
-                            closePanel()
-                        } else {
-                            openPanel()
-                        }
-                    }
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    isDragging = false
                     true
                 }
                 else -> false
@@ -267,7 +297,16 @@ class ActionPanelView @JvmOverloads constructor(
         logDebug("openPanel called")
         _isPanelOpen = true
         panel.visibility = View.VISIBLE
-        scrim?.visibility = View.VISIBLE
+        scrim?.apply {
+            if (visibility != View.VISIBLE) {
+                alpha = 0f
+            }
+            visibility = View.VISIBLE
+            animate()
+                .alpha(1f)
+                .setDuration(PANEL_ANIMATION_DURATION_MS)
+                .start()
+        }
 
         if (portrait) {
             panel.animate()
@@ -297,32 +336,38 @@ class ActionPanelView @JvmOverloads constructor(
 
         logDebug("closePanel called")
         _isPanelOpen = false
-        scrim?.visibility = View.GONE
-        clearButtonSelection()
+
+        scrim?.animate()
+            ?.alpha(0f)
+            ?.setDuration(PANEL_ANIMATION_DURATION_MS)
+            ?.setListener(null)
+            ?.start()
+
+        overflowBtn?.isSelected = false
+        queueBtn?.isSelected = false
+        historyBtn?.isSelected = false
+
+        val listener = object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (!_isPanelOpen) {
+                    panel.visibility = View.GONE
+                    scrim?.visibility = View.GONE
+                    clearButtonSelection()
+                }
+            }
+        }
 
         if (portrait) {
             panel.animate()
                 .translationY(panel.height.toFloat())
                 .setDuration(PANEL_ANIMATION_DURATION_MS)
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (!_isPanelOpen) {
-                            panel.visibility = View.GONE
-                        }
-                    }
-                })
+                .setListener(listener)
                 .start()
         } else {
             panel.animate()
                 .translationX(-panel.width.toFloat())
                 .setDuration(PANEL_ANIMATION_DURATION_MS)
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        if (!_isPanelOpen) {
-                            panel.visibility = View.GONE
-                        }
-                    }
-                })
+                .setListener(listener)
                 .start()
         }
     }
@@ -363,7 +408,7 @@ class ActionPanelView @JvmOverloads constructor(
             R.id.action_button_6, R.id.action_button_7, R.id.action_button_8
         )
 
-        for (i in 0 until 9) {
+        for (i in 0 until MAX_GRID_BUTTONS_COUNT) {
             val button = gridView.findViewById<ImageButton>(ids[i])
             if (button != null) {
                 gridButtons.add(button)
@@ -374,14 +419,14 @@ class ActionPanelView @JvmOverloads constructor(
     }
 
     private fun bindActions() {
-        for (i in 0 until 9) {
+        for (i in 0 until MAX_GRID_BUTTONS_COUNT) {
             val button = gridButtons.getOrNull(i) ?: continue
             val action = customActions.getOrNull(i)
             if (action != null) {
                 val customAction = action.fetchDrawable(context)
                 if (customAction != null) {
                     button.setImageDrawable(customAction.mIcon)
-                    button.isEnabled = true
+                    button.setControlBarEnabled(true)
                     button.setOnClickListener {
                         onCustomActionClicked?.invoke(action)
                     }
@@ -395,8 +440,8 @@ class ActionPanelView @JvmOverloads constructor(
     }
 
     private fun bindPlaceholder(button: ImageButton) {
-        button.setImageResource(R.drawable.action_placeholder_dot)
-        button.isEnabled = false
+        button.setImageResource(R.drawable.action_placeholder)
+        button.setControlBarEnabled(false)
         button.setOnClickListener(null)
     }
 
@@ -409,7 +454,10 @@ class ActionPanelView @JvmOverloads constructor(
     companion object {
         private const val TAG = "ActionPanelView"
         private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
+        private const val MAX_GRID_BUTTONS_COUNT = 9
         private const val PANEL_ANIMATION_DURATION_MS = 300L
+        private const val VELOCITY_UNITS_PIXELS_PER_SECOND = 1000
+        private const val DRAG_CLOSE_THRESHOLD_PERCENTAGE = 0.2f
     }
 }
 

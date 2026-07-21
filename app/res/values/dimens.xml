@@ -173,6 +173,11 @@
     <dimen name="control_bar_media_card_pill_button_width">160dp</dimen>
     <dimen name="control_bar_media_card_app_icon_size">26dp</dimen>
     <dimen name="control_bar_app_icon_size">36dp</dimen>
+    <dimen name="control_bar_edge_margin">16dp</dimen>
+    <item name="control_bar_enabled_button_alpha" format="float" type="dimen">1.0</item>
+    <item name="control_bar_disabled_button_alpha" format="float" type="dimen">0.5</item>
+    <dimen name="control_bar_action_placeholder_size">22dp</dimen>
+    <dimen name="control_bar_action_placeholder_stroke_width">3dp</dimen>
     <dimen name="control_bar_media_card_album_art_size">200dp</dimen>
     <dimen name="control_bar_media_card_custom_action_layout_horizontal_padding">38dp</dimen>
     <dimen name="control_bar_media_card_queue_item_thumbnail_size">112dp</dimen>
@@ -194,8 +199,10 @@
     <dimen name="control_bar_media_card_playback_button_icon_padding">20dp</dimen>
     <dimen name="control_bar_additional_panel_size">88dp</dimen>
     <dimen name="control_bar_additional_button_size">56dp</dimen>
-    <dimen name="control_bar_secondary_action_button_size">64dp</dimen>
-    <dimen name="control_bar_secondary_action_button_padding">16dp</dimen>
+    <dimen name="control_bar_secondary_action_button_size">56dp</dimen>
+    <dimen name="control_bar_secondary_action_button_padding">10dp</dimen>
+    <dimen name="control_bar_play_pause_min_width">156dp</dimen>
+    <dimen name="control_bar_play_pause_max_width">240dp</dimen>
     <dimen name="control_bar_seekbar_track_thickness">8dp</dimen>
     <dimen name="control_bar_album_art_max_height">264dp</dimen>
     <dimen name="control_bar_album_art_min_height">36dp</dimen>
@@ -209,7 +216,6 @@
     <dimen name="control_bar_queue_item_height">96dp</dimen>
     <dimen name="control_bar_queue_item_width_landscape">480dp</dimen>
     <dimen name="control_bar_history_item_width_landscape">480dp</dimen>
-    <dimen name="control_bar_app_icon_spacer_width_landscape">52dp</dimen>
 
     <!-- ============================================== -->
     <!-- Flexible Dialer Control Bar dimens             -->
