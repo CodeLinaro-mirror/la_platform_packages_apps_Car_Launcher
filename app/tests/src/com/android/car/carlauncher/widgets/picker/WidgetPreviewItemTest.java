@@ -43,8 +43,8 @@ public class WidgetPreviewItemTest {
         WidgetPreviewItem item = new WidgetPreviewItem(label, info);
 
         assertThat(item.getLabel()).isEqualTo(label);
-        assertThat(item.getPreviewLayoutId()).isEqualTo(layoutId);
-        assertThat(item.getPreviewImageId()).isEqualTo(imageId);
+        assertThat(item.getInfo().previewLayout).isEqualTo(layoutId);
+        assertThat(item.getInfo().previewImage).isEqualTo(imageId);
         assertThat(item.getPackageName()).isEqualTo("com.test.package");
         assertThat(item.getComponentName()).isEqualTo(componentName);
     }

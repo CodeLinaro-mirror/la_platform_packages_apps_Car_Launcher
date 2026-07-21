@@ -28,6 +28,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -106,30 +107,28 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
                 WidgetSizingCalculator.calculatePreviewDimensions(
                         itemView.getContext(), widgetPreviewItem.getInfo(),
                         defaultWidth, defaultHeight, maxWidth, maxHeight);
+        ViewGroup.LayoutParams containerLp = mPreviewContainer.getLayoutParams();
+        if (containerLp != null) {
+            containerLp.width = dims.width;
+            containerLp.height = dims.height;
+            mPreviewContainer.setLayoutParams(containerLp);
+        }
 
         float scaleFactor = itemView.getContext().getResources()
                 .getFloat(R.dimen.widget_scale_factor);
 
         if (setupPreviewLayout(remoteContext, widgetPreviewItem, dims, scaleFactor)) {
             // successfully setup preview layout
-            ViewGroup.LayoutParams containerLp = mPreviewContainer.getLayoutParams();
-            if (containerLp != null) {
-                containerLp.width = dims.width;
-                containerLp.height = dims.height;
-                mPreviewContainer.setLayoutParams(containerLp);
-            }
             return;
         }
 
-        ViewGroup.LayoutParams imageLp = mPreviewImage.getLayoutParams();
-        if (imageLp != null) {
-            imageLp.width = dims.width;
-            imageLp.height = dims.height;
-            mPreviewImage.setLayoutParams(imageLp);
+        if (setupPreviewImage(remoteContext, widgetPreviewItem, dims)) {
+            // successfully setup preview image
+            return;
         }
 
-        if (setupPreviewImage(remoteContext, widgetPreviewItem)) {
-            // successfully setup preview image
+        if (setupInitialLayout(remoteContext, widgetPreviewItem, dims, scaleFactor)) {
+            // successfully setup initial layout fallback
             return;
         }
 
@@ -137,11 +136,27 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
         setupDefaultPreview();
     }
 
+    private boolean setupInitialLayout(Context remoteContext,
+            WidgetPreviewItem widgetPreviewItem,
+            WidgetSizingCalculator.WidgetDimensions dims,
+            float scaleFactor) {
+        return setupWidgetLayout(remoteContext, widgetPreviewItem, dims, scaleFactor,
+                widgetPreviewItem.getInfo().initialLayout);
+    }
+
     private boolean setupPreviewLayout(Context remoteContext,
             WidgetPreviewItem widgetPreviewItem,
             WidgetSizingCalculator.WidgetDimensions dims,
             float scaleFactor) {
-        if (widgetPreviewItem.getPreviewLayoutId() == 0) {
+        return setupWidgetLayout(remoteContext, widgetPreviewItem, dims, scaleFactor,
+                widgetPreviewItem.getInfo().previewLayout);
+    }
+
+    private boolean setupWidgetLayout(Context remoteContext,
+            WidgetPreviewItem widgetPreviewItem,
+            WidgetSizingCalculator.WidgetDimensions dims,
+            float scaleFactor, @IdRes int layoutId) {
+        if (layoutId == 0) {
             return false;
         }
         View previewLayoutView = null;
@@ -149,10 +164,10 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
         try {
             // TODO: b/514463818 - load preview layout on background thread
             previewLayoutView = LayoutInflater.from(remoteContext).inflate(
-                    widgetPreviewItem.getPreviewLayoutId(), mPreviewContainer, false);
+                    layoutId, mPreviewContainer, false);
 
         } catch (Exception e) {
-            Log.w(TAG, "Error inflating layout " + widgetPreviewItem.getPreviewLayoutId() + " for "
+            Log.w(TAG, "Error inflating layout " + layoutId + " for "
                     + widgetPreviewItem.getLabel(), e);
         }
         if (previewLayoutView == null) {
@@ -164,7 +179,7 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
 
         FrameLayout.LayoutParams childLp = new FrameLayout.LayoutParams(
                 dims.scaledWidth, dims.scaledHeight);
-        childLp.gravity =  Gravity.CENTER;
+        childLp.gravity = Gravity.CENTER;
         previewLayoutView.setLayoutParams(childLp);
 
         mPreviewContainer.addView(previewLayoutView);
@@ -172,21 +187,39 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
         return true;
     }
 
-    private boolean setupPreviewImage(Context remoteContext, WidgetPreviewItem widgetPreviewItem) {
-        if (widgetPreviewItem.getPreviewImageId() == 0) {
+    private boolean setupPreviewImage(Context remoteContext,
+            WidgetPreviewItem widgetPreviewItem,
+            WidgetSizingCalculator.WidgetDimensions dims) {
+        if (widgetPreviewItem.getInfo().previewImage == 0) {
             return false;
         }
         Drawable previewImageDrawable = null;
         try {
             // TODO: b/514463818 - load preview image on background thread
             previewImageDrawable = remoteContext.getResources().getDrawableForDensity(
-                    widgetPreviewItem.getPreviewImageId(), /* density= */ 0, /* theme= */ null);
+                    widgetPreviewItem.getInfo().previewImage, /* density= */ 0, /* theme= */ null);
         } catch (Exception e) {
             Log.e(TAG, "Error loading previewImage for " + widgetPreviewItem.getLabel(), e);
         }
         if (previewImageDrawable == null) {
             return false;
         }
+        int intrinsicWidth = previewImageDrawable.getIntrinsicWidth();
+        int intrinsicHeight = previewImageDrawable.getIntrinsicHeight();
+        ViewGroup.LayoutParams imageLp = mPreviewImage.getLayoutParams();
+        if (imageLp != null) {
+            if (intrinsicWidth > 0 && intrinsicHeight > 0) {
+                float scale = Math.min((float) dims.width / intrinsicWidth,
+                        (float) dims.height / intrinsicHeight);
+                imageLp.width = Math.round(intrinsicWidth * scale);
+                imageLp.height = Math.round(intrinsicHeight * scale);
+            } else {
+                imageLp.width = dims.width;
+                imageLp.height = dims.height;
+            }
+            mPreviewImage.setLayoutParams(imageLp);
+        }
+        mPreviewImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mPreviewImage.setImageDrawable(previewImageDrawable);
         mPreviewImage.setVisibility(View.VISIBLE);
         return true;

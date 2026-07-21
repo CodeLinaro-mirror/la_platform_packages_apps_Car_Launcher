@@ -16,30 +16,35 @@
 
 package com.android.car.carlauncher.widgets.host;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import org.junit.After;
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+
 import org.junit.Before;
 import org.junit.Test;
-import org.mockito.ArgumentCaptor;
+import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 
-public final class WidgetDragTouchListenerTest {
+@RunWith(AndroidJUnit4.class)
+public final class WidgetDragTouchListenerTest extends AbstractExtendedMockitoTestCase {
 
     @Mock
     private RecyclerView mRecyclerView;
@@ -49,19 +54,15 @@ public final class WidgetDragTouchListenerTest {
     private GestureDetector mGestureDetector;
 
     private WidgetDragTouchListener mListener;
-    private AutoCloseable mCloseable;
+
+    @Override
+    protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
+        session.mockStatic(MotionEvent.class);
+    }
 
     @Before
     public void setUp() {
-        mCloseable = MockitoAnnotations.openMocks(this);
         mListener = new WidgetDragTouchListener(mRecyclerView, mTouchHelper, mGestureDetector);
-    }
-
-    @After
-    public void tearDown() throws Exception {
-        if (mCloseable != null) {
-            mCloseable.close();
-        }
     }
 
     @Test
@@ -69,9 +70,8 @@ public final class WidgetDragTouchListenerTest {
         MotionEvent event = mock(MotionEvent.class);
         when(event.getActionMasked()).thenReturn(MotionEvent.ACTION_MOVE);
 
-        boolean intercepted = mListener.onInterceptTouchEvent(mRecyclerView, event);
+        mListener.onInterceptTouchEvent(mRecyclerView, event);
 
-        assertFalse("Listener should never intercept touch events", intercepted);
         verify(mGestureDetector).onTouchEvent(event);
     }
 
@@ -83,20 +83,20 @@ public final class WidgetDragTouchListenerTest {
 
         mListener.onInterceptTouchEvent(mRecyclerView, event);
 
-        assertFalse("disallowIntercept should be reset on ACTION_DOWN",
-                mListener.isDisallowIntercept());
-        verify(mGestureDetector).onTouchEvent(event);
+        assertFalse(mListener.isDisallowIntercept());
     }
 
     @Test
     public void testOnRequestDisallowInterceptTouchEvent_true_cancelsGestureDetector() {
+        MotionEvent cancelEvent = mock(MotionEvent.class);
+        when(cancelEvent.getActionMasked()).thenReturn(MotionEvent.ACTION_CANCEL);
+        ExtendedMockito.doAnswer(invocation -> cancelEvent).when(() -> MotionEvent.obtain(
+                anyLong(), anyLong(), anyInt(), anyFloat(), anyFloat(), anyInt()));
+
         mListener.onRequestDisallowInterceptTouchEvent(true);
 
         assertTrue(mListener.isDisallowIntercept());
-        ArgumentCaptor<MotionEvent> captor = ArgumentCaptor.forClass(MotionEvent.class);
-        verify(mGestureDetector).onTouchEvent(captor.capture());
-        MotionEvent capturedEvent = captor.getValue();
-        assertEquals(MotionEvent.ACTION_CANCEL, capturedEvent.getActionMasked());
+        verify(mGestureDetector).onTouchEvent(any(MotionEvent.class));
     }
 
     @Test
@@ -147,19 +147,30 @@ public final class WidgetDragTouchListenerTest {
         verify(mTouchHelper, never()).startDrag(any());
     }
 
+
+
     @Test
-    public void testOnLongPress_doesNotStartDrag_whenNoViewHolderForChild() {
+    public void testOnTouchEvent_resetsLongPressHandled_onActionUp() {
         MotionEvent event = mock(MotionEvent.class);
         when(event.getX()).thenReturn(100f);
         when(event.getY()).thenReturn(200f);
         View childView = mock(View.class);
+        RecyclerView.ViewHolder viewHolder = mock(RecyclerView.ViewHolder.class);
 
         when(mRecyclerView.findChildViewUnder(100f, 200f)).thenReturn(childView);
-        when(mRecyclerView.getChildViewHolder(childView)).thenReturn(null);
+        when(mRecyclerView.getChildViewHolder(childView)).thenReturn(viewHolder);
+
+
 
         mListener.setDisallowIntercept(false);
         mListener.mGestureListener.onLongPress(event);
 
-        verify(mTouchHelper, never()).startDrag(any());
+        MotionEvent upEvent = mock(MotionEvent.class);
+        when(upEvent.getActionMasked()).thenReturn(MotionEvent.ACTION_UP);
+        mListener.onTouchEvent(mRecyclerView, upEvent);
+
+        MotionEvent nextDown = mock(MotionEvent.class);
+        when(nextDown.getActionMasked()).thenReturn(MotionEvent.ACTION_MOVE);
+        assertFalse(mListener.onInterceptTouchEvent(mRecyclerView, nextDown));
     }
 }

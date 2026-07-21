@@ -27,17 +27,14 @@ import androidx.annotation.Nullable;
  */
 public class WidgetPreviewItem {
     private final String mLabel;
-    private final int mPreviewLayoutId;
     private final AppWidgetProviderInfo mInfo;
 
     /**
-     * @param label           The label for the widget preview.
-     * @param previewLayoutId The layout id for the preview.
-     * @param info            The AppWidgetProviderInfo of the widget provider.
+     * @param label The label for the widget preview.
+     * @param info  The AppWidgetProviderInfo of the widget provider.
      */
     public WidgetPreviewItem(@Nullable String label, @NonNull AppWidgetProviderInfo info) {
         mLabel = label;
-        mPreviewLayoutId = (info.previewLayout != 0) ? info.previewLayout : info.initialLayout;
         mInfo = info;
     }
 
@@ -47,20 +44,6 @@ public class WidgetPreviewItem {
     @Nullable
     public String getLabel() {
         return mLabel;
-    }
-
-    /**
-     * Returns the layout id for the widget preview.
-     */
-    public int getPreviewLayoutId() {
-        return mPreviewLayoutId;
-    }
-
-    /**
-     * Returns the image id for the widget preview.
-     */
-    public int getPreviewImageId() {
-        return mInfo.previewImage;
     }
 
     /**

@@ -130,7 +130,10 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
             Log.d(TAG, "updateAppWidget: provider=" + provider);
         }
         if (remoteViews != null) {
-            Context contextToUse = Token.createOemStyledContext(getContext());
+            Context baseContext = getContext().getApplicationContext() != null
+                    ? getContext().getApplicationContext()
+                    : getContext();
+            Context contextToUse = Token.createOemStyledContext(baseContext);
             AppWidgetProviderInfo info = getAppWidgetInfo();
             if (info != null) {
                 contextToUse = CarRemoteComposeApplier.createContext(contextToUse,
