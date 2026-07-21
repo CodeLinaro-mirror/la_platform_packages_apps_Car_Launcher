@@ -30,6 +30,7 @@ import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.playback.PlaybackViewModel.PlaybackController
 import com.android.car.media.common.source.MediaSource
+import com.android.car.media.common.ui.PlaybackCardControllerUtilities
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -71,6 +72,7 @@ class MediaViewModelTest {
     private val playbackControllerLiveData = MutableLiveData<PlaybackController?>()
     private val progressLiveData = MutableLiveData<PlaybackProgress?>()
     private val primarySourceLiveData = MutableLiveData<MediaSource?>()
+    private val queueLiveData = MutableLiveData<List<MediaItemMetadata>?>()
 
     private lateinit var viewModel: MediaViewModel
 
@@ -83,6 +85,7 @@ class MediaViewModelTest {
         `when`(playbackViewModel.playbackController).thenReturn(playbackControllerLiveData)
         `when`(playbackViewModel.progress).thenReturn(progressLiveData)
         `when`(playbackViewModel.mediaSource).thenReturn(primarySourceLiveData)
+        `when`(playbackViewModel.getQueue()).thenReturn(queueLiveData)
 
         viewModel = MediaViewModel(application, playbackViewModel)
     }
@@ -236,8 +239,97 @@ class MediaViewModelTest {
         )
 
         viewModel.doCustomAction(action)
-
         verify(playbackController).doCustomAction(actionName, extras)
+    }
+
+    @Test
+    fun testMediaUiState_updatesOnQueueChange() {
+        viewModel.mediaUiStateLiveData.observeForever(mockObserver())
+
+        // 1. Non-empty queue -> hasQueue = true
+        val queue = listOf(org.mockito.Mockito.mock(MediaItemMetadata::class.java))
+        queueLiveData.value = queue
+        assertEquals(true, viewModel.mediaUiStateLiveData.value?.hasQueue)
+
+        // 2. Empty queue -> hasQueue = true (supported but empty)
+        queueLiveData.value = emptyList()
+        assertEquals(true, viewModel.mediaUiStateLiveData.value?.hasQueue)
+
+        // 3. Null queue -> hasQueue = false (not supported)
+        queueLiveData.value = null
+        assertEquals(false, viewModel.mediaUiStateLiveData.value?.hasQueue)
+    }
+
+    @Test
+    fun testMediaUiState_updatesOnCustomSkipActions() {
+        val originalForward = PlaybackCardControllerUtilities.skipForwardStandardActions
+        val originalBack = PlaybackCardControllerUtilities.skipBackStandardActions
+        try {
+            val nextIconId = 123
+            val prevIconId = 456
+            PlaybackCardControllerUtilities.skipForwardStandardActions = setOf(nextIconId)
+            PlaybackCardControllerUtilities.skipBackStandardActions = setOf(prevIconId)
+
+            val observer = mockObserver<MediaUiState>()
+            viewModel.mediaUiStateLiveData.observeForever(observer)
+
+            val nextActionName = "custom_skip_next"
+            val prevActionName = "custom_skip_prev"
+
+            val nextExtras = Bundle().apply {
+                putInt("androidx.media3.session.EXTRAS_KEY_COMMAND_BUTTON_ICON_COMPAT", nextIconId)
+            }
+            val prevExtras = Bundle().apply {
+                putInt("androidx.media3.session.EXTRAS_KEY_COMMAND_BUTTON_ICON_COMPAT", prevIconId)
+            }
+
+            val customNextAction = PlaybackViewModel.RawCustomPlaybackAction(
+                nextIconId,
+                "pkg",
+                nextActionName,
+                nextExtras
+            )
+            val customPrevAction = PlaybackViewModel.RawCustomPlaybackAction(
+                prevIconId,
+                "pkg",
+                prevActionName,
+                prevExtras
+            )
+
+            val state = mockPlaybackState(
+                isPlaying = false,
+                isSkipNextEnabled = false,
+                isSkipPreviousEnabled = false,
+                customActions = listOf(customNextAction, customPrevAction)
+            )
+            playbackStateLiveData.value = state
+
+            val expected = MediaUiState(
+                title = null,
+                subtitle = null,
+                isPlaying = false,
+                canSkipNext = true,
+                canSkipPrev = true,
+                hasError = false,
+                artworkRef = null,
+                appIcon = null,
+                customActions = emptyList(),
+                hasQueue = false
+            )
+            verify(observer).onChanged(expected)
+
+            val playbackController = org.mockito.Mockito.mock(PlaybackController::class.java)
+            playbackControllerLiveData.value = playbackController
+
+            viewModel.skipNext()
+            verify(playbackController).doCustomAction(nextActionName, nextExtras)
+
+            viewModel.skipPrev()
+            verify(playbackController).doCustomAction(prevActionName, prevExtras)
+        } finally {
+            PlaybackCardControllerUtilities.skipForwardStandardActions = originalForward
+            PlaybackCardControllerUtilities.skipBackStandardActions = originalBack
+        }
     }
 
     // Helper functions
