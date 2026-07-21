@@ -90,7 +90,7 @@ class ActionPanelView @JvmOverloads constructor(
     }
 
     fun setQueueEnabled(enabled: Boolean) {
-        queueBtn?.setControlBarEnabled(enabled)
+        queueBtn?.let { setButtonEnabled(it, enabled) }
     }
 
     override fun onFinishInflate() {
@@ -426,7 +426,7 @@ class ActionPanelView @JvmOverloads constructor(
                 val customAction = action.fetchDrawable(context)
                 if (customAction != null) {
                     button.setImageDrawable(customAction.mIcon)
-                    button.setControlBarEnabled(true)
+                    setButtonEnabled(button, true)
                     button.setOnClickListener {
                         onCustomActionClicked?.invoke(action)
                     }
@@ -441,7 +441,7 @@ class ActionPanelView @JvmOverloads constructor(
 
     private fun bindPlaceholder(button: ImageButton) {
         button.setImageResource(R.drawable.action_placeholder)
-        button.setControlBarEnabled(false)
+        setButtonEnabled(button, false)
         button.setOnClickListener(null)
     }
 
@@ -449,6 +449,13 @@ class ActionPanelView @JvmOverloads constructor(
         if (DEBUG) {
             Log.d(TAG, msg)
         }
+    }
+
+    private fun setButtonEnabled(button: View, enabled: Boolean) {
+        button.isEnabled = enabled
+        val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+        val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+        button.alpha = if (enabled) enabledAlpha else disabledAlpha
     }
 
     companion object {

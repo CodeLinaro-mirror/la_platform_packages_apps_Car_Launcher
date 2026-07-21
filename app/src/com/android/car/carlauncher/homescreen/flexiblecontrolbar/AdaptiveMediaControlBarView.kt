@@ -222,8 +222,8 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             iconView.setImageDrawable(uiState.appIcon ?: defaultIcon)
         }
 
-        holder.skipNextBtn?.setControlBarEnabled(uiState.canSkipNext)
-        holder.skipPrevBtn?.setControlBarEnabled(uiState.canSkipPrev)
+        holder.skipNextBtn?.let { setButtonEnabled(it, uiState.canSkipNext) }
+        holder.skipPrevBtn?.let { setButtonEnabled(it, uiState.canSkipPrev) }
         holder.playPauseBtn?.isSelected = uiState.isPlaying
         holder.actionPanelView?.setCustomActions(uiState.customActions)
         holder.actionPanelView?.setQueueEnabled(uiState.hasQueue)
@@ -428,14 +428,11 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         resources.getValue(R.dimen.control_bar_aspect_ratio_threshold, ratioTypedVal, true)
         return ratioTypedVal.float
     }
-}
 
-/**
- * Safely sets the enabled state and corresponding alpha transparency for Flexible Control Bar views.
- */
-fun View.setControlBarEnabled(enabled: Boolean) {
-    this.isEnabled = enabled
-    val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
-    val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
-    this.alpha = if (enabled) enabledAlpha else disabledAlpha
+    private fun setButtonEnabled(button: View, enabled: Boolean) {
+        button.isEnabled = enabled
+        val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+        val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+        button.alpha = if (enabled) enabledAlpha else disabledAlpha
+    }
 }

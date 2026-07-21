@@ -27,6 +27,7 @@ import com.android.car.carlauncher.InstantTaskExecutorRule
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.ui.PlaybackCardViewModel
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -61,9 +62,11 @@ class FlexibleControlBarBinderTest {
     private val callAudioStateLiveData = MutableLiveData<CallAudioState>()
     private val primaryCallLiveData = MutableLiveData<Call>()
 
+    private lateinit var closeable: AutoCloseable
+
     @Before
     fun setUp() {
-        MockitoAnnotations.initMocks(this)
+        closeable = MockitoAnnotations.openMocks(this)
 
         `when`(mediaViewModel.mediaUiStateLiveData).thenReturn(mediaUiStateLiveData)
         `when`(mediaViewModel.progressLiveData).thenReturn(mediaProgressLiveData)
@@ -71,6 +74,11 @@ class FlexibleControlBarBinderTest {
         `when`(dialerViewModel.dialerUiStateLiveData).thenReturn(dialerUiStateLiveData)
         `when`(dialerViewModel.callAudioStateLiveData).thenReturn(callAudioStateLiveData)
         `when`(dialerViewModel.primaryCallLiveData).thenReturn(primaryCallLiveData)
+    }
+
+    @After
+    fun tearDown() {
+        closeable.close()
     }
 
     @Test
@@ -158,7 +166,8 @@ class FlexibleControlBarBinderTest {
                     name = "Test Contact",
                     status = "Active",
                     avatar = null,
-                    call = null
+                    call = null,
+                    isSelfManaged = false
                 )
                 dialerUiStateLiveData.value = mockState
                 verify(dialerViewSpy).setDialerUiState(mockState)
