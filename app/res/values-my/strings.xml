@@ -19,6 +19,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"ကား Launcher"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
+    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
+    <skip />
+    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
+    <skip />
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"ပိုမိုသိရှိရန် ကတ်ကိုတို့ပါ"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"ဖွင့်ရန် ကတ်ကိုတို့ပါ"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -40,7 +44,8 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"Maps ပိတ်ထားသည်။ ဝန်ဆောင်မှုစည်းမျဉ်းများကို လက်မခံပါ"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"Maps ပိတ်ထားသည်။ သင်ယာဉ်မောင်းပြီးနောက် စစ်ဆေးပါ။"</string>
     <string name="widget_picker_title" msgid="449760790234863837">"ဝိဂျက်များ"</string>
-    <string name="create_widget" msgid="4654097463314645462">"✨ ပြုလုပ်ရန်"</string>
+    <!-- no translation found for create_widget (521424301255186323) -->
+    <skip />
     <string name="widget_preview_description" msgid="1245141919493692088">"ဝိဂျက် အစမ်းကြည့်ရှုခြင်း"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"ဖီလ်တာ သင်္ကေတ"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"အလိုက်သင့်တုံ့ပြန်သော ထိန်းချုပ်ရန်ဘား စမ်းသပ်တူးလ်"</string>
