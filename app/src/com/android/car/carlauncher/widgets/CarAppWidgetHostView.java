@@ -20,6 +20,7 @@ import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
+import android.content.ComponentName;
 import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
@@ -69,6 +70,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     public void bind(int containerWidth, int containerHeight) {
         AppWidgetProviderInfo info = getAppWidgetInfo();
         if (info == null) {
+            Log.w(TAG, "Widget info not found");
             return;
         }
 
@@ -122,6 +124,11 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
 
     @Override
     public void updateAppWidget(RemoteViews remoteViews) {
+        if (DEBUG) {
+            ComponentName provider = getAppWidgetInfo() != null ? getAppWidgetInfo().provider
+                    : null;
+            Log.d(TAG, "updateAppWidget: provider=" + provider);
+        }
         if (remoteViews != null) {
             Context contextToUse = Token.createOemStyledContext(getContext());
             AppWidgetProviderInfo info = getAppWidgetInfo();

@@ -16,16 +16,48 @@
 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:attr/colorControlHighlight">
+    <!-- Mask to constrain ripple to rounded square -->
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <corners android:radius="?attr/oemShapeCornerLarge" />
+            <solid android:color="?oemColorSurface" />
+        </shape>
+    </item>
     <item>
         <selector>
-            <item android:state_selected="true">
-                <shape android:shape="oval">
-                    <solid android:color="?android:attr/colorControlActivated" />
+            <!-- Focused & Pressed (Rotary) -->
+            <item android:state_focused="true" android:state_pressed="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="?attr/oemShapeCornerLarge" />
+                    <solid android:color="@color/car_ui_rotary_focus_pressed_fill_color"/>
+                    <stroke android:width="@dimen/car_ui_rotary_focus_pressed_stroke_width"
+                            android:color="@color/car_ui_rotary_focus_pressed_stroke_color"/>
                 </shape>
             </item>
+
+            <!-- Focused (Rotary) -->
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="?attr/oemShapeCornerLarge" />
+                    <solid android:color="@color/car_ui_rotary_focus_fill_color"/>
+                    <stroke android:width="@dimen/car_ui_rotary_focus_stroke_width"
+                            android:color="@color/car_ui_rotary_focus_stroke_color"/>
+                </shape>
+            </item>
+
+            <!-- Selected state (Muted/Active) -->
+            <item android:state_selected="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="?attr/oemShapeCornerLarge" />
+                    <solid android:color="?oemColorPrimary" />
+                </shape>
+            </item>
+
+            <!-- Default state (Transparent) -->
             <item>
-                <shape android:shape="oval">
-                    <solid android:color="?oemColorSurfaceContainerLow" />
+                <shape android:shape="rectangle">
+                    <corners android:radius="?attr/oemShapeCornerLarge" />
+                    <solid android:color="@android:color/transparent" />
                 </shape>
             </item>
         </selector>

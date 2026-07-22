@@ -78,7 +78,8 @@ class ControlBarDebugActivity : AppCompatActivity() {
                     name = "Some Guy",
                     status = "+1-234-567-890",
                     avatar = null,
-                    call = null
+                    call = null,
+                    isSelfManaged = false
                 )
             } else {
                 Log.e("ControlBarDebugActivity", "controlBar is NULL in post!")

@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.view.ContextThemeWrapper;
@@ -35,6 +36,7 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.car.carlauncher.R;
+import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.oem.tokens.Token;
 
 import org.junit.Before;
@@ -176,8 +178,7 @@ public final class WidgetViewHolderTest {
     public void testUnbind_removesLayoutChangeListener() {
         View itemView = inflateItemView();
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
-        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView =
-                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
         WidgetItem.AppWidgetItem appWidget =
                 new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
 
@@ -194,13 +195,11 @@ public final class WidgetViewHolderTest {
         View itemView = inflateItemView();
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
 
-        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView1 =
-                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        CarAppWidgetHostView mockHostView1 = mock(CarAppWidgetHostView.class);
         WidgetItem.AppWidgetItem appWidget1 =
                 new WidgetItem.AppWidgetItem("config_1", 1, mockHostView1);
 
-        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView2 =
-                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
+        CarAppWidgetHostView mockHostView2 = mock(CarAppWidgetHostView.class);
         WidgetItem.AppWidgetItem appWidget2 =
                 new WidgetItem.AppWidgetItem("config_2", 2, mockHostView2);
 
@@ -217,14 +216,35 @@ public final class WidgetViewHolderTest {
         ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
         widgetContainer.layout(0, 0, 300, 300);
 
-        com.android.car.carlauncher.widgets.CarAppWidgetHostView mockHostView =
-                mock(com.android.car.carlauncher.widgets.CarAppWidgetHostView.class);
-        org.mockito.Mockito.when(mockHostView.getWidgetHeight()).thenReturn(500);
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
+        when(mockHostView.getWidgetHeight()).thenReturn(500);
 
         WidgetItem.AppWidgetItem appWidget =
                 new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
         holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
         assertEquals(500, widgetContainer.getLayoutParams().height);
+    }
+
+    @Test
+    public void testBind_onLayoutChange_postsRequestLayoutWhenMeasuredHeightIsZero() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
+
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
+        when(mockHostView.getWidgetHeight()).thenReturn(400);
+        when(mockHostView.getLayoutParams())
+                .thenReturn(new FrameLayout.LayoutParams(300, 400));
+
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+        holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
+
+        // Trigger layout change pass with height = 0
+        widgetContainer.layout(0, 0, 300, 0);
+
+        verify(mockHostView).bind(300, 0);
+        assertEquals(400, widgetContainer.getLayoutParams().height);
     }
 }

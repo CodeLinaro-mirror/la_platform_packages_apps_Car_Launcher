@@ -113,16 +113,8 @@ class FlexibleControlBarBinder(
             dialerViewModel.openDialpad(context)
         }
         dialerView.onDialpadClickListener = launchDialpad
-        dialerView.onAppIconClickListener = launchDialpad
-
-        dialerViewModel.getDefaultDialerPackage(context)?.let { pkg ->
-            try {
-                val icon = context.packageManager.getApplicationIcon(pkg)
-                dialerView.setAppIcon(icon)
-            } catch (e: Exception) {
-                logError("Failed to load default dialer app icon", e)
-            }
-        }
+        dialerView.onAppIconClickListener = { dialerViewModel.openInCallApp(context) }
+        dialerView.onCardClickListener = { dialerViewModel.openInCallApp(context) }
 
         dialerViewModel.dialerUiStateLiveData.observe(lifecycleOwner) { state ->
             if (state != null) dialerView.setDialerUiState(state)

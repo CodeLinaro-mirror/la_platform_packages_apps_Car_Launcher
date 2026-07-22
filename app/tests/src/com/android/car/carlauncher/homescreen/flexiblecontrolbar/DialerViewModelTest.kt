@@ -17,11 +17,24 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasFlag
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasPackage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.car.carlauncher.InstantTaskExecutorRule
 import com.android.car.telephony.calling.InCallModel
@@ -32,8 +45,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,6 +58,9 @@ import org.junit.Test
 import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.spy
 import org.mockito.Mockito.`when`
 import org.mockito.MockitoAnnotations
 
@@ -61,6 +79,8 @@ class DialerViewModelTest {
     private lateinit var mockCall: Call
     @Mock
     private lateinit var mockDetails: Call.Details
+    @Mock
+    private lateinit var mockTelecomManager: TelecomManager
 
     private lateinit var primaryCallLiveData: MutableLiveData<Call>
     private lateinit var callAudioStateLiveData: MutableLiveData<CallAudioState>
@@ -73,7 +93,10 @@ class DialerViewModelTest {
         MockitoAnnotations.openMocks(this)
         Dispatchers.setMain(testDispatcher)
 
-        context = ApplicationProvider.getApplicationContext()
+        val realContext = ApplicationProvider.getApplicationContext<Application>()
+        context = spy(realContext)
+        doReturn(mockTelecomManager).`when`(context).getSystemService(Context.TELECOM_SERVICE)
+        doReturn(mockTelecomManager).`when`(context).getSystemService(TelecomManager::class.java)
 
         primaryCallLiveData = MutableLiveData()
         callAudioStateLiveData = MutableLiveData()
@@ -97,6 +120,7 @@ class DialerViewModelTest {
             assertEquals("", state.status)
             assertNull(state.avatar)
             assertNull(state.call)
+            assertFalse(state.isSelfManaged)
         }
     }
 
@@ -199,5 +223,145 @@ class DialerViewModelTest {
     @Test
     fun disconnectCall_noCrashWhenNoCallActive() {
         viewModel.disconnectCall()
+    }
+
+    @Test
+    fun onCallActive_selfManagedCall_updatesUiStateWithIsSelfManagedTrue() {
+        val testNumber = "5551234"
+        val testName = "John Doe"
+        val uri = Uri.fromParts("tel", testNumber, null)
+
+        `when`(mockCall.details).thenReturn(mockDetails)
+        `when`(mockDetails.handle).thenReturn(uri)
+        `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+        `when`(mockDetails.callerDisplayName).thenReturn(testName)
+        `when`(mockDetails.hasProperty(Call.Details.PROPERTY_SELF_MANAGED)).thenReturn(true)
+
+        val latch = CountDownLatch(1)
+        viewModel.dialerUiStateLiveData.observeForever { state ->
+            if (state.call == mockCall && state.isSelfManaged) {
+                latch.countDown()
+            }
+        }
+
+        primaryCallLiveData.value = mockCall
+
+        assertTrue(
+            "Timeout waiting for self-managed call resolution",
+            latch.await(2, TimeUnit.SECONDS)
+        )
+    }
+
+    @Test
+    fun onCallActive_standardCall_updatesUiStateWithIsSelfManagedFalse() {
+        val testNumber = "5551234"
+        val testName = "John Doe"
+        val uri = Uri.fromParts("tel", testNumber, null)
+
+        `when`(mockCall.details).thenReturn(mockDetails)
+        `when`(mockDetails.handle).thenReturn(uri)
+        `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+        `when`(mockDetails.callerDisplayName).thenReturn(testName)
+        `when`(mockDetails.hasProperty(Call.Details.PROPERTY_SELF_MANAGED)).thenReturn(false)
+
+        val latch = CountDownLatch(1)
+        viewModel.dialerUiStateLiveData.observeForever { state ->
+            if (state.call == mockCall && !state.isSelfManaged) {
+                latch.countDown()
+            }
+        }
+
+        primaryCallLiveData.value = mockCall
+
+        assertTrue(
+            "Timeout waiting for standard call resolution",
+            latch.await(2, TimeUnit.SECONDS)
+        )
+    }
+
+    @Test
+    fun openDialpad_inCall_startsInCallActivity() {
+        primaryCallLiveData.value = mockCall
+        `when`(mockTelecomManager.defaultDialerPackage).thenReturn("com.android.car.dialer")
+
+        Intents.init()
+        try {
+            viewModel.openDialpad(context)
+
+            Intents.intended(
+                allOf(
+                    hasComponent(
+                        ComponentName(
+                            "com.android.car.dialer",
+                            "com.android.car.dialer.ui.activecall.InCallActivity"
+                        )
+                    ),
+                    hasExtra("show_dialpad", true),
+                    hasFlag(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            )
+        } finally {
+            Intents.release()
+        }
+    }
+
+    @Test
+    fun openDialpad_notInCall_startsActivity() {
+        primaryCallLiveData.value = null
+        `when`(mockTelecomManager.defaultDialerPackage).thenReturn("com.android.car.dialer")
+
+        Intents.init()
+        try {
+            viewModel.openDialpad(context)
+
+            Intents.intended(
+                allOf(
+                    hasAction(Intent.ACTION_DIAL),
+                    hasPackage("com.android.car.dialer"),
+                    hasExtra("show_dialpad", true),
+                    hasFlag(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            )
+        } finally {
+            Intents.release()
+        }
+    }
+
+    @Test
+    fun getCallingAppIcon_managedCall_returnsDefaultDialerIcon() {
+        `when`(mockCall.details).thenReturn(mockDetails)
+        `when`(mockDetails.hasProperty(Call.Details.PROPERTY_SELF_MANAGED)).thenReturn(false)
+        `when`(mockTelecomManager.defaultDialerPackage).thenReturn("com.android.car.dialer")
+
+        val mockPackageManager = mock(PackageManager::class.java)
+        val mockDrawable = mock(Drawable::class.java)
+        doReturn(mockPackageManager).`when`(context).packageManager
+        `when`(mockPackageManager.getApplicationIcon("com.android.car.dialer"))
+            .thenReturn(mockDrawable)
+
+        val icon = viewModel.getCallingAppIcon(context, mockCall)
+
+        assertEquals(mockDrawable, icon)
+    }
+
+    @Test
+    fun getCallingAppIcon_selfManagedCall_returnsCallingAppIcon() {
+        `when`(mockCall.details).thenReturn(mockDetails)
+        `when`(mockDetails.hasProperty(Call.Details.PROPERTY_SELF_MANAGED)).thenReturn(true)
+
+        val mockAccountHandle = mock(PhoneAccountHandle::class.java)
+        val mockComponentName = ComponentName("com.example.callingapp", "SomeService")
+        `when`(mockDetails.accountHandle).thenReturn(mockAccountHandle)
+        `when`(mockAccountHandle.componentName).thenReturn(mockComponentName)
+
+        val mockPackageManager = mock(PackageManager::class.java)
+        val mockDrawable = mock(Drawable::class.java)
+        doReturn(mockPackageManager).`when`(context).packageManager
+        `when`(mockPackageManager.getApplicationIcon("com.example.callingapp"))
+            .thenReturn(mockDrawable)
+
+        val icon = viewModel.getCallingAppIcon(context, mockCall)
+
+        assertEquals(mockDrawable, icon)
     }
 }
