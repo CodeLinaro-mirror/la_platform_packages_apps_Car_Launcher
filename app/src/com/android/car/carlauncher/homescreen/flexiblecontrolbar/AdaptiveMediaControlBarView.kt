@@ -160,7 +160,15 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
 
     fun setMediaProgress(progress: PlaybackProgress) {
         lastPlaybackProgress = progress
-        activeHolder?.responsiveSeekBar?.updateProgress(progress)
+        val isSeekable = (lastMediaUiState?.isSeekable ?: true) && progress.hasTime()
+        activeHolder?.responsiveSeekBar?.let { seekBar ->
+            if (isSeekable) {
+                seekBar.updateProgress(progress)
+                seekBar.visibility = View.VISIBLE
+            } else {
+                seekBar.visibility = View.INVISIBLE
+            }
+        }
     }
 
     fun getQueueContainer(): ViewGroup? {
@@ -227,6 +235,8 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         holder.playPauseBtn?.isSelected = uiState.isPlaying
         holder.actionPanelView?.setCustomActions(uiState.customActions)
         holder.actionPanelView?.setQueueEnabled(uiState.hasQueue)
+        val isSeekable = uiState.isSeekable && (lastPlaybackProgress?.hasTime() ?: true)
+        holder.responsiveSeekBar?.visibility = if (isSeekable) View.VISIBLE else View.INVISIBLE
     }
 
     /**

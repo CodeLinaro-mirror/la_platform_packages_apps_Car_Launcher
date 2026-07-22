@@ -45,7 +45,8 @@ data class MediaUiState(
     val artworkRef: MediaItemMetadata.ArtworkRef?,
     val appIcon: Drawable?,
     val customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList(),
-    val hasQueue: Boolean = false
+    val hasQueue: Boolean = false,
+    val isSeekable: Boolean = true
 )
 
 /**
@@ -100,7 +101,8 @@ class MediaViewModel(
                 artworkRef = currentMetadata?.artworkKey,
                 appIcon = currentSource?.icon,
                 customActions = limitedActions,
-                hasQueue = currentQueue != null
+                hasQueue = currentQueue != null,
+                isSeekable = currentPlaybackState?.isSeekToEnabled ?: true
             )
             logDebug("Emitting new MediaUiState: $newState")
             value = newState
@@ -148,12 +150,22 @@ class MediaViewModel(
             logWarn("playPause failed: state is null")
             return
         }
-        if (state.isPlaying) {
-            logInfo("Executing pause()")
-            controller.pause()
-        } else {
-            logInfo("Executing play()")
-            controller.play()
+        when (state.mainAction) {
+            PlaybackViewModel.ACTION_PLAY -> {
+                logInfo("Executing play()")
+                controller.play()
+            }
+            PlaybackViewModel.ACTION_PAUSE -> {
+                logInfo("Executing pause()")
+                controller.pause()
+            }
+            PlaybackViewModel.ACTION_STOP -> {
+                logInfo("Executing stop()")
+                controller.stop()
+            }
+            else -> {
+                logWarn("playPause ignored: mainAction is DISABLED")
+            }
         }
     }
 
