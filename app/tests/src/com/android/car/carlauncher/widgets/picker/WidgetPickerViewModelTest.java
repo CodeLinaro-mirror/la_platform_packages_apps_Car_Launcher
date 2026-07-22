@@ -172,6 +172,7 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
         info1.providerInfo = new ActivityInfo();
         info1.providerInfo.applicationInfo = new ApplicationInfo();
         info1.label = "Widget 1";
+        info1.previewLayout = 123;
         info1.initialLayout = 123;
 
         when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(info1));
@@ -195,7 +196,7 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
         List<WidgetPreviewItem> previews = mViewModel.getPreviewItems().getValue();
         assertThat(previews).hasSize(1);
         assertThat(previews.get(0).getPackageName()).isEqualTo("com.pkg1");
-        assertThat(previews.get(0).getPreviewLayoutId()).isEqualTo(123);
+        assertThat(previews.get(0).getInfo().previewLayout).isEqualTo(123);
     }
 
     @Test

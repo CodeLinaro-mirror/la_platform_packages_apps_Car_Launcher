@@ -23,6 +23,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
 import android.appwidget.AppWidgetProviderInfo;
@@ -205,6 +206,109 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
         // Trigger click on ClickOverlay and verify listener is called
         overlayClickCaptor.getValue().onClick(mMockClickOverlay);
         verify(mMockListener, times(2)).onWidgetPreviewClick(item);
+    }
+
+    @Test
+    public void testBind_validInitialLayout_whenPreviewLayoutAndImageAreZero() throws Exception {
+        when(mMockContext.createPackageContext(any(), anyInt()))
+                .thenReturn(mMockRemoteContext);
+        when(mMockLayoutInflater.inflate(anyInt(), any(ViewGroup.class), anyBoolean()))
+                .thenReturn(mMockInflatedLayout);
+
+        ComponentName componentName = new ComponentName("com.test", "cls");
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewLayout = 0;
+        info.previewImage = 0;
+        info.initialLayout = 789;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+        verify(mMockPreviewContainer).removeAllViews();
+        verify(mMockPreviewContainer).addView(mMockInflatedLayout);
+        verify(mMockPreviewContainer).setVisibility(View.VISIBLE);
+    }
+
+    @Test
+    public void testBind_previewImagePrecedenceOverInitialLayout() throws Exception {
+        when(mMockContext.createPackageContext(any(), anyInt()))
+                .thenReturn(mMockRemoteContext);
+        when(mMockRemoteContext.getResources()).thenReturn(mMockResources);
+        when(mMockResources.getDrawableForDensity(anyInt(), anyInt(), any()))
+                .thenReturn(mMockDrawable);
+
+        ComponentName componentName = new ComponentName("com.test", "cls");
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewLayout = 0;
+        info.previewImage = 456;
+        info.initialLayout = 789;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+        verify(mMockPreviewImage).setImageDrawable(mMockDrawable);
+        verify(mMockPreviewImage).setVisibility(View.VISIBLE);
+    }
+
+    @Test
+    public void testBind_validImageId_calculatesAspectScaledDimensions() throws Exception {
+        when(mMockContext.createPackageContext(any(), anyInt()))
+                .thenReturn(mMockRemoteContext);
+        when(mMockRemoteContext.getResources()).thenReturn(mMockResources);
+        when(mMockResources.getDrawableForDensity(anyInt(), anyInt(), any()))
+                .thenReturn(mMockDrawable);
+
+        // Intrinsic width 200, height 100 (2:1 aspect ratio)
+        when(mMockDrawable.getIntrinsicWidth()).thenReturn(200);
+        when(mMockDrawable.getIntrinsicHeight()).thenReturn(100);
+
+        ViewGroup.LayoutParams lp = new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        when(mMockPreviewImage.getLayoutParams()).thenReturn(lp);
+
+        ComponentName componentName = new ComponentName("com.test", "cls");
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewImage = 456;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+
+        // Pass dims width 100, height 100. Scaled dimensions should be 100x50.
+        mViewHolder.bind(item, mMockListener, 100, 100, 100, 100);
+
+        verify(mMockPreviewImage).setScaleType(ImageView.ScaleType.FIT_CENTER);
+        verify(mMockPreviewImage).setImageDrawable(mMockDrawable);
+        verify(mMockPreviewImage).setVisibility(View.VISIBLE);
+        assertEquals(100, lp.width);
+        assertEquals(50, lp.height);
+    }
+
+    @Test
+    public void testBind_validImage_fallbackToDims_whenIntrinsicDimsZero() throws Exception {
+        when(mMockContext.createPackageContext(any(), anyInt()))
+                .thenReturn(mMockRemoteContext);
+        when(mMockRemoteContext.getResources()).thenReturn(mMockResources);
+        when(mMockResources.getDrawableForDensity(anyInt(), anyInt(), any()))
+                .thenReturn(mMockDrawable);
+
+        when(mMockDrawable.getIntrinsicWidth()).thenReturn(0);
+        when(mMockDrawable.getIntrinsicHeight()).thenReturn(0);
+
+        ViewGroup.LayoutParams lp = new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        when(mMockPreviewImage.getLayoutParams()).thenReturn(lp);
+
+        ComponentName componentName = new ComponentName("com.test", "cls");
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewImage = 456;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+
+        mViewHolder.bind(item, mMockListener, 100, 100, 100, 100);
+
+        verify(mMockPreviewImage).setScaleType(ImageView.ScaleType.FIT_CENTER);
+        verify(mMockPreviewImage).setImageDrawable(mMockDrawable);
+        assertEquals(100, lp.width);
+        assertEquals(100, lp.height);
     }
 
     @Test
