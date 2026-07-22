@@ -22,7 +22,6 @@ import static android.view.WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERL
 
 import static com.android.car.carlauncher.AppGridFragment.Mode.ALL_APPS;
 import static com.android.car.carlauncher.CarLauncherViewModel.CarLauncherViewModelFactory;
-import static com.android.systemui.car.Flags.scalableUi;
 
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
@@ -149,10 +148,6 @@ public class CarLauncher extends FragmentActivity {
         if (isDewdActive()) {
             if (DEBUG) {
                 Log.d(TAG, "Dewd Launcher active");
-            }
-
-            if (!scalableUi()) {
-                Log.e(TAG, "Scalable UI is disabled - home screen will appear empty!");
             }
 
             setContentView(R.layout.home);
