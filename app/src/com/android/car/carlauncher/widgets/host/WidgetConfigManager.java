@@ -16,9 +16,9 @@
 
 package com.android.car.carlauncher.widgets.host;
 
-import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
+import android.os.ResultReceiver;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
@@ -33,12 +33,12 @@ public class WidgetConfigManager extends BaseWidgetManager {
         super(context, callback);
     }
 
+
     @NonNull
     @Override
-    protected Intent createIntent(@NonNull PendingWidgetRequest request) {
-        Intent intent = new Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE);
-        intent.setComponent(request.mInfo.configure);
-        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, request.mWidgetId);
-        return intent;
+    protected Intent createTrampolineIntent(@NonNull Context context,
+            @NonNull PendingWidgetRequest request, @NonNull ResultReceiver resultReceiver) {
+        return WidgetTrampolineActivity.createConfigIntent(context, request.mWidgetId,
+                resultReceiver);
     }
 }

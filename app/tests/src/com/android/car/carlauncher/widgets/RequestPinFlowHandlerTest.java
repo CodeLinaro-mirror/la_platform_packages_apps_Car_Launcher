@@ -134,7 +134,7 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
 
         // Set up WidgetTrampolineActivity mock
-        when(WidgetTrampolineActivity.createConfigIntent(any(), anyInt(), any()))
+        when(WidgetTrampolineActivity.createConfigIntent(any(), anyInt(), any(PendingIntent.class)))
                 .thenReturn(mMockTrampolineIntent);
 
         // Set up AlertDialogBuilder mock
@@ -245,7 +245,8 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
                 eq(mMockActivity), eq(widgetId), pendingIntentCaptor.capture()));
         assertNotNull(pendingIntentCaptor.getValue());
 
-        verify(mMockTrampolineIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        verify(mMockTrampolineIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         verify(mMockActivity).startActivity(mMockTrampolineIntent);
 
         verify(mMockRepository, never()).addPinnedWidget(any(), anyInt());
@@ -268,7 +269,7 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
 
         ExtendedMockito.verify(() -> WidgetTrampolineActivity.createConfigIntent(
-                eq(mMockActivity), eq(widgetId), any()));
+                eq(mMockActivity), eq(widgetId), any(PendingIntent.class)));
 
         Intent resultIntent = new Intent(RequestPinFlowHandler.ACTION_WIDGET_CONFIGURE_RESULT);
         resultIntent.putExtra("extra_result_code", Activity.RESULT_OK);
@@ -298,7 +299,7 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
 
         ExtendedMockito.verify(() -> WidgetTrampolineActivity.createConfigIntent(
-                eq(mMockActivity), eq(widgetId), any()));
+                eq(mMockActivity), eq(widgetId), any(PendingIntent.class)));
 
         Intent resultIntent = new Intent(RequestPinFlowHandler.ACTION_WIDGET_CONFIGURE_RESULT);
         resultIntent.putExtra("extra_result_code", Activity.RESULT_CANCELED);

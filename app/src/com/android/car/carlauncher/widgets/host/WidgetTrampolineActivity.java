@@ -101,6 +101,19 @@ public class WidgetTrampolineActivity extends ComponentActivity {
         return intent;
     }
 
+    /**
+     * Creates an intent to launch {@link WidgetTrampolineActivity} in config widget mode
+     * with ResultReceiver.
+     */
+    @NonNull
+    public static Intent createConfigIntent(@NonNull Context context, int appWidgetId,
+            @NonNull ResultReceiver resultReceiver) {
+        Intent intent = new Intent(context, WidgetTrampolineActivity.class);
+        intent.putExtra(EXTRA_APPWIDGET_ID, appWidgetId);
+        intent.putExtra(EXTRA_RESULT_RECEIVER, resultReceiver);
+        return intent;
+    }
+
     @Nullable private ResultReceiver mResultReceiver;
     @Nullable private PendingIntent mResultPendingIntent;
     private boolean mResultSent = false;
@@ -246,13 +259,14 @@ public class WidgetTrampolineActivity extends ComponentActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_CONFIGURE) {
             if (DEBUG) {
                 Log.d(TAG, "Received config activity result: " + resultCode);
             }
             sendResultAndFinish(resultCode, data);
+            return;
         }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private void handleActivityResult(@NonNull ActivityResult result) {
