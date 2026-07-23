@@ -23,7 +23,6 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import com.android.car.carlauncher.MediaSessionUtils
-import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.ui.PlaybackCardViewModel
 
 /**
@@ -63,10 +62,9 @@ class FlexibleControlBarFragment : Fragment() {
 
     private fun setupBindings() {
         val app = requireActivity().application
-        val mode = android.car.media.CarMediaManager.MEDIA_SOURCE_MODE_PLAYBACK
 
-        // Retrieve ViewModel instances.
-        val playbackVM = PlaybackViewModel.get(app, mode)
+        val models = MediaSessionUtils.getMediaModels(requireContext())
+        val playbackVM = models.playbackViewModel
 
         val mediaVM = ViewModelProvider(
             this,
@@ -80,7 +78,6 @@ class FlexibleControlBarFragment : Fragment() {
 
         val playbackCardVM = ViewModelProvider(this).get(PlaybackCardViewModel::class.java)
         if (playbackCardVM.needsInitialization()) {
-            val models = MediaSessionUtils.getMediaModels(requireContext())
             playbackCardVM.init(models)
         }
 
