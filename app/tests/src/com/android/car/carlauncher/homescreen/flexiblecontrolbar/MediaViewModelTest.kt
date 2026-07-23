@@ -151,12 +151,23 @@ class MediaViewModelTest {
     @Test
     fun testPlayPause_executesPause() {
         playbackControllerLiveData.value = playbackController
-        val state = mockPlaybackState(isPlaying = true)
+        val state = mockPlaybackState(isPlaying = true, mainAction = PlaybackViewModel.ACTION_PAUSE)
         playbackStateLiveData.value = state
 
         viewModel.playPause()
 
         verify(playbackController).pause()
+    }
+
+    @Test
+    fun testPlayPause_executesStop() {
+        playbackControllerLiveData.value = playbackController
+        val state = mockPlaybackState(isPlaying = true, mainAction = PlaybackViewModel.ACTION_STOP)
+        playbackStateLiveData.value = state
+
+        viewModel.playPause()
+
+        verify(playbackController).stop()
     }
 
     @Test
@@ -394,7 +405,13 @@ class MediaViewModelTest {
         isSkipNextEnabled: Boolean = false,
         isSkipPreviousEnabled: Boolean = false,
         errorMessage: String? = null,
-        customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList()
+        customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList(),
+        isSeekToEnabled: Boolean = true,
+        mainAction: Int = if (isPlaying) {
+            PlaybackViewModel.ACTION_PAUSE
+        } else {
+            PlaybackViewModel.ACTION_PLAY
+        }
     ): PlaybackViewModel.PlaybackStateWrapper {
         val state = org.mockito.Mockito.mock(PlaybackViewModel.PlaybackStateWrapper::class.java)
         `when`(state.isPlaying).thenReturn(isPlaying)
@@ -402,7 +419,31 @@ class MediaViewModelTest {
         `when`(state.isSkipPreviousEnabled).thenReturn(isSkipPreviousEnabled)
         `when`(state.errorMessage).thenReturn(errorMessage)
         `when`(state.customActions).thenReturn(customActions)
+        `when`(state.isSeekToEnabled).thenReturn(isSeekToEnabled)
+        `when`(state.mainAction).thenReturn(mainAction)
         return state
+    }
+
+    @Test
+    fun testMediaUiState_isSeekable_false_whenSeekDisabled() {
+        val observer = mockObserver<MediaUiState>()
+        viewModel.mediaUiStateLiveData.observeForever(observer)
+
+        val playbackState = mockPlaybackState(isSeekToEnabled = false)
+        playbackStateLiveData.value = playbackState
+
+        val expected = MediaUiState(
+            title = null,
+            subtitle = null,
+            isPlaying = false,
+            canSkipNext = false,
+            canSkipPrev = false,
+            hasError = false,
+            artworkRef = null,
+            appIcon = null,
+            isSeekable = false
+        )
+        verify(observer).onChanged(expected)
     }
 
     private fun mockProgress(maxProgress: Long): PlaybackProgress {

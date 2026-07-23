@@ -19,6 +19,10 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"Pokretač za automobil"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
+    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
+    <skip />
+    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
+    <skip />
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"Dodirnite karticu za više informacija"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"Dodirnite karticu da pokrenete"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -40,7 +44,8 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"Mape su onemogućene. Niste prihvatili Uslove korištenja usluge"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"Mape su onemogućene. Napišite recenziju nakon vožnje."</string>
     <string name="widget_picker_title" msgid="449760790234863837">"Vidžeti"</string>
-    <string name="create_widget" msgid="4654097463314645462">"✨ Kreirajte"</string>
+    <!-- no translation found for create_widget (521424301255186323) -->
+    <skip />
     <string name="widget_preview_description" msgid="1245141919493692088">"Pregled vidžeta"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"Ikona filtera"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"Okruženje za testiranje prilagodljive kontrolne trake"</string>

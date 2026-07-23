@@ -19,7 +19,7 @@
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <corners android:radius="?attr/oemShapeCornerMedium" />
-            <solid android:color="?attr/oemColorSurfaceContainerHighest" />
+            <solid android:color="@android:color/transparent" />
         </shape>
     </item>
     <!-- Focus State -->
@@ -34,7 +34,7 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="?attr/oemShapeCornerMedium" />
-            <solid android:color="?attr/oemColorSurfaceContainerHigh" />
+            <solid android:color="@android:color/transparent" />
         </shape>
     </item>
 </selector>

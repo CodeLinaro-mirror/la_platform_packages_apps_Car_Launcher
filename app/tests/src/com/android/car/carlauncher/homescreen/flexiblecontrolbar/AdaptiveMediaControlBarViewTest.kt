@@ -460,4 +460,37 @@ class AdaptiveMediaControlBarViewTest {
             }
         }
     }
+
+    @Test
+    fun testSetMediaUiState_nonSeekable_hidesSeekBar() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(600, 300)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Radio Station 101.5",
+                    subtitle = "Live Broadcast",
+                    isPlaying = true,
+                    canSkipNext = false,
+                    canSkipPrev = false,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null,
+                    isSeekable = false
+                )
+                mediaView.setMediaUiState(state)
+            }
+
+            scenario.onActivity {
+                val seekbar = mediaView.findViewById<View>(R.id.playback_seek_bar)
+                assertEquals(View.INVISIBLE, seekbar.visibility)
+            }
+        }
+    }
 }

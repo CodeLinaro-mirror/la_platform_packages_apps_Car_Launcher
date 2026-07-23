@@ -35,6 +35,7 @@ public class WidgetDragTouchListener implements RecyclerView.OnItemTouchListener
     private final ItemTouchHelper mTouchHelper;
     private final GestureDetector mGestureDetector;
     private boolean mDisallowIntercept = false;
+    private boolean mLongPressHandled = false;
 
     @VisibleForTesting
     final GestureDetector.SimpleOnGestureListener mGestureListener =
@@ -47,6 +48,7 @@ public class WidgetDragTouchListener implements RecyclerView.OnItemTouchListener
                             RecyclerView.ViewHolder holder =
                                     mRecyclerView.getChildViewHolder(child);
                             if (holder != null) {
+                                mLongPressHandled = true;
                                 mTouchHelper.startDrag(holder);
                             }
                         }
@@ -74,14 +76,18 @@ public class WidgetDragTouchListener implements RecyclerView.OnItemTouchListener
     public boolean onInterceptTouchEvent(@NonNull RecyclerView rv, @NonNull MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             mDisallowIntercept = false;
+            mLongPressHandled = false;
         }
         mGestureDetector.onTouchEvent(e);
-        return false; // Never intercept, just observe
+        return mLongPressHandled;
     }
 
     @Override
     public void onTouchEvent(@NonNull RecyclerView rv, @NonNull MotionEvent e) {
-        // No-op
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            mLongPressHandled = false;
+        }
     }
 
     @Override
