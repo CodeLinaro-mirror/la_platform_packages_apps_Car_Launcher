@@ -157,10 +157,9 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center">
 
-            <!-- Size-Aware Control Bar Fragment -->
-            <androidx.fragment.app.FragmentContainerView
-                android:id="@+id/debug_fragment_container"
-                android:name="com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment"
+            <!-- Size-Aware Adaptive Control Bar View -->
+            <com.android.car.carlauncher.homescreen.flexiblecontrolbar.AdaptiveControlBar
+                android:id="@+id/debug_control_bar"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 

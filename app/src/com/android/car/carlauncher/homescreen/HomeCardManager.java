@@ -36,7 +36,6 @@ import com.android.car.carlauncher.homescreen.audio.IntentHandler;
 import com.android.car.carlauncher.homescreen.audio.MediaLaunchHandler;
 import com.android.car.carlauncher.homescreen.audio.dialer.InCallIntentRouter;
 import com.android.car.carlauncher.homescreen.audio.media.MediaLaunchRouter;
-import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 
 import java.util.Set;
 
@@ -50,17 +49,14 @@ public class HomeCardManager {
 
     private final Set<HomeCardModule> mHomeCardModules;
     private final FragmentManager mFragmentManager;
-    private final FlexibleControlBarFragment mFlexibleControlBarFragment;
 
     public HomeCardManager(FragmentActivity activity) {
         mFragmentManager = activity.getSupportFragmentManager();
         registerRouters(activity);
         if (!Flags.flexibleControlBar()) {
             mHomeCardModules = getHomeCardModules(activity);
-            mFlexibleControlBarFragment = null;
         } else {
             mHomeCardModules = Set.of();
-            mFlexibleControlBarFragment = new FlexibleControlBarFragment();
         }
     }
 
@@ -69,17 +65,11 @@ public class HomeCardManager {
      * Call this when the ViewHolder's view is attached to the window.
      */
     public void bindContainer(@NonNull ViewGroup cardContainer) {
-        View bottomCard = cardContainer.findViewById(R.id.bottom_card);
-        FragmentTransaction transaction = mFragmentManager.beginTransaction();
-
         if (Flags.flexibleControlBar()) {
-            transaction.replace(R.id.bottom_card, mFlexibleControlBarFragment);
-            // Ensure Card Containers are visible
-            bottomCard.setVisibility(View.VISIBLE);
-            cardContainer.setVisibility(View.VISIBLE);
-            transaction.commitNowAllowingStateLoss();
             return;
         }
+        View bottomCard = cardContainer.findViewById(R.id.bottom_card);
+        FragmentTransaction transaction = mFragmentManager.beginTransaction();
 
         // legacy setup:
         boolean hasBottomCard = mHomeCardModules.stream().peek(cardModule -> {
@@ -102,6 +92,9 @@ public class HomeCardManager {
      * Call this when the ViewHolder's view is detached from the window.
      */
     public void unbindContainer() {
+        if (Flags.flexibleControlBar()) {
+            return;
+        }
         Fragment fragment = mFragmentManager.findFragmentById(R.id.bottom_card);
         if (fragment != null) {
             mFragmentManager.beginTransaction()

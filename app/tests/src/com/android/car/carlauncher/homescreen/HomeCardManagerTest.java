@@ -19,7 +19,6 @@ package com.android.car.carlauncher.homescreen;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -27,7 +26,6 @@ import android.car.Car;
 import android.car.media.CarMediaManager;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.platform.test.annotations.DisableFlags;
-import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.View;
 
@@ -40,7 +38,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.WidgetHostActivity;
-import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -70,31 +67,6 @@ public final class HomeCardManagerTest extends AbstractExtendedMockitoTestCase {
         MockitoAnnotations.initMocks(this);
         when(Car.createCar(any())).thenReturn(mMockCar);
         when(mMockCar.getCarManager(Car.CAR_MEDIA_SERVICE)).thenReturn(mMockCarMediaManager);
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_FLEXIBLE_CONTROL_BAR)
-    public void testInitialize_withFlexibleControlBarEnabled_injectsFlexibleFragment() {
-        try (ActivityScenario<WidgetHostActivity> scenario =
-                     ActivityScenario.launch(WidgetHostActivity.class)) {
-            scenario.onActivity(activity -> {
-                // Force RecyclerView layout to bind and attach the Media Card view
-                RecyclerView recyclerView = activity.findViewById(R.id.widget_recycler_view);
-                assertNotNull("RecyclerView should exist", recyclerView);
-                recyclerView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-                recyclerView.layout(0, 0, 1000, 1000);
-
-                Fragment fragment = activity.getSupportFragmentManager()
-                        .findFragmentById(R.id.bottom_card);
-                assertNotNull("Fragment should be injected in bottom_card", fragment);
-                assertTrue("Injected fragment must be FlexibleControlBarFragment",
-                        fragment instanceof FlexibleControlBarFragment);
-
-                View bottomCard = activity.findViewById(R.id.bottom_card);
-                assertNotNull("bottom_card View should exist after layout", bottomCard);
-                assertThat(bottomCard.getVisibility()).isEqualTo(View.VISIBLE);
-            });
-        }
     }
 
     @Test

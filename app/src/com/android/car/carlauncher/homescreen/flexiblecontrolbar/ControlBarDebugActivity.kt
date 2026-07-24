@@ -18,7 +18,6 @@ package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.SeekBar
@@ -29,9 +28,8 @@ import androidx.lifecycle.ViewModelProvider
 import com.android.car.carlauncher.R
 
 /**
- * A dedicated launchable activity serving as a full-screen responsive testing canvas.
- * Uses a FragmentContainerView targeting the new FlexibleControlBarFragment.
- * Supports dynamic resizing and mode switching via UI controllers or Intent extras.
+ * Activity for testing and debugging the Flexible Control Bar UI layout and responsiveness.
+ * Supports dynamic resizing and mode switching via interactive controls or Intent extras.
  */
 class ControlBarDebugActivity : AppCompatActivity() {
 
@@ -39,7 +37,8 @@ class ControlBarDebugActivity : AppCompatActivity() {
     private lateinit var heightSeekBar: SeekBar
     private lateinit var typeSwitch: Switch
 
-    private var controlBarFragment: FlexibleControlBarFragment? = null
+    private lateinit var controlBar: AdaptiveControlBar
+    private lateinit var controller: FlexibleControlBarController
 
     companion object {
         const val EXTRA_WIDTH = "width"
@@ -59,31 +58,32 @@ class ControlBarDebugActivity : AppCompatActivity() {
             finish()
         }
 
-        controlBarFragment = supportFragmentManager
-            .findFragmentById(R.id.debug_fragment_container) as? FlexibleControlBarFragment
+        controlBar = requireViewById(R.id.debug_control_bar)
+
+        controller = FlexibleControlBarController(
+            this,
+            controlBar,
+            this
+        )
+        controller.setupAndBind(this)
+
+        val dialerVM = ViewModelProvider(
+            this,
+            DialerViewModel.Factory(application)
+        ).get(DialerViewModel::class.java)
 
         val targetContainer = requireViewById<FrameLayout>(R.id.debug_target_container)
         typeSwitch = requireViewById(R.id.debug_type_switch)
 
         targetContainer.post {
-            val controlBar = controlBarFragment?.view as? AdaptiveControlBar
-            if (controlBar != null) {
-                // Get the ViewModel owned by the Fragment to inject mock states
-                val viewModel = ViewModelProvider(
-                    controlBarFragment!!
-                ).get(DialerViewModel::class.java)
-
-                // Inject mock call state for visual playground testing
-                viewModel.dialerUiStateLiveData.value = DialerUiState(
-                    name = "Some Guy",
-                    status = "+1-234-567-890",
-                    avatar = null,
-                    call = null,
-                    isSelfManaged = false
-                )
-            } else {
-                Log.e("ControlBarDebugActivity", "controlBar is NULL in post!")
-            }
+            // Inject mock call state for visual playground testing
+            dialerVM.dialerUiStateLiveData.value = DialerUiState(
+                name = "Some Guy",
+                status = "+1-234-567-890",
+                avatar = null,
+                call = null,
+                isSelfManaged = false
+            )
         }
         val widthLabel = requireViewById<TextView>(R.id.debug_width_label)
         val heightLabel = requireViewById<TextView>(R.id.debug_height_label)
@@ -92,7 +92,7 @@ class ControlBarDebugActivity : AppCompatActivity() {
 
         // Toggle Switch Observer (Simulates MVVM Call State priority shift)
         typeSwitch.setOnCheckedChangeListener { _, isChecked ->
-            controlBarFragment?.setDebugMode(isChecked)
+            controlBar.setDialerMode(isChecked)
         }
 
         // Real-Time Resizing Listeners (in DP)
@@ -133,6 +133,13 @@ class ControlBarDebugActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (this::controller.isInitialized) {
+            controller.unbind()
+        }
     }
 
     private fun handleIntent(intent: Intent?) {

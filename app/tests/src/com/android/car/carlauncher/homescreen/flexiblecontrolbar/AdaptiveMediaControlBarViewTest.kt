@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
+import com.android.car.media.common.playback.PlaybackProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -462,7 +463,7 @@ class AdaptiveMediaControlBarViewTest {
     }
 
     @Test
-    fun testSetMediaUiState_nonSeekable_hidesSeekBar() {
+    fun testSetMediaUiState_nonSeekable_makesSeekBarNonInteractive() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
             lateinit var mediaView: AdaptiveMediaControlBarView
 
@@ -474,8 +475,8 @@ class AdaptiveMediaControlBarViewTest {
 
             scenario.onActivity {
                 val state = MediaUiState(
-                    title = "Radio Station 101.5",
-                    subtitle = "Live Broadcast",
+                    title = "Track Title",
+                    subtitle = "Artist Name",
                     isPlaying = true,
                     canSkipNext = false,
                     canSkipPrev = false,
@@ -488,7 +489,32 @@ class AdaptiveMediaControlBarViewTest {
             }
 
             scenario.onActivity {
-                val seekbar = mediaView.findViewById<View>(R.id.playback_seek_bar)
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+                assertEquals(View.VISIBLE, seekbar.visibility)
+                assertEquals(false, seekbar.isInteractive)
+            }
+        }
+    }
+
+    @Test
+    fun testSetMediaProgress_noTime_hidesSeekBar() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(600, 300)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val progress = org.mockito.Mockito.mock(PlaybackProgress::class.java)
+                org.mockito.Mockito.`when`(progress.hasTime()).thenReturn(false)
+                mediaView.setMediaProgress(progress)
+            }
+
+            scenario.onActivity {
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
                 assertEquals(View.INVISIBLE, seekbar.visibility)
             }
         }

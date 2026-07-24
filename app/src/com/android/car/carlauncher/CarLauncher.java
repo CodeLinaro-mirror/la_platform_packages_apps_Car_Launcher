@@ -41,6 +41,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 
 import androidx.collection.ArraySet;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.ViewModelProvider;
@@ -50,8 +51,9 @@ import com.android.car.carlauncher.homescreen.audio.IntentHandler;
 import com.android.car.carlauncher.homescreen.audio.MediaLaunchHandler;
 import com.android.car.carlauncher.homescreen.audio.dialer.InCallIntentRouter;
 import com.android.car.carlauncher.homescreen.audio.media.MediaLaunchRouter;
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.AdaptiveControlBar;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
-import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarFragment;
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.FlexibleControlBarController;
 import com.android.car.carlauncher.taskstack.TaskStackChangeListeners;
 import com.android.car.internal.common.UserHelperLite;
 import com.android.wm.shell.taskview.TaskView;
@@ -82,6 +84,7 @@ public class CarLauncher extends FragmentActivity {
     private Car mCar;
     private int mCarLauncherTaskId = INVALID_TASK_ID;
     private Set<HomeCardModule> mHomeCardModules;
+    private FlexibleControlBarController mFlexibleControlBarController;
 
     /** Set to {@code true} once we've logged that the Activity is fully drawn. */
     private boolean mIsReadyLogged;
@@ -248,6 +251,11 @@ public class CarLauncher extends FragmentActivity {
     protected void onDestroy() {
         super.onDestroy();
 
+        if (mFlexibleControlBarController != null) {
+            mFlexibleControlBarController.unbind();
+            mFlexibleControlBarController = null;
+        }
+
         if (isDewdActive()) {
             // no-op
             return;
@@ -336,6 +344,7 @@ public class CarLauncher extends FragmentActivity {
             View container = findViewById(resId);
             if (container == null) return;
             boolean isRequired;
+            // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
             if (resId == R.id.bottom_card && Flags.flexibleControlBar()) {
                 isRequired = true;
             } else {
@@ -347,10 +356,33 @@ public class CarLauncher extends FragmentActivity {
         for (HomeCardModule cardModule : mHomeCardModules) {
             transaction.replace(cardModule.getCardResId(), cardModule.getCardView().getFragment());
         }
+        // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
         if (Flags.flexibleControlBar()) {
-            transaction.replace(R.id.bottom_card, new FlexibleControlBarFragment());
+            AdaptiveControlBar controlBar = new AdaptiveControlBar(this);
+            controlBar.setId(R.id.adaptive_control_bar);
+            ViewGroup bottomCardContainer = findViewById(R.id.bottom_card);
+            if (bottomCardContainer != null) {
+                Fragment oldFragment = getSupportFragmentManager()
+                        .findFragmentById(R.id.bottom_card);
+                if (oldFragment != null) {
+                    transaction.remove(oldFragment);
+                    transaction.commitNow();
+                }
+
+                bottomCardContainer.removeAllViews();
+                bottomCardContainer.addView(controlBar, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+                if (mFlexibleControlBarController != null) {
+                    mFlexibleControlBarController.unbind();
+                }
+                mFlexibleControlBarController = new FlexibleControlBarController(
+                        this, controlBar, this);
+                mFlexibleControlBarController.setupAndBind(this);
+            }
+        } else {
+            transaction.commitNow();
         }
-        transaction.commitNow();
     }
 
     /** Logs that the Activity is ready. Used for startup time diagnostics. */

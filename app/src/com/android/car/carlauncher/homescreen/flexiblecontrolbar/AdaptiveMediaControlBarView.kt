@@ -143,11 +143,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         lastMediaUiState?.let { updateHolderData(holder, it) }
         lastPlaybackProgress?.let { holder.responsiveSeekBar?.updateProgress(it) }
 
-        // Apply interactivity rule immediately to the new holder
-        val smallHeightThreshold = resources.getDimension(
-            R.dimen.control_bar_portrait_small_height_threshold
-        )
-        holder.responsiveSeekBar?.isInteractive = stableHeight.toFloat() >= smallHeightThreshold
+        updateSeekBarState(holder)
 
         onContainersChangedListener?.invoke()
     }
@@ -160,15 +156,11 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
 
     fun setMediaProgress(progress: PlaybackProgress) {
         lastPlaybackProgress = progress
-        val isSeekable = (lastMediaUiState?.isSeekable ?: true) && progress.hasTime()
-        activeHolder?.responsiveSeekBar?.let { seekBar ->
-            if (isSeekable) {
-                seekBar.updateProgress(progress)
-                seekBar.visibility = View.VISIBLE
-            } else {
-                seekBar.visibility = View.INVISIBLE
-            }
+        val holder = activeHolder ?: return
+        if (progress.hasTime()) {
+            holder.responsiveSeekBar?.updateProgress(progress)
         }
+        updateSeekBarState(holder)
     }
 
     fun getQueueContainer(): ViewGroup? {
@@ -235,8 +227,26 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         holder.playPauseBtn?.isSelected = uiState.isPlaying
         holder.actionPanelView?.setCustomActions(uiState.customActions)
         holder.actionPanelView?.setQueueEnabled(uiState.hasQueue)
-        val isSeekable = uiState.isSeekable && (lastPlaybackProgress?.hasTime() ?: true)
-        holder.responsiveSeekBar?.visibility = if (isSeekable) View.VISIBLE else View.INVISIBLE
+        updateSeekBarState(holder)
+    }
+
+    private fun updateSeekBarState(holder: LayoutViewHolder) {
+        val seekBar = holder.responsiveSeekBar ?: return
+        val progress = lastPlaybackProgress
+        val hasTime = progress?.hasTime() ?: true
+        val isSeekable = lastMediaUiState?.isSeekable ?: true
+
+        if (!hasTime) {
+            seekBar.visibility = View.INVISIBLE
+            return
+        }
+
+        seekBar.visibility = View.VISIBLE
+        val smallHeightThreshold = resources.getDimension(
+            R.dimen.control_bar_portrait_small_height_threshold
+        )
+        val isHeightSufficient = stableHeight.toFloat() >= smallHeightThreshold
+        seekBar.isInteractive = isSeekable && isHeightSufficient
     }
 
     /**
