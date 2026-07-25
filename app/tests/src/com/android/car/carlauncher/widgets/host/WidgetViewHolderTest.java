@@ -247,4 +247,29 @@ public final class WidgetViewHolderTest {
         verify(mockHostView).bind(300, 0);
         assertEquals(400, widgetContainer.getLayoutParams().height);
     }
+
+    @Test
+    public void testBind_whenHostViewHasCalculatedDimensions_doesNotCallBind() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
+        // Ensure container is laid out to trigger the immediate bind flow
+        // if it weren't for the flag.
+        widgetContainer.layout(0, 0, 300, 300);
+
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
+        when(mockHostView.hasCalculatedDimensions()).thenReturn(true); // FLAG IS TRUE!
+        when(mockHostView.getWidgetHeight()).thenReturn(500);
+        when(mockHostView.getWidgetWidth()).thenReturn(300);
+
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+        holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
+
+        // Verify bind was never called
+        verify(mockHostView, never()).bind(anyInt(), anyInt());
+
+        // But dimensions should still be updated
+        assertEquals(500, widgetContainer.getLayoutParams().height);
+    }
 }

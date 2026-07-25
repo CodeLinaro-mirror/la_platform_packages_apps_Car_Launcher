@@ -21,6 +21,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
@@ -47,6 +48,8 @@ import java.util.stream.Collectors;
  * Persists the configurations to Device-Protected SharedPreferences.
  */
 public class WidgetRepository {
+    private static final String TAG = "WidgetRepository";
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
     private static WidgetRepository sInstance;
 
     private static final String PREF_FILE_NAME = "widget_repository_prefs";
@@ -178,20 +181,32 @@ public class WidgetRepository {
      * storage writes by 300ms.
      */
     public synchronized void reorderWidgets(@NonNull List<String> orderedConfigIds) {
+        if (DEBUG) {
+            Log.d(TAG, "reorderWidgets: input=" + orderedConfigIds);
+            Log.d(TAG, "reorderWidgets: current map keys=" + mWidgetIdToConfigMap.keySet());
+        }
         Map<String, WidgetConfiguration> newMap = new LinkedHashMap<>();
         for (String configId : orderedConfigIds) {
             WidgetConfiguration config = mWidgetIdToConfigMap.get(configId);
             if (config != null) {
                 newMap.put(configId, config);
+            } else if (DEBUG) {
+                Log.w(TAG, "reorderWidgets: configId not found in map: " + configId);
             }
         }
         for (Map.Entry<String, WidgetConfiguration> entry : mWidgetIdToConfigMap.entrySet()) {
             if (!newMap.containsKey(entry.getKey())) {
                 newMap.put(entry.getKey(), entry.getValue());
+                if (DEBUG) {
+                    Log.d(TAG, "reorderWidgets: keeping missing key: " + entry.getKey());
+                }
             }
         }
         mWidgetIdToConfigMap.clear();
         mWidgetIdToConfigMap.putAll(newMap);
+        if (DEBUG) {
+            Log.d(TAG, "reorderWidgets: new map keys=" + mWidgetIdToConfigMap.keySet());
+        }
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
 
         cancelPendingSave();

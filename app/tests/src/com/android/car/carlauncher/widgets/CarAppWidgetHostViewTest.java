@@ -16,12 +16,16 @@
 
 package com.android.car.carlauncher.widgets;
 
+import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.verify;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -61,6 +65,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
     @Override
     protected void onSessionBuilder(CustomMockitoSessionBuilder session) {
         session.spyStatic(CarRemoteComposeApplier.class);
+        session.spyStatic(WidgetSizingCalculator.class);
     }
 
     @Before
@@ -258,6 +263,59 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
 
         assertEquals(defaultWidth, mCarAppWidgetHostView.getWidgetWidth());
         assertEquals(defaultHeight, mCarAppWidgetHostView.getWidgetHeight());
+    }
+
+    @Test
+    public void testHasCalculatedDimensions_initialState_returnsFalse() {
+        assertFalse(mCarAppWidgetHostView.hasCalculatedDimensions());
+    }
+
+    @Test
+    public void testHasCalculatedDimensions_validDimensions_returnsTrue() {
+        bindWidget(/* width= */ 0, /* height= */ 0);
+        assertTrue(mCarAppWidgetHostView.hasCalculatedDimensions());
+    }
+
+    @Test
+    public void testHasCalculatedDimensions_widthZero_returnsFalse() {
+        AppWidgetProviderInfo info = createProviderInfo();
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        WidgetSizingCalculator.WidgetDimensions mockDims =
+                new WidgetSizingCalculator.WidgetDimensions(0, 100, 0, 100);
+        doReturn(mockDims).when(() ->
+                WidgetSizingCalculator.calculateHostDimensions(any(), any(), anyInt(), anyInt()));
+
+        mCarAppWidgetHostView.bind(0, 0);
+
+        assertFalse(mCarAppWidgetHostView.hasCalculatedDimensions());
+    }
+
+    @Test
+    public void testHasCalculatedDimensions_heightZero_returnsFalse() {
+        AppWidgetProviderInfo info = createProviderInfo();
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        WidgetSizingCalculator.WidgetDimensions mockDims =
+                new WidgetSizingCalculator.WidgetDimensions(100, 0, 100, 0);
+        doReturn(mockDims).when(() ->
+                WidgetSizingCalculator.calculateHostDimensions(any(), any(), anyInt(), anyInt()));
+
+        mCarAppWidgetHostView.bind(0, 0);
+
+        assertFalse(mCarAppWidgetHostView.hasCalculatedDimensions());
+    }
+
+    @Test
+    public void testHasCalculatedDimensions_negativeDimensions_returnsFalse() {
+        AppWidgetProviderInfo info = createProviderInfo();
+        mCarAppWidgetHostView.setAppWidget(1, info);
+        WidgetSizingCalculator.WidgetDimensions mockDims =
+                new WidgetSizingCalculator.WidgetDimensions(-10, -10, -10, -10);
+        doReturn(mockDims).when(() ->
+                WidgetSizingCalculator.calculateHostDimensions(any(), any(), anyInt(), anyInt()));
+
+        mCarAppWidgetHostView.bind(0, 0);
+
+        assertFalse(mCarAppWidgetHostView.hasCalculatedDimensions());
     }
 
     private AppWidgetProviderInfo createProviderInfo() {

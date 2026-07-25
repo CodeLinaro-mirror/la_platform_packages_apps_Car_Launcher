@@ -52,12 +52,27 @@ public class WidgetViewHolder extends OverlayViewHolder {
             @Nullable WidgetInteractionListener interactionListener,
             @NonNull OverlayStateListener overlayListener) {
         View widgetView = appWidget.widgetView();
+        if (DEBUG) {
+            Log.d(TAG, "bind: appWidgetId=" + appWidget.appWidgetId());
+        }
         if (mWidgetContainer != null && widgetView.getParent() != mWidgetContainer) {
             if (widgetView.getParent() != null) {
+                if (DEBUG) {
+                    Log.d(TAG, "bind: removing widgetView from old parent");
+                }
                 ((ViewGroup) widgetView.getParent()).removeView(widgetView);
             }
             mWidgetContainer.removeAllViews();
             mWidgetContainer.addView(widgetView);
+            if (DEBUG) {
+                Log.d(TAG, "bind: added widgetView to container, childCount="
+                        + mWidgetContainer.getChildCount());
+            }
+        } else if (mWidgetContainer != null) {
+            if (DEBUG) {
+                Log.d(TAG, "bind: widgetView already in container, childCount="
+                        + mWidgetContainer.getChildCount());
+            }
         }
 
         if (widgetView instanceof CarAppWidgetHostView hostView) {
@@ -96,6 +111,15 @@ public class WidgetViewHolder extends OverlayViewHolder {
     private void setupHostView(CarAppWidgetHostView hostView) {
         clearLayoutChangeListener();
 
+        if (hostView.hasCalculatedDimensions()) {
+            if (DEBUG) {
+                Log.d(TAG, "setupHostView: hostView already bound: "
+                        + hostView.getWidgetWidth() + "x" + hostView.getWidgetHeight());
+            }
+            updateContainerDimensions(hostView);
+            return;
+        }
+
         if (mWidgetContainer == null) {
             if (DEBUG) {
                 Log.w(TAG, "setupHostView: mWidgetContainer is null");
@@ -106,6 +130,10 @@ public class WidgetViewHolder extends OverlayViewHolder {
         }
 
         if (mWidgetContainer.isLaidOut()) {
+            if (DEBUG) {
+                Log.d(TAG, "setupHostView: container laid out, binding with: "
+                        + mWidgetContainer.getWidth() + "x" + mWidgetContainer.getHeight());
+            }
             hostView.bind(mWidgetContainer.getWidth(), mWidgetContainer.getHeight());
             updateContainerDimensions(hostView);
             return;
@@ -119,15 +147,16 @@ public class WidgetViewHolder extends OverlayViewHolder {
                 mLayoutChangeListener = null;
                 int measuredWidth = right - left;
                 int measuredHeight = bottom - top;
+                if (DEBUG) {
+                    Log.d(TAG, "setupHostView: onLayoutChange, binding with: "
+                            + measuredWidth + "x" + measuredHeight);
+                }
                 hostView.bind(measuredWidth, measuredHeight);
-                updateContainerDimensions(hostView);
-                if ((measuredHeight == 0 && hostView.getWidgetHeight() > 0)
-                        || (measuredWidth == 0 && hostView.getWidgetWidth() > 0)) {
+                boolean updated = updateContainerDimensions(hostView);
+                if (updated) {
                     if (DEBUG) {
-                        Log.d(TAG,
-                                "onLayoutChange: container dimension was 0, posting requestLayout "
-                                        + "for dimensions, width=" + hostView.getWidgetWidth()
-                                        + ", height=" + hostView.getWidgetHeight());
+                        Log.d(TAG, "onLayoutChange: dimensions updated, posting "
+                                + "requestLayout for container");
                     }
                     v.post(v::requestLayout);
                 }
@@ -145,13 +174,13 @@ public class WidgetViewHolder extends OverlayViewHolder {
      * container's {@link ViewGroup.LayoutParams} to match those widget dimensions so the
      * container correctly sizes itself within the layout pass.
      */
-    private void updateContainerDimensions(CarAppWidgetHostView hostView) {
+    private boolean updateContainerDimensions(CarAppWidgetHostView hostView) {
         if (mWidgetContainer == null) {
-            return;
+            return false;
         }
         ViewGroup.LayoutParams lp = mWidgetContainer.getLayoutParams();
         if (lp == null) {
-            return;
+            return false;
         }
 
         boolean areDimensionsUpdated = false;
@@ -168,5 +197,6 @@ public class WidgetViewHolder extends OverlayViewHolder {
         if (areDimensionsUpdated) {
             mWidgetContainer.setLayoutParams(lp);
         }
+        return areDimensionsUpdated;
     }
 }

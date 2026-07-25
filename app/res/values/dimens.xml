@@ -140,7 +140,9 @@
     <dimen name="max_widget_height">500dp</dimen>
     <dimen name="widget_divider_size">@dimen/main_screen_widget_margin</dimen>
     <item name="widget_scale_factor" type="dimen" format="float">1.5</item>
-    <item name="widget_drag_move_threshold" type="dimen" format="float">0.15</item>
+    <!-- The fraction of the target widget's dimensions that the dragged widget's shadow
+         must overlap before a swap is triggered (e.g. 0.25 means 25% overlap). -->
+    <item name="widget_drag_move_threshold" type="dimen" format="float">0.25</item>
 
 
     <dimen name="car_panel_border_width">3dp</dimen>
@@ -232,4 +234,17 @@
     <dimen name="control_bar_dialer_phone_number_margin_top">4dp</dimen>
     <dimen name="control_bar_dialer_chronometer_margin_top">8dp</dimen>
     <dimen name="control_bar_dialer_button_size">72dp</dimen>
+
+    <!-- Widget Snapping and Dragging Configs -->
+    <!-- Multiplier applied to fling velocity when snapping widgets. Values > 1.0 increase momentum. -->
+    <item name="config_fling_momentum_multiplier" format="float" type="dimen">1.4</item>
+    <!-- Speed factor for drag fling scroll. Smaller values scroll faster (e.g. 0.5 is twice as fast). -->
+    <item name="config_fling_scroll_speed_factor" format="float" type="dimen">0.8</item>
+    <!-- Threshold (fraction of item height) to snap to next/previous widget when scrolling.
+         If scrolled past this fraction in the scroll direction, it snaps to the next/prev widget; otherwise snaps back. -->
+    <item name="config_widget_snap_threshold" format="float" type="dimen">0.2</item>
+    <!-- Minimum scroll velocity when dragging a widget to the edge of the recycler view. -->
+    <dimen name="config_min_drag_scroll_velocity">2dp</dimen>
+    <!-- Maximum scroll velocity when dragging a widget to the edge of the recycler view. -->
+    <dimen name="config_max_drag_scroll_velocity">15dp</dimen>
 </resources>

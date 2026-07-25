@@ -16,23 +16,122 @@
 
 package com.android.car.carlauncher.widgets.host;
 
+import android.content.Context;
+import android.util.DisplayMetrics;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.LinearSnapHelper;
 import androidx.recyclerview.widget.OrientationHelper;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.android.car.carlauncher.R;
 
 /**
  * {@link LinearSnapHelper} extension that snaps RecyclerView widgets to the top/start edge,
  * and only snaps to the last item (Add Button) if scrolled all the way to the end.
  */
 public class WidgetSnapHelper extends LinearSnapHelper {
+    private static final float MILLISECONDS_PER_INCH = 25f;
+    private final float mFlingMomentumMultiplier;
+    private final float mSnapThreshold;
+    private final float mScrollSpeedFactor;
+
     @Nullable
     private OrientationHelper mVerticalHelper;
     @Nullable
     private OrientationHelper mHorizontalHelper;
+
+    public WidgetSnapHelper(@NonNull Context context) {
+        mFlingMomentumMultiplier = context.getResources().getFloat(
+                R.dimen.config_fling_momentum_multiplier);
+        mSnapThreshold = context.getResources().getFloat(
+                R.dimen.config_widget_snap_threshold);
+        mScrollSpeedFactor = context.getResources().getFloat(
+                R.dimen.config_fling_scroll_speed_factor);
+    }
+
+    private RecyclerView mRecyclerView;
+    private int mScrollDirection = 0;
+
+    private final RecyclerView.OnScrollListener mScrollListener =
+            new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                    RecyclerView.LayoutManager lm = recyclerView.getLayoutManager();
+                    if (lm == null) {
+                        return;
+                    }
+                    if (lm.canScrollVertically() && dy != 0) {
+                        mScrollDirection = dy;
+                    } else if (lm.canScrollHorizontally() && dx != 0) {
+                        mScrollDirection = dx;
+                    }
+                }
+
+                @Override
+                public void onScrollStateChanged(@NonNull RecyclerView recyclerView,
+                        int newState) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        mScrollDirection = 0;
+                    }
+                }
+            };
+
+    @Override
+    public void attachToRecyclerView(@Nullable RecyclerView recyclerView)
+            throws IllegalStateException {
+        if (mRecyclerView == recyclerView) {
+            return;
+        }
+        if (mRecyclerView != null) {
+            mRecyclerView.removeOnScrollListener(mScrollListener);
+        }
+        mRecyclerView = recyclerView;
+        super.attachToRecyclerView(recyclerView);
+        if (mRecyclerView != null) {
+            mRecyclerView.addOnScrollListener(mScrollListener);
+        }
+    }
+
+    @Override
+    public boolean onFling(int velocityX, int velocityY) {
+        return super.onFling(
+                (int) (velocityX * mFlingMomentumMultiplier),
+                (int) (velocityY * mFlingMomentumMultiplier));
+    }
+
+    @Nullable
+    @Override
+    protected LinearSmoothScroller createScroller(RecyclerView.LayoutManager layoutManager) {
+        if (!(layoutManager instanceof RecyclerView.SmoothScroller.ScrollVectorProvider)) {
+            return null;
+        }
+        return new LinearSmoothScroller(mRecyclerView.getContext()) {
+            @Override
+            protected void onTargetFound(View targetView, RecyclerView.State state, Action action) {
+                if (mRecyclerView == null || mRecyclerView.getLayoutManager() == null) {
+                    return;
+                }
+                int[] snapDistances = calculateDistanceToFinalSnap(mRecyclerView.getLayoutManager(),
+                        targetView);
+                int dx = snapDistances[0];
+                int dy = snapDistances[1];
+                int distance = (int) Math.sqrt(dx * dx + dy * dy);
+                int time = calculateTimeForDeceleration(distance);
+                if (time > 0) {
+                    action.update(dx, dy, time, mDecelerateInterpolator);
+                }
+            }
+
+            @Override
+            protected float calculateSpeedPerPixel(DisplayMetrics displayMetrics) {
+                return (MILLISECONDS_PER_INCH * mScrollSpeedFactor) / displayMetrics.densityDpi;
+            }
+        };
+    }
 
     @Override
     public int[] calculateDistanceToFinalSnap(@NonNull RecyclerView.LayoutManager layoutManager,
@@ -118,8 +217,10 @@ public class WidgetSnapHelper extends LinearSnapHelper {
             }
         }
 
-        View closestChild = null;
-        int minDistance = Integer.MAX_VALUE;
+        View candidateA = null;
+        View candidateB = null;
+        int distA = Integer.MAX_VALUE;
+        int distB = Integer.MAX_VALUE;
         int start = isRtl ? helper.getEndAfterPadding() : helper.getStartAfterPadding();
 
         for (int i = 0; i < childCount; i++) {
@@ -130,14 +231,62 @@ public class WidgetSnapHelper extends LinearSnapHelper {
             int childStart = isRtl
                     ? helper.getDecoratedEnd(child)
                     : helper.getDecoratedStart(child);
-            int absDistance = Math.abs(childStart - start);
 
-            if (absDistance < minDistance) {
-                minDistance = absDistance;
-                closestChild = child;
+            int distance = isRtl ? start - childStart : childStart - start;
+
+            if (distance <= 0) {
+                int absDist = Math.abs(distance);
+                if (absDist < distA) {
+                    distA = absDist;
+                    candidateA = child;
+                }
+            } else {
+                if (distance < distB) {
+                    distB = distance;
+                    candidateB = child;
+                }
             }
         }
-        return closestChild;
+
+        if (candidateA == null) {
+            return candidateB;
+        }
+        if (candidateB == null) {
+            return candidateA;
+        }
+
+        int measurementA = helper.getDecoratedMeasurement(candidateA);
+        int threshold = (int) (measurementA * mSnapThreshold);
+
+        int normalizedScrollDirection = mScrollDirection;
+        if (mRecyclerView != null && mRecyclerView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                && layoutManager.canScrollHorizontally()) {
+            normalizedScrollDirection = -mScrollDirection;
+        }
+
+        if (normalizedScrollDirection > 0) {
+            // Scrolling towards end (down/right/left-in-RTL)
+            // Snap to the next item (candidateB) if we've scrolled past the threshold
+            // of the current item (candidateA).
+            if (distA > threshold) {
+                return candidateB;
+            } else {
+                return candidateA;
+            }
+        } else if (normalizedScrollDirection < 0) {
+            // Scrolling towards start (up/left/right-in-RTL)
+            // Snap to the previous item (candidateA) if we've revealed enough of it
+            // (greater than threshold) as we scroll back towards the start.
+            int visibleA = measurementA - distA;
+            if (visibleA > threshold) {
+                return candidateA;
+            } else {
+                return candidateB;
+            }
+        } else {
+            // Fallback to closest when direction is not available
+            return distA < distB ? candidateA : candidateB;
+        }
     }
 
     @NonNull
