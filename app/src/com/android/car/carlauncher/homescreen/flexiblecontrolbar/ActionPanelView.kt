@@ -84,13 +84,22 @@ class ActionPanelView @JvmOverloads constructor(
 
     fun setCustomActions(actions: List<PlaybackViewModel.RawCustomPlaybackAction>) {
         this.customActions = actions
-        if (activeButtonId == R.id.overflow_button) {
-            rebuildGrid()
+        val hasActions = actions.isNotEmpty()
+        overflowBtn?.let { setButtonEnabled(it, hasActions) }
+        if (activeButtonId == R.id.overflow_button && _isPanelOpen) {
+            if (!hasActions) {
+                closePanel()
+            } else {
+                rebuildGrid()
+            }
         }
     }
 
     fun setQueueEnabled(enabled: Boolean) {
         queueBtn?.let { setButtonEnabled(it, enabled) }
+        if (!enabled && activeButtonId == R.id.queue_button && _isPanelOpen) {
+            closePanel()
+        }
     }
 
     override fun onFinishInflate() {
@@ -104,6 +113,9 @@ class ActionPanelView @JvmOverloads constructor(
         queueBtn = findViewById(R.id.queue_button)
         historyBtn = findViewById(R.id.history_button)
         additionalControls = findViewById(R.id.additional_controls)
+
+        overflowBtn?.let { setButtonEnabled(it, customActions.isNotEmpty()) }
+        queueBtn?.let { setButtonEnabled(it, false) }
 
         logDebug("Views bound. slidingPanel: $slidingPanel, scrim: $scrim")
 
@@ -419,12 +431,16 @@ class ActionPanelView @JvmOverloads constructor(
     }
 
     private fun bindActions() {
+        val foregroundTint = context.getColorStateList(
+            R.color.control_bar_media_card_panel_button_foreground
+        )
         for (i in 0 until MAX_GRID_BUTTONS_COUNT) {
             val button = gridButtons.getOrNull(i) ?: continue
             val action = customActions.getOrNull(i)
             if (action != null) {
                 val customAction = action.fetchDrawable(context)
                 if (customAction != null) {
+                    button.imageTintList = foregroundTint
                     button.setImageDrawable(customAction.mIcon)
                     setButtonEnabled(button, true)
                     button.setOnClickListener {
@@ -441,7 +457,8 @@ class ActionPanelView @JvmOverloads constructor(
 
     private fun bindPlaceholder(button: ImageButton) {
         button.setImageResource(R.drawable.action_placeholder)
-        setButtonEnabled(button, false)
+        button.imageTintList = null
+        button.isEnabled = false
         button.setOnClickListener(null)
     }
 

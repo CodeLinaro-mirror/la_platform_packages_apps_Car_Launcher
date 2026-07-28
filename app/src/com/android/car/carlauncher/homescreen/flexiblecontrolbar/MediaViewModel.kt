@@ -64,9 +64,11 @@ class MediaViewModel(
     private var customSkipPrevAction: PlaybackViewModel.RawCustomPlaybackAction? = null
 
     val mediaUiStateLiveData = MediatorLiveData<MediaUiState>().apply {
-        var currentMetadata: MediaItemMetadata? = null
-        var currentPlaybackState: PlaybackViewModel.PlaybackStateWrapper? = null
-        var currentQueue: List<MediaItemMetadata>? = null
+        var currentMetadata: MediaItemMetadata? = playbackViewModel.metadata.value
+        var currentPlaybackState: PlaybackViewModel.PlaybackStateWrapper? =
+            playbackViewModel.playbackStateWrapper.value
+        var currentQueue: List<MediaItemMetadata>? = playbackViewModel.getQueue().value
+        var hasQueueState: Boolean? = playbackViewModel.hasQueue().value
 
         val updateState = {
             val rawActions = currentPlaybackState?.customActions ?: emptyList()
@@ -82,9 +84,9 @@ class MediaViewModel(
                 val isSkipAction = action == customSkipNext || action == customSkipPrev
                 !isSkipAction &&
                 standardIconId != CommandButton.ICON_PLAY &&
-                        standardIconId != CommandButton.ICON_PAUSE &&
-                        standardIconId != CommandButton.ICON_NEXT &&
-                        standardIconId != CommandButton.ICON_PREVIOUS
+                standardIconId != CommandButton.ICON_PAUSE &&
+                standardIconId != CommandButton.ICON_NEXT &&
+                standardIconId != CommandButton.ICON_PREVIOUS
             }
             // Limit slots as per the design requirements. We ignore any extra actions for now.
             val limitedActions = filteredActions.take(MAX_CUSTOM_ACTIONS_COUNT)
@@ -101,7 +103,7 @@ class MediaViewModel(
                 artworkRef = currentMetadata?.artworkKey,
                 appIcon = currentSource?.icon,
                 customActions = limitedActions,
-                hasQueue = currentQueue != null,
+                hasQueue = hasQueueState == true || !currentQueue.isNullOrEmpty(),
                 isSeekable = currentPlaybackState?.isSeekToEnabled ?: true
             )
             logDebug("Emitting new MediaUiState: $newState")
@@ -124,12 +126,19 @@ class MediaViewModel(
             updateState()
         }
 
+        addSource(playbackViewModel.hasQueue()) { hasQueue ->
+            hasQueueState = hasQueue
+            updateState()
+        }
+
         addSource(playbackViewModel.mediaSource) { source ->
             if (currentSource == null || currentMetadata == null) {
                 currentSource = source
                 updateState()
             }
         }
+
+        updateState()
     }
 
     fun playPause() {

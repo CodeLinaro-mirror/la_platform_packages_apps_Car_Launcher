@@ -32,6 +32,7 @@ import android.view.View;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.oem.tokens.Token;
 
@@ -61,7 +62,7 @@ public final class HomeCardViewHolderTest {
         View itemView = inflateItemView();
         HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
 
-        assertFalse(holder.isRecyclable());
+        assertEquals(Flags.flexibleControlBar(), holder.isRecyclable());
     }
 
     @Test
