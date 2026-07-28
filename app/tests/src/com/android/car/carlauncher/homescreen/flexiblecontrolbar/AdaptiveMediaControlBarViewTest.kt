@@ -26,11 +26,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
 import com.android.car.media.common.playback.PlaybackProgress
+import com.android.car.media.common.playback.PlaybackViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 
 @RunWith(AndroidJUnit4::class)
 class AdaptiveMediaControlBarViewTest {
@@ -458,6 +460,68 @@ class AdaptiveMediaControlBarViewTest {
                 val queueBtn = mediaView.findViewById<View>(R.id.queue_button)
                 assertEquals(false, queueBtn.isEnabled)
                 assertEquals(0.5f, queueBtn.alpha, 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun testSetMediaUiState_updatesOverflowButtonEnablementAndAlpha() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val density = activity.resources.displayMetrics.density
+                val mediumThreshold = activity.resources.getDimension(
+                    R.dimen.control_bar_portrait_medium_height_threshold
+                )
+                val heightPx = (mediumThreshold + 100 * density).toInt()
+                val params = FrameLayout.LayoutParams(400, heightPx)
+                activity.setContentView(mediaView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            // 1. Set state with custom actions -> overflow button enabled
+            scenario.onActivity {
+                val action = mock(PlaybackViewModel.RawCustomPlaybackAction::class.java)
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null,
+                    customActions = listOf(action)
+                )
+                mediaView.setMediaUiState(state)
+            }
+            scenario.onActivity {
+                val overflowBtn = mediaView.findViewById<View>(R.id.overflow_button)
+                assertEquals(true, overflowBtn.isEnabled)
+                assertEquals(1.0f, overflowBtn.alpha, 0.01f)
+            }
+
+            // 2. Set state without custom actions -> overflow button disabled & greyed out
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null,
+                    customActions = emptyList()
+                )
+                mediaView.setMediaUiState(state)
+            }
+            scenario.onActivity {
+                val overflowBtn = mediaView.findViewById<View>(R.id.overflow_button)
+                assertEquals(false, overflowBtn.isEnabled)
+                assertEquals(0.5f, overflowBtn.alpha, 0.01f)
             }
         }
     }

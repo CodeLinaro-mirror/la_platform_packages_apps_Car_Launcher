@@ -73,6 +73,7 @@ class MediaViewModelTest {
     private val progressLiveData = MutableLiveData<PlaybackProgress?>()
     private val primarySourceLiveData = MutableLiveData<MediaSource?>()
     private val queueLiveData = MutableLiveData<List<MediaItemMetadata>?>()
+    private val hasQueueLiveData = MutableLiveData<Boolean?>()
 
     private lateinit var viewModel: MediaViewModel
 
@@ -86,6 +87,7 @@ class MediaViewModelTest {
         `when`(playbackViewModel.progress).thenReturn(progressLiveData)
         `when`(playbackViewModel.mediaSource).thenReturn(primarySourceLiveData)
         `when`(playbackViewModel.getQueue()).thenReturn(queueLiveData)
+        `when`(playbackViewModel.hasQueue()).thenReturn(hasQueueLiveData)
 
         viewModel = MediaViewModel(application, playbackViewModel)
     }
@@ -262,13 +264,31 @@ class MediaViewModelTest {
         queueLiveData.value = queue
         assertEquals(true, viewModel.mediaUiStateLiveData.value?.hasQueue)
 
-        // 2. Empty queue -> hasQueue = true (supported but empty)
+        // 2. Empty queue -> hasQueue = false (queue is empty)
         queueLiveData.value = emptyList()
-        assertEquals(true, viewModel.mediaUiStateLiveData.value?.hasQueue)
+        assertEquals(false, viewModel.mediaUiStateLiveData.value?.hasQueue)
 
         // 3. Null queue -> hasQueue = false (not supported)
         queueLiveData.value = null
         assertEquals(false, viewModel.mediaUiStateLiveData.value?.hasQueue)
+
+        // 4. hasQueueLiveData emits true -> hasQueue = true
+        hasQueueLiveData.value = true
+        assertEquals(true, viewModel.mediaUiStateLiveData.value?.hasQueue)
+    }
+
+    @Test
+    fun testMediaUiState_initialStatePrePopulatedFromPlaybackViewModel() {
+        val state = mockPlaybackState(isPlaying = true)
+        playbackStateLiveData.value = state
+        hasQueueLiveData.value = true
+
+        val newViewModel = MediaViewModel(application, playbackViewModel)
+        val observer = mockObserver<MediaUiState>()
+        newViewModel.mediaUiStateLiveData.observeForever(observer)
+
+        assertEquals(true, newViewModel.mediaUiStateLiveData.value?.isPlaying)
+        assertEquals(true, newViewModel.mediaUiStateLiveData.value?.hasQueue)
     }
 
     @Test
