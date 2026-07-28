@@ -44,8 +44,15 @@ class FlexibleControlBarController(
             return
         }
 
-        val models = MediaSessionUtils.getMediaModels(application)
-        val playbackVM = models.playbackViewModel
+        val playbackCardVM = ViewModelProvider(
+            viewModelStoreOwner
+        ).get(PlaybackCardViewModel::class.java)
+        if (playbackCardVM.needsInitialization()) {
+            val models = MediaSessionUtils.getMediaModels(application)
+            playbackCardVM.init(models)
+        }
+
+        val playbackVM = playbackCardVM.playbackViewModel
 
         val mediaVM = ViewModelProvider(
             viewModelStoreOwner,
@@ -56,13 +63,6 @@ class FlexibleControlBarController(
             viewModelStoreOwner,
             DialerViewModel.Factory(application)
         ).get(DialerViewModel::class.java)
-
-        val playbackCardVM = ViewModelProvider(
-            viewModelStoreOwner
-        ).get(PlaybackCardViewModel::class.java)
-        if (playbackCardVM.needsInitialization()) {
-            playbackCardVM.init(models)
-        }
 
         binder = FlexibleControlBarBinder(
             context,
