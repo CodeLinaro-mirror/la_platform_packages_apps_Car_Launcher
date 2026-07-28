@@ -112,7 +112,6 @@ class MediaViewModel(
 
         addSource(playbackViewModel.metadata) { metadata ->
             currentMetadata = metadata
-            currentSource = playbackViewModel.mediaSource.value
             updateState()
         }
 
@@ -132,10 +131,8 @@ class MediaViewModel(
         }
 
         addSource(playbackViewModel.mediaSource) { source ->
-            if (currentSource == null || currentMetadata == null) {
-                currentSource = source
-                updateState()
-            }
+            currentSource = source
+            updateState()
         }
 
         updateState()
