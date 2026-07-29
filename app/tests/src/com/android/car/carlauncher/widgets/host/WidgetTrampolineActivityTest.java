@@ -22,10 +22,12 @@ import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ResultReceiver;
+
 
 import androidx.annotation.Nullable;
 import androidx.test.core.app.ActivityScenario;
@@ -90,6 +92,15 @@ public class WidgetTrampolineActivityTest {
     }
 
     @Test
+    public void testActivityResolvesInfo() throws Exception {
+        Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
+
+        ActivityInfo ai = intent.resolveActivityInfo(mContext.getPackageManager(), 0);
+        assertThat(ai).isNotNull();
+        assertThat(ai.packageName).isEqualTo(mContext.getPackageName());
+    }
+
+    @Test
     public void testLaunch_withTargetIntent_forwardsResultSuccess() throws InterruptedException {
         // Create target intent pointing to our FakeSuccessTargetActivity
         Intent targetIntent = new Intent(mContext, FakeSuccessTargetActivity.class);
@@ -143,6 +154,33 @@ public class WidgetTrampolineActivityTest {
             assertThat(mStartedTaskId).isNotEqualTo(-1);
 
             // Verify final result was received
+            boolean finalTriggered = mFinalLatch.await(5, TimeUnit.SECONDS);
+            assertThat(finalTriggered).isTrue();
+
+            assertThat(mFinalResultCode).isEqualTo(Activity.RESULT_CANCELED);
+
+            scenario.getResult();
+            assertThat(watcher.waitForDestroy(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    public void testLaunch_configMode_invalidId_finishesCanceled() throws InterruptedException {
+        int invalidWidgetId = -1;
+
+        Intent intent = new Intent(mContext, WidgetTrampolineActivity.class);
+        intent.putExtra(WidgetTrampolineActivity.EXTRA_APPWIDGET_ID, invalidWidgetId);
+        intent.putExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER, mMockReceiver);
+
+        try (LifecycleWatcher watcher = new LifecycleWatcher();
+                ActivityScenario<WidgetTrampolineActivity> scenario =
+                        ActivityScenario.launchActivityForResult(intent)) {
+            // Verify STATUS_STARTED was received
+            boolean startedTriggered = mStartedLatch.await(5, TimeUnit.SECONDS);
+            assertThat(startedTriggered).isTrue();
+            assertThat(mStartedTaskId).isNotEqualTo(-1);
+
+            // Verify final result was received (should be CANCELED because of invalid ID)
             boolean finalTriggered = mFinalLatch.await(5, TimeUnit.SECONDS);
             assertThat(finalTriggered).isTrue();
 

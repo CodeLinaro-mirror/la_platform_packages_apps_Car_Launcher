@@ -24,6 +24,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.os.ResultReceiver;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -47,18 +48,23 @@ public class WidgetConfigManagerTest {
         mInfo.configure = new ComponentName("com.android.car.carlauncher", "FakeConfigActivity");
     }
 
+
     @Test
-    public void testCreateIntent_buildsCorrectConfigureIntent() {
+    public void testCreateTrampolineIntent_buildsCorrectConfigIntent() {
         String configId = "config_1";
         int widgetId = 100;
         PendingWidgetRequest request = new PendingWidgetRequest(configId, widgetId, mInfo);
+        ResultReceiver receiver = new ResultReceiver(null);
 
-        Intent intent = mManager.createIntent(request);
+        Intent intent = mManager.createTrampolineIntent(
+                ApplicationProvider.getApplicationContext(), request, receiver);
 
         assertThat(intent).isNotNull();
-        assertThat(intent.getAction()).isEqualTo(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE);
-        assertThat(intent.getComponent()).isEqualTo(mInfo.configure);
-        assertThat(intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
+        assertThat(intent.getComponent().getClassName())
+                .isEqualTo(WidgetTrampolineActivity.class.getName());
+        assertThat(intent.getIntExtra(WidgetTrampolineActivity.EXTRA_APPWIDGET_ID,
                 AppWidgetManager.INVALID_APPWIDGET_ID)).isEqualTo(widgetId);
+        assertThat(intent.getParcelableExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER,
+                ResultReceiver.class)).isEqualTo(receiver);
     }
 }
