@@ -44,8 +44,8 @@ import com.android.car.media.common.ui.PlaybackCardViewModel
 import kotlin.math.abs
 
 /**
- * A custom view that encapsulates the sliding action panel, scrim, and action buttons.
- * It handles touch gestures, visibility toggling, and button selection states.
+ * Custom view that encapsulates the sliding action panel, scrim, and action buttons.
+ * Handles touch gestures, visibility toggling, and button selection states.
  */
 class AdditionalControlsView @JvmOverloads constructor(
     context: Context,
@@ -54,20 +54,6 @@ class AdditionalControlsView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
     private val isPortrait: Boolean
-
-    init {
-        val typedArray = context.theme.obtainStyledAttributes(
-            attrs,
-            R.styleable.AdditionalControlsView,
-            defStyleAttr,
-            0
-        )
-        isPortrait = try {
-            typedArray.getBoolean(R.styleable.AdditionalControlsView_isPortrait, false)
-        } finally {
-            typedArray.recycle()
-        }
-    }
 
     private var slidingPanel: View? = null
     private var dragHandle: View? = null
@@ -90,7 +76,6 @@ class AdditionalControlsView @JvmOverloads constructor(
 
     /** ID of the active toggle button ([View.NO_ID] if closed). Panel drawers are mutually exclusive. */
     private var activeButtonId: Int = View.NO_ID
-
     private var startTouchCoord = 0f
     private var startTranslation = 0f
     private var velocityTracker: VelocityTracker? = null
@@ -114,13 +99,17 @@ class AdditionalControlsView @JvmOverloads constructor(
             overflowPanelController.onCustomActionClicked = value
         }
 
-    fun bindMediaPanels(
-        lifecycleOwner: LifecycleOwner,
-        playbackViewModel: PlaybackViewModel,
-        playbackCardViewModel: PlaybackCardViewModel
-    ) {
-        panelControllers.filterIsInstance<MediaDataConsumerPanel>().forEach {
-            it.bindMediaData(this, lifecycleOwner, playbackViewModel, playbackCardViewModel)
+    init {
+        val typedArray = context.theme.obtainStyledAttributes(
+            attrs,
+            R.styleable.AdditionalControlsView,
+            defStyleAttr,
+            0
+        )
+        isPortrait = try {
+            typedArray.getBoolean(R.styleable.AdditionalControlsView_isPortrait, false)
+        } finally {
+            typedArray.recycle()
         }
     }
 
@@ -149,6 +138,130 @@ class AdditionalControlsView @JvmOverloads constructor(
         super.onDetachedFromWindow()
         layoutChangeListener?.let { slidingPanel?.removeOnLayoutChangeListener(it) }
         layoutChangeListener = null
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw || h != oldh) {
+            updatePanelBounds(animate = false, forceWidth = w, forceHeight = h)
+        }
+    }
+
+    override fun setVisibility(visibility: Int) {
+        super.setVisibility(visibility)
+        additionalControls?.visibility = visibility
+        if (visibility == View.GONE) {
+            closePanel()
+        }
+    }
+
+    fun bindMediaPanels(
+        lifecycleOwner: LifecycleOwner,
+        playbackViewModel: PlaybackViewModel,
+        playbackCardViewModel: PlaybackCardViewModel
+    ) {
+        panelControllers.filterIsInstance<MediaDataConsumerPanel>().forEach {
+            it.bindMediaData(this, lifecycleOwner, playbackViewModel, playbackCardViewModel)
+        }
+    }
+
+    fun openPanel() {
+        val panel = slidingPanel ?: return
+        val portrait = isPortrait
+        val isFullyOpen = if (portrait) {
+            panel.translationY == 0f
+        } else {
+            panel.translationX == 0f
+        }
+
+        if (_isPanelOpen && isFullyOpen) return
+
+        logDebug("openPanel called")
+        _isPanelOpen = true
+        val activePanel = panelControllers.find { it.toggleButtonId == activeButtonId }
+        if (activePanel != null) {
+            val container = findViewById<View>(activePanel.containerViewId)
+            if (container != null) {
+                activePanel.onPanelOpened(context, container, isPortrait)
+            }
+        }
+        panel.visibility = View.VISIBLE
+        scrim?.apply {
+            if (visibility != View.VISIBLE) {
+                alpha = 0f
+            }
+            val animDuration = getAnimationDurationMs()
+            visibility = View.VISIBLE
+            animate()
+                .alpha(1f)
+                .setDuration(animDuration)
+                .start()
+        }
+
+        val animDuration = getAnimationDurationMs()
+        if (portrait) {
+            panel.animate()
+                .translationY(0f)
+                .setDuration(animDuration)
+                .setListener(null)
+                .start()
+        } else {
+            panel.animate()
+                .translationX(0f)
+                .setDuration(animDuration)
+                .setListener(null)
+                .start()
+        }
+    }
+
+    fun closePanel() {
+        val panel = slidingPanel ?: return
+        val portrait = isPortrait
+        val isFullyClosed = if (portrait) {
+            panel.translationY == panel.height.toFloat()
+        } else {
+            panel.translationX == -panel.width.toFloat()
+        }
+
+        if (!_isPanelOpen && isFullyClosed) return
+
+        logDebug("closePanel called")
+        _isPanelOpen = false
+
+        val animDuration = getAnimationDurationMs()
+        scrim?.animate()
+            ?.alpha(0f)
+            ?.setDuration(animDuration)
+            ?.setListener(null)
+            ?.start()
+
+        overflowBtn?.isSelected = false
+        queueBtn?.isSelected = false
+        historyBtn?.isSelected = false
+
+        val listener = object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (!_isPanelOpen) {
+                    panel.visibility = View.GONE
+                    scrim?.visibility = View.GONE
+                    clearButtonSelection()
+                }
+            }
+        }
+
+        if (portrait) {
+            panel.animate()
+                .translationY(panel.height.toFloat())
+                .setDuration(animDuration)
+                .setListener(listener)
+                .start()
+        } else {
+            panel.animate()
+                .translationX(-panel.width.toFloat())
+                .setDuration(animDuration)
+                .setListener(listener)
+                .start()
+        }
     }
 
     private fun bindControls(container: View) {
@@ -338,13 +451,6 @@ class AdditionalControlsView @JvmOverloads constructor(
         }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (w != oldw || h != oldh) {
-            updatePanelBounds(animate = false, forceWidth = w, forceHeight = h)
-        }
-    }
-
     private fun selectButton(buttonId: Int) {
         if (_isPanelOpen && activeButtonId != buttonId && activeButtonId != View.NO_ID) {
             val oldPanel = panelControllers.find { it.toggleButtonId == activeButtonId }
@@ -487,117 +593,6 @@ class AdditionalControlsView @JvmOverloads constructor(
             if (activeButtonId == R.id.queue_button) View.VISIBLE else View.GONE
         historyContainer?.visibility =
             if (activeButtonId == R.id.history_button) View.VISIBLE else View.GONE
-    }
-
-    fun openPanel() {
-        val panel = slidingPanel ?: return
-        val portrait = isPortrait
-        val isFullyOpen = if (portrait) {
-            panel.translationY == 0f
-        } else {
-            panel.translationX == 0f
-        }
-
-        if (_isPanelOpen && isFullyOpen) return
-
-        logDebug("openPanel called")
-        _isPanelOpen = true
-        val activePanel = panelControllers.find { it.toggleButtonId == activeButtonId }
-        if (activePanel != null) {
-            val container = findViewById<View>(activePanel.containerViewId)
-            if (container != null) {
-                activePanel.onPanelOpened(context, container, isPortrait)
-            }
-        }
-        panel.visibility = View.VISIBLE
-        scrim?.apply {
-            if (visibility != View.VISIBLE) {
-                alpha = 0f
-            }
-            val animDuration = getAnimationDurationMs()
-            visibility = View.VISIBLE
-            animate()
-                .alpha(1f)
-                .setDuration(animDuration)
-                .start()
-        }
-
-        val animDuration = getAnimationDurationMs()
-        if (portrait) {
-            panel.animate()
-                .translationY(0f)
-                .setDuration(animDuration)
-                .setListener(null)
-                .start()
-        } else {
-            panel.animate()
-                .translationX(0f)
-                .setDuration(animDuration)
-                .setListener(null)
-                .start()
-        }
-    }
-
-    fun closePanel() {
-        val panel = slidingPanel ?: return
-        val portrait = isPortrait
-        val isFullyClosed = if (portrait) {
-            panel.translationY == panel.height.toFloat()
-        } else {
-            panel.translationX == -panel.width.toFloat()
-        }
-
-        if (!_isPanelOpen && isFullyClosed) return
-
-        logDebug("closePanel called")
-        _isPanelOpen = false
-
-        val animDuration = getAnimationDurationMs()
-        scrim?.animate()
-            ?.alpha(0f)
-            ?.setDuration(animDuration)
-            ?.setListener(null)
-            ?.start()
-
-        overflowBtn?.isSelected = false
-        queueBtn?.isSelected = false
-        historyBtn?.isSelected = false
-
-        val listener = object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                if (!_isPanelOpen) {
-                    panel.visibility = View.GONE
-                    scrim?.visibility = View.GONE
-                    clearButtonSelection()
-                }
-            }
-        }
-
-        if (portrait) {
-            panel.animate()
-                .translationY(panel.height.toFloat())
-                .setDuration(animDuration)
-                .setListener(listener)
-                .start()
-        } else {
-            panel.animate()
-                .translationX(-panel.width.toFloat())
-                .setDuration(animDuration)
-                .setListener(listener)
-                .start()
-        }
-    }
-
-    /**
-     * Toggles the visibility of the additional controls button group.
-     * If set to GONE, the expanded action panel will be closed.
-     */
-    override fun setVisibility(visibility: Int) {
-        super.setVisibility(visibility)
-        additionalControls?.visibility = visibility
-        if (visibility == View.GONE) {
-            closePanel()
-        }
     }
 
     private fun getAnimationDurationMs(): Long =

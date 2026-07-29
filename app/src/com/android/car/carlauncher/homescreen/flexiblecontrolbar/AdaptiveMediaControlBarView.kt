@@ -20,7 +20,6 @@ import android.graphics.Outline
 import android.util.AttributeSet
 import android.util.Log
 import android.util.Size
-import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -50,7 +49,6 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    // Encapsulates all view references for a single layout root
     private class LayoutViewHolder(val root: View) {
         val coreControls: View? = root.findViewById(R.id.core_controls)
 
@@ -67,12 +65,21 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         )
     }
 
+    private val enabledButtonAlpha by lazy {
+        resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+    }
+    private val disabledButtonAlpha by lazy {
+        resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+    }
+
     private var activeHolder: LayoutViewHolder? = null
     private var albumArtBinder: ImageBinder<MediaItemMetadata.ArtworkRef>? = null
 
     private var currentLayoutResId: Int = 0
     private var stableWidth: Int = 0
     private var stableHeight: Int = 0
+    private var lastMediaUiState: MediaUiState? = null
+    private var lastPlaybackProgress: PlaybackProgress? = null
 
     var onPlayPauseClickListener: (() -> Unit)? = null
     var onSkipNextClickListener: (() -> Unit)? = null
@@ -82,18 +89,76 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
     var onCustomActionClickListener: ((PlaybackViewModel.RawCustomPlaybackAction) -> Unit)? = null
     var onContainersChangedListener: (() -> Unit)? = null
 
-    // Cache the last seen UI state and progress to re-bind instantly on layout swaps
-    private var lastMediaUiState: MediaUiState? = null
-    private var lastPlaybackProgress: PlaybackProgress? = null
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0) {
+            stableWidth = w
+            stableHeight = h
 
-    companion object {
-        private const val TAG = "AdaptiveMediaControlBar"
-        private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
+            val aspectRatioThreshold =
+                resources.getFloat(R.dimen.control_bar_aspect_ratio_threshold)
+
+            val isPortrait = (w.toFloat() / h.toFloat()) < aspectRatioThreshold
+            val targetLayoutResId = if (isPortrait) {
+                R.layout.control_bar_portrait
+            } else {
+                R.layout.control_bar_landscape
+            }
+
+            val updateLayout = {
+                if (isPortrait) {
+                    applyPortraitThresholds(h.toFloat())
+                    adjustPortraitLayout(h, w)
+                } else {
+                    applyLandscapeThresholds(w.toFloat())
+                }
+
+                updateSeekBarState()
+            }
+
+            if (currentLayoutResId != targetLayoutResId) {
+                if (isAttachedToWindow) {
+                    // Post inflation to the main thread to avoid IllegalStateException,
+                    // as modifying the view hierarchy during an active layout pass is forbidden.
+                    post {
+                        if (currentLayoutResId != targetLayoutResId) {
+                            setLayoutResource(targetLayoutResId)
+                            currentLayoutResId = targetLayoutResId
+                            updateLayout()
+                        }
+                    }
+                } else {
+                    setLayoutResource(targetLayoutResId)
+                    currentLayoutResId = targetLayoutResId
+                    updateLayout()
+                }
+            } else {
+                if (isAttachedToWindow) {
+                    post { updateLayout() }
+                } else {
+                    updateLayout()
+                }
+            }
+        }
     }
-    private val ratioTypedVal = TypedValue()
 
-    init {
-        // Constructor is kept clear of default inflations to allow dynamic layouts
+    fun setMediaUiState(uiState: MediaUiState) {
+        lastMediaUiState = uiState
+        val holder = activeHolder ?: return
+        updateHolderData(holder, uiState)
+    }
+
+    fun setMediaProgress(progress: PlaybackProgress) {
+        lastPlaybackProgress = progress
+        val holder = activeHolder ?: return
+        if (progress.hasTime()) {
+            holder.responsiveSeekBar?.updateProgress(progress)
+        }
+        updateSeekBarState()
+    }
+
+    fun getAdditionalControlsView(): AdditionalControlsView? {
+        return activeHolder?.additionalControlsView
     }
 
     /**
@@ -113,7 +178,6 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         val holder = LayoutViewHolder(view)
         activeHolder = holder
 
-        // Re-initialize binder safely for the new album art view
         holder.albumArtView?.let { artView ->
             val max = resources.getInteger(
                 com.android.car.media.common.R.integer.media_items_bitmap_max_size_px
@@ -126,7 +190,6 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             }
         }
 
-        // Clip App Icon to circular outline dynamically
         holder.appIconView?.let { iconView ->
             iconView.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
@@ -138,32 +201,16 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
 
         executeInteractiveBindings(holder)
 
-        // Immediately apply cached state to avoid flicker
         lastMediaUiState?.let { updateHolderData(holder, it) }
-        lastPlaybackProgress?.let { holder.responsiveSeekBar?.updateProgress(it) }
+        lastPlaybackProgress?.let { progress ->
+            if (progress.hasTime()) {
+                holder.responsiveSeekBar?.updateProgress(progress)
+            }
+        }
 
-        updateSeekBarState(holder)
+        updateSeekBarState()
 
         onContainersChangedListener?.invoke()
-    }
-
-    fun setMediaUiState(uiState: MediaUiState) {
-        lastMediaUiState = uiState
-        val holder = activeHolder ?: return
-        updateHolderData(holder, uiState)
-    }
-
-    fun setMediaProgress(progress: PlaybackProgress) {
-        lastPlaybackProgress = progress
-        val holder = activeHolder ?: return
-        if (progress.hasTime()) {
-            holder.responsiveSeekBar?.updateProgress(progress)
-        }
-        updateSeekBarState(holder)
-    }
-
-    fun getAdditionalControlsView(): AdditionalControlsView? {
-        return activeHolder?.additionalControlsView
     }
 
     private fun executeInteractiveBindings(holder: LayoutViewHolder) {
@@ -224,11 +271,11 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             uiState.customActions
         )
         holder.additionalControlsView?.queuePanelController?.isEnabled = uiState.hasQueue
-        updateSeekBarState(holder)
+        updateSeekBarState()
     }
 
-    private fun updateSeekBarState(holder: LayoutViewHolder) {
-        val seekBar = holder.responsiveSeekBar ?: return
+    private fun updateSeekBarState() {
+        val seekBar = activeHolder?.responsiveSeekBar ?: return
         val progress = lastPlaybackProgress
         val hasTime = progress?.hasTime() ?: true
         val isSeekable = lastMediaUiState?.isSeekable ?: true
@@ -247,15 +294,8 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
     }
 
     /**
-     * Programmatically adjusts the heights of the album art and core controls in portrait mode.
-     * Workaround for a ConstraintLayout limitation where layout_constraintHeight_min="wrap" is
-     * ignored for 0dp views in weighted chains, which would otherwise cause the core controls
-     * bundle to collapse.
-     *
-     * Rules:
-     * 1. Album art scales first (1:1 ratio) up to its maximum height dimension.
-     * 2. Core controls bundle is protected at its dynamic minimum content height.
-     * 3. Once album art reaches its maximum size, core controls stretch to fill remaining space.
+     * Adjusts album art and core controls height in portrait mode to protect core controls
+     * minimum content height while scaling album art within allowable dimension bounds.
      */
     private fun adjustPortraitLayout(totalHeight: Int, totalWidth: Int) {
         val holder = activeHolder ?: return
@@ -271,7 +311,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         val nonContentHeight = artMarginTop + coreMarginBottom + toggleBarSize
         val usableHeight = totalHeight - nonContentHeight
 
-        // 1. Measure core controls to find its dynamic minimum height
+        // Measure core controls minimum height
         val coreMarginStart = coreParams?.leftMargin ?: 0
         val coreMarginEnd = coreParams?.rightMargin ?: 0
         val coreWidth = totalWidth - coreMarginStart - coreMarginEnd
@@ -281,7 +321,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         coreView.measure(widthSpec, heightSpec)
         val minCoreHeight = coreView.measuredHeight
 
-        // 2. Calculate target album art height
+        // Calculate target album art height
         val isArtVisible = artView.isVisible
         val targetArtHeight = if (isArtVisible) {
             val maxArt = resources.getDimensionPixelSize(R.dimen.control_bar_album_art_max_height)
@@ -291,7 +331,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             0
         }
 
-        // 3. Apply calculated heights safely
+        // Apply calculated heights
         if (artParams != null && artParams.height != targetArtHeight) {
             artParams.height = targetArtHeight
             artView.layoutParams = artParams
@@ -302,63 +342,6 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             if (coreParams.height != targetCoreHeight) {
                 coreParams.height = targetCoreHeight
                 coreView.layoutParams = coreParams
-            }
-        }
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (w > 0 && h > 0) {
-            stableWidth = w
-            stableHeight = h
-
-            resources.getValue(R.dimen.control_bar_aspect_ratio_threshold, ratioTypedVal, true)
-            val aspectRatioThreshold = ratioTypedVal.float
-
-            val isPortrait = (w.toFloat() / h.toFloat()) < aspectRatioThreshold
-            val targetLayoutResId = if (isPortrait) {
-                R.layout.control_bar_portrait
-            } else {
-                R.layout.control_bar_landscape
-            }
-
-            val updateLayout = {
-                if (isPortrait) {
-                    applyPortraitThresholds(h.toFloat())
-                    adjustPortraitLayout(h, w)
-                } else {
-                    applyLandscapeThresholds(w.toFloat())
-                }
-
-                val smallHeightThreshold = resources.getDimension(
-                    R.dimen.control_bar_portrait_small_height_threshold
-                )
-                val isHeightEnough = h.toFloat() >= smallHeightThreshold
-                activeHolder?.responsiveSeekBar?.isInteractive = isHeightEnough
-            }
-
-            if (currentLayoutResId != targetLayoutResId) {
-                if (isAttachedToWindow) {
-                    // Post inflation to the main thread to avoid IllegalStateException,
-                    // as modifying the view hierarchy during an active layout pass is forbidden.
-                    post {
-                        if (currentLayoutResId != targetLayoutResId) {
-                            setLayoutResource(targetLayoutResId)
-                            currentLayoutResId = targetLayoutResId
-                            updateLayout()
-                        }
-                    }
-                } else {
-                    setLayoutResource(targetLayoutResId)
-                    currentLayoutResId = targetLayoutResId
-                    updateLayout()
-                }
-            } else {
-                if (isAttachedToWindow) {
-                    post { updateLayout() }
-                } else {
-                    updateLayout()
-                }
             }
         }
     }
@@ -427,16 +410,13 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         }
     }
 
-    private fun getAspectRatioThreshold(): Float {
-        val ratioTypedVal = TypedValue()
-        resources.getValue(R.dimen.control_bar_aspect_ratio_threshold, ratioTypedVal, true)
-        return ratioTypedVal.float
-    }
-
     private fun setButtonEnabled(button: View, enabled: Boolean) {
         button.isEnabled = enabled
-        val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
-        val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
-        button.alpha = if (enabled) enabledAlpha else disabledAlpha
+        button.alpha = if (enabled) enabledButtonAlpha else disabledButtonAlpha
+    }
+
+    companion object {
+        private const val TAG = "AdaptiveMediaControlBar"
+        private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
     }
 }
