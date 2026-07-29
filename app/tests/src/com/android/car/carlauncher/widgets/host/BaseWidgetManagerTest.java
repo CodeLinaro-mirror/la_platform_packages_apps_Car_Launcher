@@ -89,6 +89,8 @@ public class BaseWidgetManagerTest {
                 .isEqualTo(WidgetTrampolineActivity.class.getName());
         assertThat(launchedIntent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK)
                 .isEqualTo(Intent.FLAG_ACTIVITY_NEW_TASK);
+        assertThat(launchedIntent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                .isEqualTo(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
 
         Intent targetIntent = launchedIntent.getParcelableExtra(
                 WidgetTrampolineActivity.EXTRA_TARGET_INTENT, Intent.class);

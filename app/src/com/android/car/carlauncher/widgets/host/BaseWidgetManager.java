@@ -97,8 +97,6 @@ public abstract class BaseWidgetManager {
             Log.d(TAG, "Launching trampoline for widgetId: " + request.mWidgetId);
         }
 
-        Intent targetIntent = createIntent(request);
-
         // TODO(b/529455107): Configuration change like day/night might destroy the host and
         // not pass the update back correctly. Investigate and fix it.
         ResultReceiver resultReceiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
@@ -116,9 +114,9 @@ public abstract class BaseWidgetManager {
             }
         };
 
-        Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
-                mContext, targetIntent, resultReceiver);
-        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent trampolineIntent = createTrampolineIntent(mContext, request, resultReceiver);
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
 
         try {
             mContext.startActivity(trampolineIntent);
@@ -186,7 +184,22 @@ public abstract class BaseWidgetManager {
     }
 
     @NonNull
-    protected abstract Intent createIntent(@NonNull PendingWidgetRequest request);
+    protected Intent createIntent(@NonNull PendingWidgetRequest request) {
+        throw new UnsupportedOperationException(
+                "Subclasses must implement createIntent() if they use the default"
+                        + " createTrampolineIntent() implementation.");
+    }
+
+    /**
+     * Creates the intent to launch the {@link WidgetTrampolineActivity}.
+     * Default implementation launches in target intent mode.
+     */
+    @NonNull
+    protected Intent createTrampolineIntent(@NonNull Context context,
+            @NonNull PendingWidgetRequest request, @NonNull ResultReceiver resultReceiver) {
+        Intent targetIntent = createIntent(request);
+        return WidgetTrampolineActivity.createIntent(context, targetIntent, resultReceiver);
+    }
 
     private void handleTrampolineResult(@NonNull PendingWidgetRequest request, int resultCode,
             @Nullable Bundle resultData) {

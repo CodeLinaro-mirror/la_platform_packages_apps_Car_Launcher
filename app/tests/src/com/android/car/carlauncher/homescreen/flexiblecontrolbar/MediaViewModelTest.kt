@@ -388,7 +388,7 @@ class MediaViewModelTest {
     }
 
     @Test
-    fun testOpenMediaApp_ignoresNewSourceIfMetadataNotUpdated() {
+    fun testOpenMediaApp_launchesNewSourceImmediately() {
         viewModel.mediaUiStateLiveData.observeForever(mockObserver())
         val ytmSource = org.mockito.Mockito.mock(MediaSource::class.java)
         `when`(ytmSource.packageName).thenReturn("com.google.android.apps.youtube.music")
@@ -400,14 +400,14 @@ class MediaViewModelTest {
         primarySourceLiveData.value = ytmSource
         metadataLiveData.value = mockMetadata("Song", "Artist")
 
-        // 2. Simulate opening Spotify (mediaSource updates, but metadata does NOT)
+        // 2. Simulate opening Spotify (mediaSource updates)
         primarySourceLiveData.value = spotifySource
 
         // 3. Click control bar
         viewModel.openMediaApp(context)
 
-        // It should STILL launch YTM because metadata hasn't updated to Spotify!
-        verify(ytmSource).launchActivity(
+        // It should launch Spotify because mediaSource has updated to Spotify
+        verify(spotifySource).launchActivity(
             org.mockito.ArgumentMatchers.eq(context),
             org.mockito.ArgumentMatchers.any()
         )

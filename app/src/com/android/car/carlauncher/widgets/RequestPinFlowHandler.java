@@ -266,7 +266,8 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
                 mActivity, appWidgetId, replyPendingIntent);
         trampolineIntent.putExtra(WidgetTrampolineActivity.EXTRA_LAUNCHER_TASK_ID,
                 mActivity.getTaskId());
-        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         mActivity.startActivity(trampolineIntent);
     }
 

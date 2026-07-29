@@ -393,7 +393,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         // Launch in a new task to ensure the configuration/picker activity runs in its own
         // task stack, preventing it from overtaking the launcher's task space in multi-panel
         // displays.
-        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         mContext.startActivity(trampolineIntent);
     }
 
