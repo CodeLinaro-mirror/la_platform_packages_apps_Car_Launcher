@@ -79,6 +79,7 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATIONS"/>
     <!-- Permission to bind to an AppWidget service. -->
     <uses-permission android:name="android.permission.BIND_APPWIDGET"/>
+    <uses-permission android:name="android.permission.ACCESS_BROADCAST_RADIO"/>
 
     <!-- To connect to media browser services in other apps, media browser clients
     that target Android 11 need to add the following in their manifest -->
