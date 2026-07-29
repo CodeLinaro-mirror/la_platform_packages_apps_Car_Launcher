@@ -176,6 +176,8 @@
     <dimen name="control_bar_edge_margin">16dp</dimen>
     <item name="control_bar_enabled_button_alpha" format="float" type="dimen">1.0</item>
     <item name="control_bar_disabled_button_alpha" format="float" type="dimen">0.5</item>
+    <item name="control_bar_panel_max_percentage" format="float" type="dimen">0.8</item>
+    <item name="control_bar_panel_drag_close_threshold_percentage" format="float" type="dimen">0.2</item>
     <dimen name="control_bar_action_placeholder_size">22dp</dimen>
     <dimen name="control_bar_action_placeholder_stroke_width">3dp</dimen>
     <dimen name="control_bar_media_card_album_art_size">200dp</dimen>
@@ -199,6 +201,7 @@
     <dimen name="control_bar_media_card_playback_button_icon_padding">20dp</dimen>
     <dimen name="control_bar_additional_panel_size">88dp</dimen>
     <dimen name="control_bar_additional_button_size">56dp</dimen>
+    <dimen name="control_bar_panel_drag_handle_size">56dp</dimen>
     <dimen name="control_bar_secondary_action_button_size">56dp</dimen>
     <dimen name="control_bar_secondary_action_button_padding">10dp</dimen>
     <dimen name="control_bar_play_pause_min_width">156dp</dimen>

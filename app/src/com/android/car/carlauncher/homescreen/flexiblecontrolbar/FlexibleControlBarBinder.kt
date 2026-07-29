@@ -17,19 +17,12 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Context
-import android.content.res.Resources
 import android.util.Log
-import android.view.MotionEvent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.recyclerview.widget.RecyclerView
-import com.android.car.apps.common.CarUiRecyclerViewNoScrollbar
-import com.android.car.carlauncher.R
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.ui.PlaybackCardViewModel
-import com.android.car.media.common.ui.PlaybackHistoryController
-import com.android.car.media.common.ui.PlaybackQueueController
 
 /**
  * Clean binder class responsible for wire-up between the reactive ViewModels
@@ -44,8 +37,6 @@ class FlexibleControlBarBinder(
     private val playbackViewModel: PlaybackViewModel,
     private val playbackCardViewModel: PlaybackCardViewModel
 ) {
-    private var queueController: PlaybackQueueController? = null
-    private var historyController: PlaybackHistoryController? = null
 
     private class ControllerLifecycle : LifecycleOwner {
         private val registry = LifecycleRegistry(this)
@@ -150,79 +141,12 @@ class FlexibleControlBarBinder(
         }
         controllersLifecycle = newLifecycle
 
-        val queueContainer = view.mediaView.getQueueContainer()
-        val historyContainer = view.mediaView.getHistoryContainer()
-
-        val disallowInterceptListener = object : RecyclerView.OnItemTouchListener {
-            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                if (e.action == MotionEvent.ACTION_DOWN) {
-                    rv.parent.requestDisallowInterceptTouchEvent(true)
-                }
-                return false
-            }
-            override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {}
-            override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
-        }
-
-        queueContainer?.findViewById<CarUiRecyclerViewNoScrollbar>(
-            R.id.queue_list
-        )?.recyclerView?.addOnItemTouchListener(disallowInterceptListener)
-        historyContainer?.findViewById<CarUiRecyclerViewNoScrollbar>(
-            R.id.history_list
-        )?.recyclerView?.addOnItemTouchListener(disallowInterceptListener)
-
-        val isLandscape = queueContainer
-            ?.findViewById<CarUiRecyclerViewNoScrollbar>(R.id.queue_list)
-            ?.recyclerView?.layoutManager?.canScrollHorizontally() == true
-
-        // Use distinct layout IDs for portrait and landscape items since the
-        // PlaybackQueue/HistoryControllers (from car-media-common) inflate them internally.
-        // We cannot dynamically override the root LayoutParams programmatically here.
-        val queueLayoutId = if (isLandscape) {
-            R.layout.action_panel_queue_item_landscape
-        } else {
-            R.layout.action_panel_queue_item_portrait
-        }
-        val historyLayoutId = if (isLandscape) {
-            R.layout.action_panel_history_item_landscape
-        } else {
-            R.layout.action_panel_history_item_portrait
-        }
-
-        if (queueContainer != null) {
-            queueController = PlaybackQueueController(
-                queueContainer,
-                Resources.ID_NULL,
-                queueLayoutId,
-                Resources.ID_NULL,
-                newLifecycle,
-                playbackViewModel,
-                playbackCardViewModel.mediaItemsRepository,
-                /* uxrContentLimiter = */
-                null,
-                /* uxrConfigurationId = */
-                0
-            ).apply {
-                setShowTimeForActiveQueueItem(false)
-                setShowIconForActiveQueueItem(false)
-                setShowThumbnailForQueueItem(true)
-                setShowSubtitleForQueueItem(true)
-            }
-        }
-
-        if (historyContainer != null) {
-            historyController = PlaybackHistoryController(
-                newLifecycle,
-                playbackCardViewModel,
-                historyContainer,
-                historyLayoutId,
-                Resources.ID_NULL,
-                /* uxrConfigurationId = */
-                0
-            ).apply {
-                setupView()
-            }
-        }
+        val additionalControlsView = view.mediaView.getAdditionalControlsView()
+        additionalControlsView?.bindMediaPanels(
+            newLifecycle,
+            playbackViewModel,
+            playbackCardViewModel
+        )
     }
 
     private fun logError(msg: String, e: Throwable? = null) {

@@ -33,7 +33,7 @@
     <attr name="carTextPrimary" format="color|reference"/>
     <attr name="carTextSecondary" format="color|reference"/>
 
-    <declare-styleable name="ActionPanelView">
+    <declare-styleable name="AdditionalControlsView">
         <attr name="isPortrait" format="boolean" />
     </declare-styleable>
 </resources>

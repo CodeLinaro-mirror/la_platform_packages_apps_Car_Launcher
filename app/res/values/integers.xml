@@ -37,4 +37,10 @@ limitations under the License.
 
     <!-- Number of columns for the widget picker -->
     <integer name="widget_picker_columns">2</integer>
+
+    <!-- Control bar overflow panel grid dimensions -->
+    <integer name="control_bar_overflow_portrait_columns">3</integer>
+    <integer name="control_bar_overflow_portrait_max_rows">3</integer>
+    <integer name="control_bar_overflow_landscape_rows">3</integer>
+    <integer name="control_bar_overflow_landscape_max_columns">3</integer>
 </resources>
