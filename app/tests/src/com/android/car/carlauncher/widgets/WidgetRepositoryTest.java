@@ -302,6 +302,31 @@ public class WidgetRepositoryTest {
     }
 
     @Test
+    public void testReorderWidgets_missingKeysInInput_areAppendedAtEnd() {
+        // Arrange: Start with 3 widgets
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
+        assertThat(initial).hasSize(2);
+        String id0 = initial.get(0).id();
+        String id1 = initial.get(1).id();
+
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+        mRepository.addWidget(newProvider);
+        List<WidgetConfiguration> withThree = mRepository.getWidgets();
+        assertThat(withThree).hasSize(3);
+        String id2 = withThree.get(2).id();
+
+        // Act: Reorder passing only [id2, id0], missing id1
+        mRepository.reorderWidgets(java.util.Arrays.asList(id2, id0));
+
+        // Assert: Result should be [id2, id0, id1]
+        List<WidgetConfiguration> reordered = mRepository.getWidgets();
+        assertThat(reordered).hasSize(3);
+        assertThat(reordered.get(0).id()).isEqualTo(id2);
+        assertThat(reordered.get(1).id()).isEqualTo(id0);
+        assertThat(reordered.get(2).id()).isEqualTo(id1);
+    }
+
+    @Test
     public void testReorderWidgets_thenRemoveWidget_cancelsPendingSaveAndSavesImmediately() {
         List<WidgetConfiguration> initial = mRepository.getWidgets();
         assertThat(initial).hasSize(2);

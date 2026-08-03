@@ -32,12 +32,15 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.ControlBarDebugUtils;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
+import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 import com.android.car.carlauncher.widgets.host.WidgetDragTouchListener;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
@@ -76,6 +79,7 @@ public class WidgetHostActivity extends AppCompatActivity {
     private WidgetHostViewModel mViewModel;
     private HomeCardManager mHomeCardManager;
     private RequestPinFlowHandler mRequestPinFlowHandler;
+    private int mPrevWidgetCount = -1;
 
     public static final String ACTION_WIDGET_PICK_RESULT =
             "com.android.car.carlauncher.ACTION_WIDGET_PICK_RESULT";
@@ -110,7 +114,7 @@ public class WidgetHostActivity extends AppCompatActivity {
         mAdapter = new WidgetHostAdapter(this, mHomeCardManager);
         mRecyclerView.setAdapter(mAdapter);
 
-        WidgetSnapHelper snapHelper = new WidgetSnapHelper();
+        WidgetSnapHelper snapHelper = new WidgetSnapHelper(this);
         snapHelper.attachToRecyclerView(mRecyclerView);
 
         if (Flags.widgets()) {
@@ -120,8 +124,13 @@ public class WidgetHostActivity extends AppCompatActivity {
             mAdapter.setInteractionListener(mWidgetFlowController);
 
             float moveThreshold = getResources().getFloat(R.dimen.widget_drag_move_threshold);
+            int minDragScrollVelocity = getResources().getDimensionPixelSize(
+                    R.dimen.config_min_drag_scroll_velocity);
+            int maxDragScrollVelocity = getResources().getDimensionPixelSize(
+                    R.dimen.config_max_drag_scroll_velocity);
             WidgetTouchHelperCallback callback = new WidgetTouchHelperCallback(
-                    mAdapter, mWidgetFlowController, moveThreshold);
+                    mAdapter, mWidgetFlowController, moveThreshold,
+                    minDragScrollVelocity, maxDragScrollVelocity);
 
             ItemTouchHelper touchHelper = new ItemTouchHelper(callback);
             touchHelper.attachToRecyclerView(mRecyclerView);
@@ -131,11 +140,7 @@ public class WidgetHostActivity extends AppCompatActivity {
                     new WidgetDragTouchListener(mRecyclerView, touchHelper));
 
             mViewModel = acquireViewModel();
-            mViewModel.getActiveWidgets().observe(this, widgets -> {
-                if (widgets != null) {
-                    mWidgetFlowController.syncWidgets(widgets);
-                }
-            });
+            mViewModel.getActiveWidgets().observe(this, this::onActiveWidgetsChanged);
 
             mRecyclerView.getViewTreeObserver().addOnGlobalLayoutListener(
                     new ViewTreeObserver.OnGlobalLayoutListener() {
@@ -228,5 +233,46 @@ public class WidgetHostActivity extends AppCompatActivity {
         }
         WidgetRepository.getInstance(WidgetHostActivity.this)
                 .addWidget(provider);
+    }
+
+    private void onActiveWidgetsChanged(@Nullable List<WidgetConfiguration> widgets) {
+        if (widgets == null) {
+            return;
+        }
+        int newWidgetCount = widgets.size();
+        boolean itemAdded = mPrevWidgetCount != -1 && newWidgetCount > mPrevWidgetCount;
+        mPrevWidgetCount = newWidgetCount;
+
+        mWidgetFlowController.syncWidgets(widgets);
+
+        if (itemAdded) {
+            // Position of the newly added widget (before Add Button)
+            int position = mAdapter.getItemCount() - 2;
+            if (position >= 0) {
+                smoothScrollToPosition(position);
+            }
+        }
+    }
+
+    void smoothScrollToPosition(int position) {
+        RecyclerView.LayoutManager layoutManager = mRecyclerView.getLayoutManager();
+        if (layoutManager instanceof LinearLayoutManager) {
+            RecyclerView.SmoothScroller smoothScroller =
+                    new LinearSmoothScroller(WidgetHostActivity.this) {
+                        @Override
+                        protected int getHorizontalSnapPreference() {
+                            return SNAP_TO_START;
+                        }
+
+                        @Override
+                        protected int getVerticalSnapPreference() {
+                            return SNAP_TO_START;
+                        }
+                    };
+            smoothScroller.setTargetPosition(position);
+            layoutManager.startSmoothScroll(smoothScroller);
+        } else {
+            mRecyclerView.smoothScrollToPosition(position);
+        }
     }
 }

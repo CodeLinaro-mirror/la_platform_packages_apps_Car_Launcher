@@ -21,10 +21,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.content.res.Configuration;
@@ -68,8 +68,6 @@ public final class WidgetHostAdapterTest {
     @Mock
     private HomeCardManager mMockHomeCardManager;
     @Mock
-    private WidgetsDiffer mMockDiffer;
-    @Mock
     private WidgetInteractionListener mMockInteractionListener;
 
     private WidgetHostAdapter mAdapter;
@@ -84,15 +82,15 @@ public final class WidgetHostAdapterTest {
         mContext = new ContextThemeWrapper(limitContext,
                 com.android.car.carlauncher.test.R.style.TestActivityTheme);
         Token.applyOemTokenStyle(mContext);
-        mAdapter = new WidgetHostAdapter(mContext, mMockHomeCardManager, mMockDiffer);
+        mAdapter = new WidgetHostAdapter(mContext, mMockHomeCardManager);
         mAdapter.setInteractionListener(mMockInteractionListener);
     }
 
     @Test
-    public void testSetItems_delegatesToDiffer() {
+    public void testSetItems_updatesCurrentList() {
         List<WidgetItem> list = List.of(new WidgetItem.HomeCardItem());
         mAdapter.setItems(list);
-        verify(mMockDiffer).submitList(list);
+        assertEquals(list, mAdapter.getCurrentList());
     }
 
     @Test
@@ -102,7 +100,7 @@ public final class WidgetHostAdapterTest {
         WidgetItem widget2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
 
         List<WidgetItem> list = Arrays.asList(homeCard, widget1, widget2);
-        when(mMockDiffer.getCurrentList()).thenReturn(list);
+        mAdapter.setItems(list);
 
         assertEquals(3, mAdapter.getItemCount());
         assertEquals(0, mAdapter.getItemViewType(0)); // TYPE_HOME_CARD
@@ -131,8 +129,7 @@ public final class WidgetHostAdapterTest {
         View widgetView = new View(mContext);
         WidgetItem widgetItem = new WidgetItem.AppWidgetItem("config_1", 12, widgetView);
 
-        // Stub the differ to return our item at position 0
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(widgetItem));
+        mAdapter.setItems(Collections.singletonList(widgetItem));
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.widget_container_item, null, false);
@@ -202,7 +199,7 @@ public final class WidgetHostAdapterTest {
     @Test
     public void testGetItemViewType_returnsAddWidgetButton() {
         WidgetItem addButton = new WidgetItem.AddWidgetButtonItem();
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(addButton));
+        mAdapter.setItems(Collections.singletonList(addButton));
 
         assertEquals(2, mAdapter.getItemViewType(0)); // TYPE_ADD_WIDGET_BUTTON
     }
@@ -219,7 +216,7 @@ public final class WidgetHostAdapterTest {
     @Test
     public void testOnBindViewHolder_bindsAddWidgetButtonClick() {
         WidgetItem addButton = new WidgetItem.AddWidgetButtonItem();
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(addButton));
+        mAdapter.setItems(Collections.singletonList(addButton));
 
         FrameLayout itemView = new FrameLayout(mContext);
         AddWidgetViewHolder holder = new AddWidgetViewHolder(itemView);
@@ -236,27 +233,71 @@ public final class WidgetHostAdapterTest {
 
 
     @Test
-    public void testActivateOverlay_submitsUpdatedListToDiffer() {
+    public void testActivateOverlay_updatesCurrentList() {
         View widgetView = new View(mContext);
         WidgetItem widgetItem = new WidgetItem.AppWidgetItem("config_1", 12, widgetView);
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(widgetItem));
+        mAdapter.setItems(Collections.singletonList(widgetItem));
 
         mAdapter.activateOverlay(0);
 
-        // Verify updated list (with showRemoveOverlay=true) was submitted to differ
-        verify(mMockDiffer).submitList(argThat(list ->
-                list.size() == 1
-                        && list.get(0) instanceof WidgetItem.AppWidgetItem appWidget
-                        && appWidget.showOverlay()
-        ));
+        List<WidgetItem> currentList = mAdapter.getCurrentList();
+        assertEquals(1, currentList.size());
+        assertTrue(currentList.get(0) instanceof WidgetItem.AppWidgetItem);
+        assertTrue(((WidgetItem.AppWidgetItem) currentList.get(0)).showOverlay());
+    }
+
+    @Test
+    public void testActivateOverlay_dismissesPreviousOverlay() {
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(
+                "config_1", 12, new View(mContext), true); // Active
+        WidgetItem widget2 = new WidgetItem.AppWidgetItem(
+                "config_2", 34, new View(mContext), false); // Inactive
+        mAdapter.setItems(Arrays.asList(widget1, widget2));
+
+        // Activate overlay on widget2 (position 1)
+        mAdapter.activateOverlay(1);
+
+        List<WidgetItem> currentList = mAdapter.getCurrentList();
+        assertEquals(2, currentList.size());
+
+        // Widget1 should be inactive
+        assertTrue(currentList.get(0) instanceof WidgetItem.AppWidgetItem);
+        assertFalse(((WidgetItem.AppWidgetItem) currentList.get(0)).showOverlay());
+
+        // Widget2 should be active
+        assertTrue(currentList.get(1) instanceof WidgetItem.AppWidgetItem);
+        assertTrue(((WidgetItem.AppWidgetItem) currentList.get(1)).showOverlay());
+    }
+
+    @Test
+    public void testSetItems_toggleOverlay_producesToggleOverlayPayload() {
+        // Arrange
+        View widgetView = new View(mContext);
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem("config_1", 12, widgetView, false);
+        mAdapter.setItems(Collections.singletonList(widget1));
+
+        // Register observer to capture payloads
+        RecyclerView.AdapterDataObserver mockObserver =
+                mock(RecyclerView.AdapterDataObserver.class);
+        mAdapter.registerAdapterDataObserver(mockObserver);
+
+        // Act: Update the item to toggle showOverlay to true
+        WidgetItem widget1WithOverlay =
+                new WidgetItem.AppWidgetItem("config_1", 12, widgetView, true);
+        mAdapter.setItems(Collections.singletonList(widget1WithOverlay));
+
+        // Assert: Verify onItemRangeChanged was called with PAYLOAD_TOGGLE_OVERLAY
+        verify(mockObserver).onItemRangeChanged(
+                eq(0), eq(1), eq(WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY));
+
+        mAdapter.unregisterAdapterDataObserver(mockObserver);
     }
 
     @Test
     public void testSetItems_preservesHomeCardOverlayState() {
         WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // Active overlay
         WidgetItem widget = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
-        List<WidgetItem> currentList = Arrays.asList(homeCard, widget);
-        when(mMockDiffer.getCurrentList()).thenReturn(currentList);
+        mAdapter.setItems(Arrays.asList(homeCard, widget));
 
         // New list from controller (without overlay state)
         WidgetItem newHomeCard = new WidgetItem.HomeCardItem(false);
@@ -265,20 +306,19 @@ public final class WidgetHostAdapterTest {
 
         mAdapter.setItems(newList);
 
-        // Verify that the list submitted to differ has HomeCard overlay active
-        verify(mMockDiffer).submitList(argThat(list ->
-                list.size() == 2
-                        && list.get(0) instanceof WidgetItem.HomeCardItem hc
-                        && hc.showOverlay()
-                        && list.get(1) instanceof WidgetItem.AppWidgetItem appWidget
-                        && !appWidget.showOverlay()
-        ));
+        // Verify that the list has HomeCard overlay active
+        List<WidgetItem> currentList = mAdapter.getCurrentList();
+        assertEquals(2, currentList.size());
+        assertTrue(currentList.get(0) instanceof WidgetItem.HomeCardItem);
+        assertTrue(((WidgetItem.HomeCardItem) currentList.get(0)).showOverlay());
+        assertTrue(currentList.get(1) instanceof WidgetItem.AppWidgetItem);
+        assertFalse(((WidgetItem.AppWidgetItem) currentList.get(1)).showOverlay());
     }
 
     @Test
     public void testOnBindViewHolder_bindsHomeCardViewHolder_listeners() {
         WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // showOverlay = true
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+        mAdapter.setItems(Collections.singletonList(homeCard));
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.control_bar_container, null, false);
@@ -289,17 +329,12 @@ public final class WidgetHostAdapterTest {
         // Verify overlay is visible
         View overlay = itemView.findViewById(R.id.widget_overlay);
         assertEquals(View.VISIBLE, overlay.getVisibility());
-
-
-
     }
-
-
 
     @Test
     public void testHomeCardOverlayClick_dismissesOverlay() {
         WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // Active overlay
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+        mAdapter.setItems(Collections.singletonList(homeCard));
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.control_bar_container, null, false);
@@ -314,18 +349,17 @@ public final class WidgetHostAdapterTest {
         // Click on overlay to dismiss
         overlay.performClick();
 
-        // Verify updated list (with showOverlay=false) was submitted to differ
-        verify(mMockDiffer).submitList(argThat(list ->
-                list.size() == 1
-                        && list.get(0) instanceof WidgetItem.HomeCardItem hc
-                        && !hc.showOverlay()
-        ));
+        // Verify updated list (with showOverlay=false)
+        List<WidgetItem> currentList = mAdapter.getCurrentList();
+        assertEquals(1, currentList.size());
+        assertTrue(currentList.get(0) instanceof WidgetItem.HomeCardItem);
+        assertFalse(((WidgetItem.HomeCardItem) currentList.get(0)).showOverlay());
     }
 
     @Test
     public void testHomeCardOverlay_hasCorrectSizeAfterLayout() {
         WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // showOverlay = true
-        when(mMockDiffer.getCurrentList()).thenReturn(Collections.singletonList(homeCard));
+        mAdapter.setItems(Collections.singletonList(homeCard));
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.control_bar_container, null, false);
@@ -351,14 +385,13 @@ public final class WidgetHostAdapterTest {
         WidgetItem item1 = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
         WidgetItem item2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
         List<WidgetItem> originalList = Arrays.asList(item0, item1, item2);
-
-        when(mMockDiffer.getCurrentList()).thenReturn(originalList);
+        mAdapter.setItems(originalList);
 
         // Move item from 0 to 2
         mAdapter.onItemMoved(0, 2);
 
         // Expected list: item1, item2, item0
-        verify(mMockDiffer).submitList(Arrays.asList(item1, item2, item0));
+        assertEquals(Arrays.asList(item1, item2, item0), mAdapter.getCurrentList());
     }
 
     @Test
@@ -367,14 +400,13 @@ public final class WidgetHostAdapterTest {
         WidgetItem item1 = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
         WidgetItem item2 = new WidgetItem.AppWidgetItem("config_2", 34, new View(mContext));
         List<WidgetItem> originalList = Arrays.asList(item0, item1, item2);
-
-        when(mMockDiffer.getCurrentList()).thenReturn(originalList);
+        mAdapter.setItems(originalList);
 
         // Move item from 2 to 0
         mAdapter.onItemMoved(2, 0);
 
         // Expected list: item2, item0, item1
-        verify(mMockDiffer).submitList(Arrays.asList(item2, item0, item1));
+        assertEquals(Arrays.asList(item2, item0, item1), mAdapter.getCurrentList());
     }
 
     @Test

@@ -68,6 +68,10 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
      * @param containerHeight The measured height of the container, or <= 0 for default.
      */
     public void bind(int containerWidth, int containerHeight) {
+        if (DEBUG) {
+            Log.d(TAG, "bind: containerWidth=" + containerWidth
+                    + ", containerHeight=" + containerHeight);
+        }
         AppWidgetProviderInfo info = getAppWidgetInfo();
         if (info == null) {
             Log.w(TAG, "Widget info not found");
@@ -85,6 +89,10 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
         mHeight = dims.height;
         mScaledWidth = dims.scaledWidth;
         mScaledHeight = dims.scaledHeight;
+        if (DEBUG) {
+            Log.d(TAG, "bind: calculated dims " + mWidth + "x" + mHeight
+                    + ", scaled " + mScaledWidth + "x" + mScaledHeight);
+        }
 
         if (DEBUG) {
             Log.d(TAG, String.format(
@@ -174,5 +182,12 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
      */
     public int getWidgetWidth() {
         return mWidth;
+    }
+
+    /**
+     * Returns whether this host view has already been bound with computed dimensions.
+     */
+    public boolean hasCalculatedDimensions() {
+        return mWidth > 0 && mHeight > 0;
     }
 }

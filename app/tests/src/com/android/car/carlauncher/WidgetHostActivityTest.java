@@ -16,10 +16,12 @@
 
 package com.android.car.carlauncher;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,6 +31,9 @@ import android.car.Car;
 import android.car.media.CarMediaManager;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.platform.test.flag.junit.SetFlagsRule;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.MutableLiveData;
@@ -40,7 +45,9 @@ import com.android.car.carlauncher.homescreen.HomeCardManager;
 import com.android.car.carlauncher.widgets.RequestPinFlowHandler;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.host.WidgetFlowController;
+import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
+import com.android.car.carlauncher.widgets.host.WidgetItem;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -49,6 +56,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -177,12 +185,83 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         assertTrue("Adapter should contain the fallback home card", itemCount[0] > 0);
     }
 
+
+    @Test
+    public void testActiveWidgetsChanged_widgetAdded_smoothScrollsToPosition() {
+        // Arrange
+        WidgetConfiguration config1 = mockConfig("id1");
+        // Push initial list with 1 item to set mPrevWidgetCount = 1
+        sActiveWidgetsLiveData.postValue(List.of(config1));
+
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+
+            scenario.onActivity(activity -> {
+                RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
+                // Stub sMockController.syncWidgets to update the adapter with simulated items
+                WidgetHostAdapter adapter = (WidgetHostAdapter) rv.getAdapter();
+                doAnswer(invocation -> {
+                    List<WidgetConfiguration> configs = invocation.getArgument(0);
+                    List<WidgetItem> items = new ArrayList<>();
+                    items.add(new WidgetItem.HomeCardItem()); // 1. Home Card
+                    for (WidgetConfiguration config : configs) {
+                        items.add(mockAppWidgetItem(config.id()));
+                    }
+                    items.add(new WidgetItem.AddWidgetButtonItem()); // Last. Add Button
+                    adapter.setItems(items);
+                    return null;
+                }).when(sMockController).syncWidgets(any());
+            });
+
+            // Act: Push updated list with 2 items (1 added)
+            WidgetConfiguration config2 = mockConfig("id2");
+            List<WidgetConfiguration> updatedWidgets = List.of(config1, config2);
+            scenario.onActivity(activity -> sActiveWidgetsLiveData.setValue(updatedWidgets));
+
+            // Assert: Verify syncWidgets was called
+            verify(sMockController).syncWidgets(updatedWidgets);
+
+            // Verify smooth scroll was triggered with correct position
+            final int[] scrolledPosition = new int[]{-1};
+            scenario.onActivity(activity -> {
+                scrolledPosition[0] = activity.mLastSmoothScrollPosition;
+            });
+            // Expected target position: adapter.getItemCount() - 2.
+            // Items: [HomeCard, Widget1, Widget2, AddButton] -> size 4.
+            // Expected position: 4 - 2 = 2 (Widget2).
+            assertEquals(2, scrolledPosition[0]);
+        }
+    }
+
+    private WidgetConfiguration mockConfig(String id) {
+        WidgetConfiguration config = mock(WidgetConfiguration.class);
+        when(config.id()).thenReturn(id);
+        return config;
+    }
+
+    private WidgetItem.AppWidgetItem mockAppWidgetItem(String configId) {
+        WidgetItem.AppWidgetItem item = mock(WidgetItem.AppWidgetItem.class);
+        when(item.widgetConfigId()).thenReturn(configId);
+        View mockView = mock(View.class);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        when(mockView.getLayoutParams()).thenReturn(lp);
+        when(item.widgetView()).thenReturn(mockView);
+        return item;
+    }
+
     /**
      * Test subclass of WidgetHostActivity that overrides the dependency creation methods
      * to return our pre-configured mock instances. Must be public static so that the
      * Android framework can instantiate it.
      */
     public static class TestWidgetHostActivity extends WidgetHostActivity {
+        public int mLastSmoothScrollPosition = -1;
+
+        @Override
+        void smoothScrollToPosition(int position) {
+            mLastSmoothScrollPosition = position;
+        }
 
         @Override
         protected WidgetFlowController createWidgetFlowController() {

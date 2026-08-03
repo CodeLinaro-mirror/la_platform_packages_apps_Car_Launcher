@@ -27,6 +27,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.Flags;
@@ -34,7 +35,9 @@ import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.homescreen.HomeCardManager;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -53,7 +56,7 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     public static final String PAYLOAD_TOGGLE_OVERLAY = "PAYLOAD_TOGGLE_OVERLAY";
 
     private final HomeCardManager mHomeCardManager;
-    private final WidgetsDiffer mDiffer;
+    private final List<WidgetItem> mList = new ArrayList<>();
 
     private WidgetInteractionListener mInteractionListener;
 
@@ -71,14 +74,7 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
             };
 
     public WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager) {
-        this(context, homeCardManager, null);
-    }
-
-    @VisibleForTesting
-    WidgetHostAdapter(@NonNull Context context, @NonNull HomeCardManager homeCardManager,
-            WidgetsDiffer differ) {
         mHomeCardManager = homeCardManager;
-        mDiffer = (differ != null) ? differ : new WidgetsDiffer(this);
     }
 
     /**
@@ -93,49 +89,112 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
      * animating any differences asynchronously.
      */
     public void setItems(@NonNull List<WidgetItem> newItems) {
-        String activeOverlayConfigId = mDiffer.getCurrentList().stream()
-                .filter(WidgetItem.AppWidgetItem.class::isInstance)
-                .map(WidgetItem.AppWidgetItem.class::cast)
-                .filter(WidgetItem.AppWidgetItem::showOverlay)
-                .map(WidgetItem.AppWidgetItem::widgetConfigId)
-                .findFirst()
-                .orElse(null);
+        setItems(newItems, true);
+    }
 
-        boolean isHomeCardOverlayActive = mDiffer.getCurrentList().stream()
-                .filter(WidgetItem.HomeCardItem.class::isInstance)
-                .map(WidgetItem.HomeCardItem.class::cast)
-                .anyMatch(WidgetItem.HomeCardItem::showOverlay);
-
+    /**
+     * Updates the adapter's list and calculates differences.
+     *
+     * @param newItems the new list of items.
+     * @param preserveOverlay if true, preserves the overlay state of existing items.
+     */
+    public void setItems(@NonNull List<WidgetItem> newItems, boolean preserveOverlay) {
         if (DEBUG) {
-            Log.d(TAG, "setItems: newItemsCount=" + newItems.size());
+            Log.d(TAG, "setItems: newItems=" + newItems.stream().map(Object::toString)
+                    .collect(Collectors.joining(", ")) + ", preserve=" + preserveOverlay);
         }
-        if (activeOverlayConfigId == null && !isHomeCardOverlayActive) {
-            mDiffer.submitList(newItems);
-            return;
+        final String finalActiveOverlayConfigId;
+        final boolean finalIsHomeCardOverlayActive;
+
+        // If preserveOverlay is true, we check if there is any active overlay in the current list.
+        // This is to prevent background repository updates from accidentally dismissing an
+        // active overlay that the user is currently interacting with.
+        if (preserveOverlay) {
+            finalActiveOverlayConfigId = mList.stream()
+                    .filter(WidgetItem.AppWidgetItem.class::isInstance)
+                    .map(WidgetItem.AppWidgetItem.class::cast)
+                    .filter(WidgetItem.AppWidgetItem::showOverlay)
+                    .map(WidgetItem.AppWidgetItem::widgetConfigId)
+                    .findFirst()
+                    .orElse(null);
+
+            finalIsHomeCardOverlayActive = mList.stream()
+                    .filter(WidgetItem.HomeCardItem.class::isInstance)
+                    .map(WidgetItem.HomeCardItem.class::cast)
+                    .anyMatch(WidgetItem.HomeCardItem::showOverlay);
+        } else {
+            // When preserveOverlay is false (e.g. during explicit dismissal), we bypass the lookup,
+            // allowing the new list's overlay state (false) to be applied.
+            finalActiveOverlayConfigId = null;
+            finalIsHomeCardOverlayActive = false;
         }
 
-        List<WidgetItem> listWithOverlay = newItems.stream().map(item -> {
-            if ((item instanceof WidgetItem.AppWidgetItem appWidget
-                    && appWidget.widgetConfigId().equals(activeOverlayConfigId))
-                    || (item instanceof WidgetItem.HomeCardItem
-                    && isHomeCardOverlayActive)) {
-                return item.withOverlay(true);
+        List<WidgetItem> targetList = newItems;
+        // Apply the active overlay state to the matching item in the new list to preserve it.
+        if (finalActiveOverlayConfigId != null || finalIsHomeCardOverlayActive) {
+            targetList = newItems.stream().map(item -> {
+                if ((item instanceof WidgetItem.AppWidgetItem appWidget
+                        && appWidget.widgetConfigId().equals(finalActiveOverlayConfigId))
+                        || (item instanceof WidgetItem.HomeCardItem
+                        && finalIsHomeCardOverlayActive)) {
+                    return item.withOverlay(true);
+                }
+                return item;
+            }).collect(Collectors.toList());
+        }
+
+        final List<WidgetItem> oldList = new ArrayList<>(mList);
+        final List<WidgetItem> newList = targetList;
+
+        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldList.size();
             }
-            return item;
-        }).collect(Collectors.toList());
 
-        mDiffer.submitList(listWithOverlay);
+            @Override
+            public int getNewListSize() {
+                return newList.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                return DIFF_CALLBACK.areItemsTheSame(
+                        oldList.get(oldItemPosition), newList.get(newItemPosition));
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                return DIFF_CALLBACK.areContentsTheSame(
+                        oldList.get(oldItemPosition), newList.get(newItemPosition));
+            }
+
+            @Nullable
+            @Override
+            public Object getChangePayload(int oldItemPosition, int newItemPosition) {
+                return DIFF_CALLBACK.getChangePayload(
+                        oldList.get(oldItemPosition), newList.get(newItemPosition));
+            }
+        });
+
+        mList.clear();
+        mList.addAll(newList);
+        diffResult.dispatchUpdatesTo(this);
     }
 
 
     @Override
     public int getItemCount() {
-        return mDiffer.getCurrentList().size();
+        int count = mList.size();
+        if (DEBUG) {
+            Log.d(TAG, "getItemCount: count=" + count);
+        }
+        return count;
     }
 
     @Override
     public int getItemViewType(int position) {
-        WidgetItem item = mDiffer.getCurrentList().get(position);
+        WidgetItem item = mList.get(position);
         if (item instanceof WidgetItem.HomeCardItem) {
             return TYPE_HOME_CARD;
         } else if (item instanceof WidgetItem.AddWidgetButtonItem) {
@@ -168,7 +227,11 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        WidgetItem item = mDiffer.getCurrentList().get(position);
+        WidgetItem item = mList.get(position);
+        if (DEBUG) {
+            Log.d(TAG, "onBindViewHolder: position=" + position + ", item=" + item
+                    + ", holder=" + holder.getClass().getSimpleName());
+        }
         if (holder instanceof HomeCardViewHolder homeCardHolder
                 && item instanceof WidgetItem.HomeCardItem homeItem) {
             homeCardHolder.bind(homeItem, homeItem.showOverlay(),
@@ -192,7 +255,7 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position,
             @NonNull List<Object> payloads) {
         boolean payloadChangeApplied = false;
-        WidgetItem item = mDiffer.getCurrentList().get(position);
+        WidgetItem item = mList.get(position);
         for (Object payload : payloads) {
             if (payload.equals(PAYLOAD_TOGGLE_OVERLAY)) {
                 if (holder instanceof HomeCardViewHolder homeCardHolder
@@ -263,9 +326,8 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
      * Activates the overlay for the item at the target position, dismissing others.
      */
     public void activateOverlay(int targetPosition) {
-
         mHandler.removeCallbacks(mDismissRunnable);
-        List<WidgetItem> currentList = mDiffer.getCurrentList();
+        List<WidgetItem> currentList = mList;
         if (targetPosition < 0 || targetPosition >= currentList.size()) {
             return;
         }
@@ -276,39 +338,95 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
             boolean showOverlay = (i == targetPosition);
             updatedList.add(item.withOverlay(showOverlay));
         }
-        mDiffer.submitList(updatedList);
+        setItems(updatedList, false);
     }
 
-    /**
-     * Handles local item moves during drag-and-drop.
-     */
     public void onItemMoved(int fromPosition, int toPosition) {
-        List<WidgetItem> list = new ArrayList<>(mDiffer.getCurrentList());
-        WidgetItem item = list.remove(fromPosition);
-        list.add(toPosition, item);
-        mDiffer.submitList(list);
+        if (DEBUG) {
+            Log.d(TAG, "onItemMoved: from=" + fromPosition + ", to=" + toPosition);
+        }
+        WidgetItem item = mList.remove(fromPosition);
+        mList.add(toPosition, item);
+        notifyItemMoved(fromPosition, toPosition);
     }
 
-    /**
-     * Returns the current list of items.
-     */
     @NonNull
     public List<WidgetItem> getCurrentList() {
-        return mDiffer.getCurrentList();
+        return Collections.unmodifiableList(mList);
     }
 
-    /**
-     * Dismisses the overlays on all items in the list.
-     */
     public void dismissAllOverlays() {
-
         mHandler.removeCallbacks(mDismissRunnable);
-        List<WidgetItem> updatedList = mDiffer.getCurrentList().stream()
+        List<WidgetItem> updatedList = mList.stream()
                 .map(item -> item.withOverlay(false))
                 .collect(Collectors.toList());
 
-        mDiffer.submitList(updatedList);
+        setItems(updatedList, false);
     }
+
+    private static final DiffUtil.ItemCallback<WidgetItem> DIFF_CALLBACK =
+            new DiffUtil.ItemCallback<>() {
+                @Override
+                public boolean areItemsTheSame(@NonNull WidgetItem oldItem,
+                        @NonNull WidgetItem newItem) {
+                    if (oldItem instanceof WidgetItem.HomeCardItem
+                            && newItem instanceof WidgetItem.HomeCardItem) {
+                        return true;
+                    }
+                    if (oldItem instanceof WidgetItem.AddWidgetButtonItem
+                            && newItem instanceof WidgetItem.AddWidgetButtonItem) {
+                        return true;
+                    }
+                    if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
+                            && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
+                        return Objects.equals(
+                                oldWidget.widgetConfigId(), newWidget.widgetConfigId())
+                                && oldWidget.appWidgetId() == newWidget.appWidgetId();
+                    }
+                    return false;
+                }
+
+                @Override
+                public boolean areContentsTheSame(@NonNull WidgetItem oldItem,
+                        @NonNull WidgetItem newItem) {
+                    if (oldItem instanceof WidgetItem.HomeCardItem oldHome
+                            && newItem instanceof WidgetItem.HomeCardItem newHome) {
+                        return oldHome.showOverlay() == newHome.showOverlay();
+                    }
+                    if (oldItem instanceof WidgetItem.AddWidgetButtonItem
+                            && newItem instanceof WidgetItem.AddWidgetButtonItem) {
+                        return true;
+                    }
+                    if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
+                            && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
+                        return Objects.equals(oldWidget.widgetView(), newWidget.widgetView())
+                                && oldWidget.showOverlay() == newWidget.showOverlay();
+                    }
+                    return false;
+                }
+
+                @Override
+                public Object getChangePayload(@NonNull WidgetItem oldItem,
+                        @NonNull WidgetItem newItem) {
+                    if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
+                            && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
+                        boolean overlayChanged =
+                                oldWidget.showOverlay() != newWidget.showOverlay();
+                        boolean sameWidgetView =
+                                Objects.equals(oldWidget.widgetView(), newWidget.widgetView());
+                        if (overlayChanged && sameWidgetView) {
+                            return PAYLOAD_TOGGLE_OVERLAY;
+                        }
+                    }
+                    if (oldItem instanceof WidgetItem.HomeCardItem oldHome
+                            && newItem instanceof WidgetItem.HomeCardItem newHome) {
+                        if (oldHome.showOverlay() != newHome.showOverlay()) {
+                            return PAYLOAD_TOGGLE_OVERLAY;
+                        }
+                    }
+                    return super.getChangePayload(oldItem, newItem);
+                }
+            };
 
     /**
      * Schedules auto-dismissal of all overlays after a delay.
