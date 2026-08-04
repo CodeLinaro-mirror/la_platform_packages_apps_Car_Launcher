@@ -96,6 +96,27 @@ public class WidgetSnapHelper extends LinearSnapHelper {
         }
     }
 
+    /**
+     * Triggers an explicit smooth snap to the nearest target view to resolve any layout drift.
+     */
+    public void snapToTargetView() {
+        if (mRecyclerView == null) {
+            return;
+        }
+        RecyclerView.LayoutManager layoutManager = mRecyclerView.getLayoutManager();
+        if (layoutManager == null) {
+            return;
+        }
+        View snapView = findSnapView(layoutManager);
+        if (snapView == null) {
+            return;
+        }
+        int[] snapDistance = calculateDistanceToFinalSnap(layoutManager, snapView);
+        if (snapDistance[0] != 0 || snapDistance[1] != 0) {
+            mRecyclerView.smoothScrollBy(snapDistance[0], snapDistance[1]);
+        }
+    }
+
     @Override
     public boolean onFling(int velocityX, int velocityY) {
         return super.onFling(

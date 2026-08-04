@@ -324,6 +324,16 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         assertFalse(mCarAppWidgetHostView.hasCalculatedDimensions());
     }
 
+    @Test
+    public void testReinflateRemoteViews_preservesCalculatedDimensions() {
+        bindWidget(/* width= */ 0, /* height= */ 0);
+        assertTrue(mCarAppWidgetHostView.hasCalculatedDimensions());
+
+        mCarAppWidgetHostView.reinflateRemoteViews();
+
+        assertTrue(mCarAppWidgetHostView.hasCalculatedDimensions());
+    }
+
     private AppWidgetProviderInfo createProviderInfo() {
         AppWidgetProviderInfo info = new AppWidgetProviderInfo();
         info.provider = new ComponentName("com.example.widget", "com.example.widget.Provider");

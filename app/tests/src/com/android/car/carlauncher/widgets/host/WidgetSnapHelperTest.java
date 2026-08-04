@@ -484,6 +484,30 @@ public final class WidgetSnapHelperTest {
         assertEquals(expected, speed, 0.0001f);
     }
 
+    @Test
+    public void testSnapToTargetView_smoothScrollsWhenDistanceNonZero() {
+        RecyclerView recyclerView = mock(RecyclerView.class);
+        when(recyclerView.getContext()).thenReturn(ApplicationProvider.getApplicationContext());
+        when(recyclerView.getLayoutManager()).thenReturn(mLayoutManager);
+        mSnapHelper.attachToRecyclerView(recyclerView);
+
+        when(mLayoutManager.canScrollVertically()).thenReturn(true);
+        when(mLayoutManager.canScrollHorizontally()).thenReturn(false);
+        when(mLayoutManager.getChildCount()).thenReturn(1);
+        when(mLayoutManager.getItemCount()).thenReturn(2);
+
+        View child = createMockChildView();
+        when(mLayoutManager.getChildAt(0)).thenReturn(child);
+        when(mLayoutManager.getPosition(child)).thenReturn(0);
+        when(mLayoutManager.getDecoratedTop(child)).thenReturn(30);
+        when(mLayoutManager.getPaddingTop()).thenReturn(0);
+        when(mLayoutManager.getHeight()).thenReturn(1000);
+
+        mSnapHelper.snapToTargetView();
+
+        verify(recyclerView).smoothScrollBy(eq(0), eq(30));
+    }
+
     private abstract static class TestLayoutManager extends RecyclerView.LayoutManager
             implements RecyclerView.SmoothScroller.ScrollVectorProvider {
     }
