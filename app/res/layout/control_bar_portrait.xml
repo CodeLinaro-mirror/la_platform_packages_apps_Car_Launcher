@@ -63,23 +63,13 @@
         android:layout_marginEnd="@dimen/control_bar_edge_margin"
         android:layout_marginBottom="@dimen/control_bar_edge_margin"
         app:layout_constraintTop_toBottomOf="@id/album_art"
-        app:layout_constraintBottom_toTopOf="@id/additional_controls_placeholder"
+        app:layout_constraintBottom_toTopOf="@+id/additional_controls"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Placeholder for Additional Controls (Bottom) -->
-    <View
-        android:id="@+id/additional_controls_placeholder"
-        android:layout_width="0dp"
-        android:layout_height="@dimen/control_bar_additional_panel_size"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <!-- Encapsulated Action Panel & Additional Controls -->
-    <com.android.car.carlauncher.homescreen.flexiblecontrolbar.ActionPanelView
-        android:id="@+id/action_panel_container"
+    <!-- Encapsulated Additional Controls View -->
+    <com.android.car.carlauncher.homescreen.flexiblecontrolbar.AdditionalControlsView
+        android:id="@+id/additional_controls_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         app:layout_constraintTop_toTopOf="parent"
@@ -90,6 +80,17 @@
 
         <include layout="@layout/action_panel_portrait" />
 
-    </com.android.car.carlauncher.homescreen.flexiblecontrolbar.ActionPanelView>
+    </com.android.car.carlauncher.homescreen.flexiblecontrolbar.AdditionalControlsView>
+
+    <!-- Additional Controls (Bottom, drawn on top of drawer) -->
+    <include
+        layout="@layout/control_bar_actions_portrait"
+        android:id="@+id/additional_controls"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/control_bar_additional_panel_size"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
