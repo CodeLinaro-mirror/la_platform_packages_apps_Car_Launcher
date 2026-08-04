@@ -351,6 +351,12 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         combinedList.add(clampedIndex, mHomeCardItem);
         combinedList.add(mAddWidgetButtonItem);
 
+        if (DEBUG) {
+            Log.d(TAG, "publishOrderedItems: homeCardIndex=" + homeCardIndex
+                    + ", clampedIndex=" + clampedIndex
+                    + ", list=" + combinedList.stream().map(Object::toString)
+                    .collect(java.util.stream.Collectors.joining(", ")));
+        }
         mAdapter.setItems(combinedList);
     }
 
@@ -405,6 +411,9 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
 
     @Override
     public void onDragDropped(boolean moved) {
+        if (DEBUG) {
+            Log.d(TAG, "onDragDropped: moved=" + moved);
+        }
         if (!moved) {
             mAdapter.scheduleDismissAllOverlays();
             return;
@@ -429,6 +438,9 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
                 .map(WidgetItem.AppWidgetItem.class::cast)
                 .map(WidgetItem.AppWidgetItem::widgetConfigId)
                 .collect(Collectors.toList());
+        if (DEBUG) {
+            Log.d(TAG, "onDragDropped: orderedConfigIds=" + orderedConfigIds);
+        }
         mWidgetRepository.reorderWidgets(orderedConfigIds);
     }
 
