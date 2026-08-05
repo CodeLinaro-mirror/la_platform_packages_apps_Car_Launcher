@@ -257,7 +257,10 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
             context.getString(R.string.flexible_control_bar_default_song_subtitle)
         }
 
-        albumArtBinder?.setImage(context, uiState.artworkRef)
+        albumArtBinder?.let { binder ->
+            uiState.mediaSource?.loadImage(binder, context, uiState.artworkRef)
+                ?: binder.setImage(context, uiState.artworkRef)
+        }
 
         holder.appIconView?.let { iconView ->
             val defaultIcon = context.getDrawable(R.drawable.ic_media)

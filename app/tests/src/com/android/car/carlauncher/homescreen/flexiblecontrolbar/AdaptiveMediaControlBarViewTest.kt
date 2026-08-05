@@ -25,14 +25,19 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
+import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
+import com.android.car.media.common.source.MediaSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 
 @RunWith(AndroidJUnit4::class)
 class AdaptiveMediaControlBarViewTest {
@@ -596,6 +601,73 @@ class AdaptiveMediaControlBarViewTest {
             scenario.onActivity {
                 val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
                 assertEquals(View.INVISIBLE, seekbar.visibility)
+            }
+        }
+    }
+
+    @Test
+    fun testSetMediaUiState_loadsArtworkViaMediaSource() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(600, 300)
+                activity.setContentView(mediaView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            val mockSource = mock(MediaSource::class.java)
+            val mockArtworkRef = mock(MediaItemMetadata.ArtworkRef::class.java)
+
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = mockArtworkRef,
+                    appIcon = null,
+                    mediaSource = mockSource
+                )
+                mediaView.setMediaUiState(state)
+            }
+
+            verify(mockSource).loadImage(
+                any(),
+                any(),
+                eq(mockArtworkRef)
+            )
+        }
+    }
+
+    @Test
+    fun testSetMediaUiState_nullMediaSource_handlesGracefully() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(600, 300)
+                activity.setContentView(mediaView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Test Song",
+                    subtitle = "Test Artist",
+                    isPlaying = false,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null,
+                    mediaSource = null
+                )
+                mediaView.setMediaUiState(state)
             }
         }
     }

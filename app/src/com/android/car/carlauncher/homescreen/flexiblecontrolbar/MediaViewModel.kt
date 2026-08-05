@@ -46,7 +46,8 @@ data class MediaUiState(
     val appIcon: Drawable?,
     val customActions: List<PlaybackViewModel.RawCustomPlaybackAction> = emptyList(),
     val hasQueue: Boolean = false,
-    val isSeekable: Boolean = true
+    val isSeekable: Boolean = true,
+    val mediaSource: MediaSource? = null
 )
 
 /**
@@ -59,7 +60,7 @@ class MediaViewModel(
     val playbackViewModel: PlaybackViewModel
 ) : AndroidViewModel(application) {
 
-    private var currentSource: MediaSource? = null
+    private var currentSource: MediaSource? = playbackViewModel.mediaSource.value
     private var customSkipNextAction: PlaybackViewModel.RawCustomPlaybackAction? = null
     private var customSkipPrevAction: PlaybackViewModel.RawCustomPlaybackAction? = null
 
@@ -104,7 +105,8 @@ class MediaViewModel(
                 appIcon = currentSource?.icon,
                 customActions = limitedActions,
                 hasQueue = hasQueueState == true || !currentQueue.isNullOrEmpty(),
-                isSeekable = currentPlaybackState?.isSeekToEnabled ?: true
+                isSeekable = currentPlaybackState?.isSeekToEnabled ?: true,
+                mediaSource = currentSource
             )
             logDebug("Emitting new MediaUiState: $newState")
             value = newState

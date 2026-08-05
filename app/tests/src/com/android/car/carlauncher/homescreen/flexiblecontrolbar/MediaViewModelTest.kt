@@ -20,6 +20,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
@@ -39,6 +40,8 @@ import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 import org.mockito.Mock
+import org.mockito.Mockito.clearInvocations
+import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.MockitoAnnotations
@@ -282,6 +285,8 @@ class MediaViewModelTest {
         val state = mockPlaybackState(isPlaying = true)
         playbackStateLiveData.value = state
         hasQueueLiveData.value = true
+        val mockSource = mock(MediaSource::class.java)
+        primarySourceLiveData.value = mockSource
 
         val newViewModel = MediaViewModel(application, playbackViewModel)
         val observer = mockObserver<MediaUiState>()
@@ -289,6 +294,7 @@ class MediaViewModelTest {
 
         assertEquals(true, newViewModel.mediaUiStateLiveData.value?.isPlaying)
         assertEquals(true, newViewModel.mediaUiStateLiveData.value?.hasQueue)
+        assertEquals(mockSource, newViewModel.mediaUiStateLiveData.value?.mediaSource)
     }
 
     @Test
@@ -466,8 +472,58 @@ class MediaViewModelTest {
         verify(observer).onChanged(expected)
     }
 
+    @Test
+    fun testMediaUiState_updatesOnMediaSourceChange() {
+        val observer = mockObserver<MediaUiState>()
+        viewModel.mediaUiStateLiveData.observeForever(observer)
+
+        val mockSource = mock(MediaSource::class.java)
+        val mockIcon = mock(Drawable::class.java)
+        `when`(mockSource.icon).thenReturn(mockIcon)
+
+        primarySourceLiveData.value = mockSource
+
+        val expected = MediaUiState(
+            title = null,
+            subtitle = null,
+            isPlaying = false,
+            canSkipNext = false,
+            canSkipPrev = false,
+            hasError = false,
+            artworkRef = null,
+            appIcon = mockIcon,
+            mediaSource = mockSource
+        )
+        verify(observer).onChanged(expected)
+    }
+
+    @Test
+    fun testMediaUiState_updatesOnMediaSourceChange_nullSource() {
+        val observer = mockObserver<MediaUiState>()
+        viewModel.mediaUiStateLiveData.observeForever(observer)
+
+        val mockSource = mock(MediaSource::class.java)
+        primarySourceLiveData.value = mockSource
+        clearInvocations(observer)
+
+        primarySourceLiveData.value = null
+
+        val expected = MediaUiState(
+            title = null,
+            subtitle = null,
+            isPlaying = false,
+            canSkipNext = false,
+            canSkipPrev = false,
+            hasError = false,
+            artworkRef = null,
+            appIcon = null,
+            mediaSource = null
+        )
+        verify(observer).onChanged(expected)
+    }
+
     private fun mockProgress(maxProgress: Long): PlaybackProgress {
-        val progress = org.mockito.Mockito.mock(PlaybackProgress::class.java)
+        val progress = mock(PlaybackProgress::class.java)
         `when`(progress.maxProgress).thenReturn(maxProgress)
         return progress
     }
