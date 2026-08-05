@@ -33,12 +33,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ActionPanelControllerTest {
+class AdditionalControlsViewTest {
 
     @Test
     fun testInitialization_viewsAreConfigured() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
-            lateinit var panelView: ActionPanelView
+            lateinit var panelView: AdditionalControlsView
             var scrim: View? = null
 
             scenario.onActivity { activity ->
@@ -53,7 +53,7 @@ class ActionPanelControllerTest {
                 )
                 activity.setContentView(rootView, params)
 
-                panelView = rootView.findViewById(R.id.action_panel_container)
+                panelView = rootView.findViewById(R.id.additional_controls_view)
             }
 
             scenario.onActivity {
@@ -67,7 +67,7 @@ class ActionPanelControllerTest {
     @Test
     fun testButtonClick_opensPanelAndSelectsButton() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
-            lateinit var panelView: ActionPanelView
+            lateinit var panelView: AdditionalControlsView
             var scrim: View? = null
             var overflowBtn: ImageButton? = null
             var queueBtn: ImageButton? = null
@@ -88,7 +88,7 @@ class ActionPanelControllerTest {
                 )
                 activity.setContentView(rootView, params)
 
-                panelView = rootView.findViewById(R.id.action_panel_container)
+                panelView = rootView.findViewById(R.id.additional_controls_view)
                 overflowBtn?.performClick()
             }
 
@@ -105,7 +105,7 @@ class ActionPanelControllerTest {
     @Test
     fun testActiveButtonClick_closesPanel() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
-            lateinit var panelView: ActionPanelView
+            lateinit var panelView: AdditionalControlsView
             var scrim: View? = null
             var overflowBtn: ImageButton? = null
 
@@ -122,7 +122,7 @@ class ActionPanelControllerTest {
                 )
                 activity.setContentView(rootView, params)
 
-                panelView = rootView.findViewById(R.id.action_panel_container)
+                panelView = rootView.findViewById(R.id.additional_controls_view)
                 overflowBtn?.performClick() // open
                 overflowBtn?.performClick() // close
             }
@@ -138,7 +138,7 @@ class ActionPanelControllerTest {
     @Test
     fun testScrimClick_closesPanel() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
-            lateinit var panelView: ActionPanelView
+            lateinit var panelView: AdditionalControlsView
             var scrim: View? = null
             var overflowBtn: ImageButton? = null
 
@@ -155,7 +155,7 @@ class ActionPanelControllerTest {
                 )
                 activity.setContentView(rootView, params)
 
-                panelView = rootView.findViewById(R.id.action_panel_container)
+                panelView = rootView.findViewById(R.id.additional_controls_view)
                 overflowBtn?.performClick() // open
                 scrim?.performClick() // close
             }
@@ -171,7 +171,7 @@ class ActionPanelControllerTest {
     @Test
     fun testButtonClick_switchesActiveButton() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
-            lateinit var panelView: ActionPanelView
+            lateinit var panelView: AdditionalControlsView
             var scrim: View? = null
             var overflowBtn: ImageButton? = null
             var queueBtn: ImageButton? = null
@@ -190,7 +190,7 @@ class ActionPanelControllerTest {
                 )
                 activity.setContentView(rootView, params)
 
-                panelView = rootView.findViewById(R.id.action_panel_container)
+                panelView = rootView.findViewById(R.id.additional_controls_view)
                 overflowBtn?.performClick() // open with overflow
                 queueBtn?.performClick() // switch to queue
             }
@@ -200,6 +200,61 @@ class ActionPanelControllerTest {
                 assertEquals(View.VISIBLE, scrim?.visibility)
                 assertFalse(overflowBtn?.isSelected ?: true)
                 assertTrue(queueBtn?.isSelected ?: false)
+            }
+        }
+    }
+
+    @Test
+    fun testPanelControllers_containsDefaultPanels() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val rootView = LayoutInflater.from(
+                    activity
+                ).inflate(R.layout.control_bar_portrait, null, false)
+                val params = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                activity.setContentView(rootView, params)
+
+                val panelView = rootView.findViewById<AdditionalControlsView>(
+                    R.id.additional_controls_view
+                )
+                assertNotNull(panelView.panelControllers)
+                assertEquals(3, panelView.panelControllers.size)
+
+                val ids = panelView.panelControllers.map { it.panelId }
+                assertTrue(ids.contains(R.id.overflow_button))
+                assertTrue(ids.contains(R.id.queue_button))
+                assertTrue(ids.contains(R.id.history_button))
+            }
+        }
+    }
+
+    @Test
+    fun testSetPanelVisibility_gone_closesPanel() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var panelView: AdditionalControlsView
+            scenario.onActivity { activity ->
+                val rootView = LayoutInflater.from(
+                    activity
+                ).inflate(R.layout.control_bar_portrait, null, false)
+                val overflowBtn = rootView.findViewById<ImageButton>(R.id.overflow_button)
+
+                val params = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                activity.setContentView(rootView, params)
+
+                panelView = rootView.findViewById(R.id.additional_controls_view)
+                overflowBtn?.performClick()
+            }
+
+            scenario.onActivity {
+                assertTrue(panelView.isPanelOpen)
+                panelView.visibility = View.GONE
+                assertFalse(panelView.isPanelOpen)
             }
         }
     }

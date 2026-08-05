@@ -27,7 +27,9 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import android.appwidget.AppWidgetProviderInfo;
@@ -35,9 +37,11 @@ import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -70,7 +74,9 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
 
     @Before
     public void setUp() {
-        mContext = ApplicationProvider.getApplicationContext();
+        mContext = spy(ApplicationProvider.getApplicationContext());
+        doReturn(mContext).when(mContext).createWindowContext(anyInt(), any());
+        doReturn(mContext).when(mContext).createDisplayContext(any());
         mCarAppWidgetHostView = new CarAppWidgetHostView(mContext);
     }
 
@@ -330,6 +336,31 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         AppWidgetProviderInfo info = createProviderInfo();
         mCarAppWidgetHostView.setAppWidget(1, info);
         mCarAppWidgetHostView.bind(width, height);
+    }
+
+    @Test
+    public void testUpdateAppWidget_usesWrappedContextForRemoteCompose() {
+        bindWidget(/* width= */ 0, /* height= */ 0);
+        RemoteViews mockRemoteViews = createMockRemoteViews();
+
+        mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
+
+        org.mockito.ArgumentCaptor<Context> contextCaptor =
+                org.mockito.ArgumentCaptor.forClass(Context.class);
+        verify(() -> CarRemoteComposeApplier.createContext(
+                contextCaptor.capture(), eq("com.example.widget")));
+
+        Context capturedContext = contextCaptor.getValue();
+        assertNotNull(capturedContext);
+
+        assertTrue(capturedContext instanceof ContextWrapper);
+
+        Context baseContext = ((ContextWrapper) capturedContext).getBaseContext();
+        assertTrue(baseContext instanceof android.view.ContextThemeWrapper);
+
+        LayoutInflater inflater = capturedContext.getSystemService(LayoutInflater.class);
+        assertNotNull(inflater);
+        assertEquals(capturedContext, inflater.getContext());
     }
 
     private RemoteViews createMockRemoteViews() {

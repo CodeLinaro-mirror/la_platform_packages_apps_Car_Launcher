@@ -45,7 +45,7 @@
 
         <FrameLayout
             android:id="@+id/panel_drag_handle"
-            android:layout_width="48dp"
+            android:layout_width="@dimen/control_bar_panel_drag_handle_size"
             android:layout_height="match_parent"
             android:clickable="true"
             android:focusable="true"
@@ -132,16 +132,5 @@
         </FrameLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
-
-    <!-- Additional Controls (Left Panel) -->
-    <include
-        layout="@layout/control_bar_actions_landscape"
-        android:id="@+id/additional_controls"
-        android:layout_width="@dimen/control_bar_additional_panel_size"
-        android:layout_height="match_parent"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

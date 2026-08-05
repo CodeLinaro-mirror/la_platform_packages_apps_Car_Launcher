@@ -62,9 +62,8 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         val skipPrevBtn: ImageButton? = root.findViewById(R.id.playback_action_id1)
         val skipNextBtn: ImageButton? = root.findViewById(R.id.playback_action_id2)
         val responsiveSeekBar: ResponsiveSeekBar? = root.findViewById(R.id.playback_seek_bar)
-        val actionPanelView: ActionPanelView? = root.findViewById(R.id.action_panel_container)
-        val additionalControlsPlaceholder: View? = root.findViewById(
-            R.id.additional_controls_placeholder
+        val additionalControlsView: AdditionalControlsView? = root.findViewById(
+            R.id.additional_controls_view
         )
     }
 
@@ -163,12 +162,8 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         updateSeekBarState(holder)
     }
 
-    fun getQueueContainer(): ViewGroup? {
-        return activeHolder?.actionPanelView?.getQueueContainer()
-    }
-
-    fun getHistoryContainer(): ViewGroup? {
-        return activeHolder?.actionPanelView?.getHistoryContainer()
+    fun getAdditionalControlsView(): AdditionalControlsView? {
+        return activeHolder?.additionalControlsView
     }
 
     private fun executeInteractiveBindings(holder: LayoutViewHolder) {
@@ -176,7 +171,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         holder.skipPrevBtn?.setOnClickListener { onSkipPrevClickListener?.invoke() }
         holder.playPauseBtn?.setOnClickListener { onPlayPauseClickListener?.invoke() }
         this.setOnClickListener { onCardClickListener?.invoke() }
-        holder.actionPanelView?.onCustomActionClicked = { action ->
+        holder.additionalControlsView?.onCustomActionClicked = { action ->
             onCustomActionClickListener?.invoke(action)
         }
 
@@ -225,8 +220,10 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         holder.skipNextBtn?.let { setButtonEnabled(it, uiState.canSkipNext) }
         holder.skipPrevBtn?.let { setButtonEnabled(it, uiState.canSkipPrev) }
         holder.playPauseBtn?.isSelected = uiState.isPlaying
-        holder.actionPanelView?.setCustomActions(uiState.customActions)
-        holder.actionPanelView?.setQueueEnabled(uiState.hasQueue)
+        holder.additionalControlsView?.overflowPanelController?.setCustomActions(
+            uiState.customActions
+        )
+        holder.additionalControlsView?.queuePanelController?.isEnabled = uiState.hasQueue
         updateSeekBarState(holder)
     }
 
@@ -264,21 +261,14 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         val holder = activeHolder ?: return
         val artView = holder.albumArtView ?: return
         val coreView = holder.coreControls ?: return
-        val placeholder = holder.additionalControlsPlaceholder
-
         val artParams = artView.layoutParams as? ViewGroup.MarginLayoutParams
         val coreParams = coreView.layoutParams as? ViewGroup.MarginLayoutParams
 
         val artMarginTop = artParams?.topMargin ?: 0
         val coreMarginBottom = coreParams?.bottomMargin ?: 0
+        val toggleBarSize = holder.additionalControlsView?.toggleBarSize ?: 0
 
-        val placeholderHeight = if (placeholder?.visibility == View.VISIBLE) {
-            placeholder.layoutParams.height
-        } else {
-            0
-        }
-
-        val nonContentHeight = artMarginTop + coreMarginBottom + placeholderHeight
+        val nonContentHeight = artMarginTop + coreMarginBottom + toggleBarSize
         val usableHeight = totalHeight - nonContentHeight
 
         // 1. Measure core controls to find its dynamic minimum height
@@ -387,20 +377,17 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         when {
             heightPx < smallThreshold -> {
                 holder.albumArtView?.visibility = View.GONE
-                holder.actionPanelView?.setPanelVisibility(View.GONE)
-                holder.additionalControlsPlaceholder?.visibility = View.GONE
+                holder.additionalControlsView?.visibility = View.GONE
                 appIconSpace?.visibility = View.VISIBLE
             }
             heightPx < mediumThreshold -> {
                 holder.albumArtView?.visibility = View.VISIBLE
-                holder.actionPanelView?.setPanelVisibility(View.GONE)
-                holder.additionalControlsPlaceholder?.visibility = View.GONE
+                holder.additionalControlsView?.visibility = View.GONE
                 appIconSpace?.visibility = View.GONE
             }
             else -> {
                 holder.albumArtView?.visibility = View.VISIBLE
-                holder.actionPanelView?.setPanelVisibility(View.VISIBLE)
-                holder.additionalControlsPlaceholder?.visibility = View.VISIBLE
+                holder.additionalControlsView?.visibility = View.VISIBLE
                 appIconSpace?.visibility = View.GONE
             }
         }
@@ -421,18 +408,15 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         when {
             widthPx < narrowThreshold -> {
                 holder.albumArtView?.visibility = View.GONE
-                holder.actionPanelView?.setPanelVisibility(View.GONE)
-                holder.additionalControlsPlaceholder?.visibility = View.GONE
+                holder.additionalControlsView?.visibility = View.GONE
             }
             widthPx < mediumThreshold -> {
                 holder.albumArtView?.visibility = View.VISIBLE
-                holder.actionPanelView?.setPanelVisibility(View.GONE)
-                holder.additionalControlsPlaceholder?.visibility = View.GONE
+                holder.additionalControlsView?.visibility = View.GONE
             }
             else -> {
                 holder.albumArtView?.visibility = View.VISIBLE
-                holder.actionPanelView?.setPanelVisibility(View.VISIBLE)
-                holder.additionalControlsPlaceholder?.visibility = View.VISIBLE
+                holder.additionalControlsView?.visibility = View.VISIBLE
             }
         }
     }

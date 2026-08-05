@@ -16,18 +16,25 @@
 
 package com.android.car.carlauncher.widgets;
 
+import android.app.Activity;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.car.widget.remotecompose.CarRemoteComposeApplier;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.util.Log;
 import android.util.SizeF;
+import android.view.ContextThemeWrapper;
+import android.view.Display;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.RemoteViews;
 
 import com.android.car.carlauncher.R;
@@ -51,6 +58,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     private int mHeight;
     private int mScaledWidth;
     private int mScaledHeight;
+    private Context mThemedWindowContext;
 
     public CarAppWidgetHostView(Context context) {
         super(context);
@@ -138,10 +146,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
             Log.d(TAG, "updateAppWidget: provider=" + provider);
         }
         if (remoteViews != null) {
-            Context baseContext = getContext().getApplicationContext() != null
-                    ? getContext().getApplicationContext()
-                    : getContext();
-            Context contextToUse = Token.createOemStyledContext(baseContext);
+            Context contextToUse = prepareContext(getContext());
             AppWidgetProviderInfo info = getAppWidgetInfo();
             if (info != null) {
                 contextToUse = CarRemoteComposeApplier.createContext(contextToUse,
@@ -170,6 +175,49 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
         }
     }
 
+    private Context prepareContext(Context baseContext) {
+        Context oemContext = Token.createOemStyledContext(baseContext);
+        if (mThemedWindowContext == null) {
+            Activity activity = findActivity(baseContext);
+            int windowType = WindowManager.LayoutParams.TYPE_APPLICATION;
+            if (activity != null) {
+                windowType = activity.getWindow().getAttributes().type;
+            }
+            Display display;
+            if (activity != null) {
+                display = activity.getDisplay();
+            } else {
+                DisplayManager dm = baseContext.getSystemService(DisplayManager.class);
+                display = dm.getDisplay(Display.DEFAULT_DISPLAY);
+            }
+            Context windowContext = baseContext.createDisplayContext(display)
+                    .createWindowContext(windowType, null);
+            mThemedWindowContext = new ContextThemeWrapper(
+                    windowContext, R.style.Theme_Launcher);
+        }
+        return new ContextWrapper(oemContext) {
+            private LayoutInflater mInflater;
+
+            @Override
+            public Context getBaseContext() {
+                return mThemedWindowContext;
+            }
+
+            @Override
+            public Object getSystemService(String name) {
+                if (LAYOUT_INFLATER_SERVICE.equals(name)) {
+                    if (mInflater == null) {
+                        LayoutInflater cleanInflater = mThemedWindowContext
+                                .getSystemService(LayoutInflater.class);
+                        mInflater = cleanInflater.cloneInContext(this);
+                    }
+                    return mInflater;
+                }
+                return super.getSystemService(name);
+            }
+        };
+    }
+
     /**
      * Returns the unscaled height of the widget in pixels.
      */
@@ -189,5 +237,15 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
      */
     public boolean hasCalculatedDimensions() {
         return mWidth > 0 && mHeight > 0;
+    }
+
+    private static Activity findActivity(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) {
+                return (Activity) context;
+            }
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return null;
     }
 }

@@ -20,6 +20,7 @@
     android:layout_width="match_parent"
     android:layout_height="@dimen/control_bar_additional_panel_size"
     android:background="@drawable/action_panel_background"
+    android:elevation="2dp"
     android:orientation="horizontal"
     android:baselineAligned="false"
     android:gravity="center"
