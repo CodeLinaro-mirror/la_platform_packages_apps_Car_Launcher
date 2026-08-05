@@ -34,6 +34,11 @@ public interface WidgetInteractionListener {
     void onRemoveWidgetClicked(String widgetConfigId);
 
     /**
+     * Called when the user starts resizing a widget or the Home Card.
+     */
+    void onResizeStart();
+
+    /**
      * Called when a widget is resized.
      *
      * @param widgetConfigId the configuration ID of the widget.

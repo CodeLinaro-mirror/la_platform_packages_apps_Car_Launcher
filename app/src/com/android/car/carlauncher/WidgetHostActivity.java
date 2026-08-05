@@ -50,6 +50,7 @@ import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
+import com.android.car.carlauncher.widgets.host.WidgetResizeItemTouchListener;
 import com.android.car.carlauncher.widgets.host.WidgetSnapHelper;
 import com.android.car.carlauncher.widgets.host.WidgetTouchHelperCallback;
 import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
@@ -127,6 +128,11 @@ public class WidgetHostActivity extends AppCompatActivity {
 
             ItemTouchHelper touchHelper = new ItemTouchHelper(callback);
             touchHelper.attachToRecyclerView(mRecyclerView);
+
+            // Add resize handle touch listener first to intercept handle touches
+            if (Flags.widgetResizing()) {
+                mRecyclerView.addOnItemTouchListener(new WidgetResizeItemTouchListener());
+            }
 
             // Add custom long-press detection that respects requestDisallowInterceptTouchEvent
             mRecyclerView.addOnItemTouchListener(

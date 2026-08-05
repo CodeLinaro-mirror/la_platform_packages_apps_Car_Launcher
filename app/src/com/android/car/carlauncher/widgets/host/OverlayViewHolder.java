@@ -38,12 +38,27 @@ public abstract class OverlayViewHolder extends RecyclerView.ViewHolder {
 
     private final View mOverlayCard;
     private final View mRemoveButton;
+    protected final View mLeftHandle;
+    protected final View mRightHandle;
+    protected final View mTopHandle;
+    protected final View mBottomHandle;
 
 
     public OverlayViewHolder(@NonNull View itemView) {
         super(itemView);
         mOverlayCard = itemView.findViewById(R.id.widget_overlay);
         mRemoveButton = itemView.findViewById(R.id.widget_remove_button);
+        if (mOverlayCard != null) {
+            mLeftHandle = mOverlayCard.findViewById(R.id.resize_handle_left);
+            mRightHandle = mOverlayCard.findViewById(R.id.resize_handle_right);
+            mTopHandle = mOverlayCard.findViewById(R.id.resize_handle_top);
+            mBottomHandle = mOverlayCard.findViewById(R.id.resize_handle_bottom);
+        } else {
+            mLeftHandle = null;
+            mRightHandle = null;
+            mTopHandle = null;
+            mBottomHandle = null;
+        }
     }
 
 

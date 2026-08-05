@@ -16,6 +16,8 @@
 
 package com.android.car.carlauncher.widgets.host;
 
+import android.content.Context;
+import android.content.res.Configuration;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,8 +25,10 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
+import com.android.car.carlauncher.widgets.WidgetSizingCalculator;
 
 
 /**
@@ -36,12 +40,14 @@ public class WidgetViewHolder extends OverlayViewHolder {
 
     private final ViewGroup mWidgetContainer;
     private final View mAddWidgetButton;
+    private final WidgetResizeHelper mResizeHelper;
     private View.OnLayoutChangeListener mLayoutChangeListener;
 
     public WidgetViewHolder(@NonNull View itemView) {
         super(itemView);
         mWidgetContainer = itemView.findViewById(R.id.widget_container);
         mAddWidgetButton = itemView.findViewById(R.id.widget_add_button);
+        mResizeHelper = new WidgetResizeHelper(itemView, mWidgetContainer);
     }
 
     /**
@@ -84,6 +90,14 @@ public class WidgetViewHolder extends OverlayViewHolder {
 
         bindOverlay(showOverlay, overlayListener, onRemove);
 
+        if (Flags.widgetResizing()) {
+            if (widgetView instanceof CarAppWidgetHostView hostView) {
+                setupResizeHandles(showOverlay, hostView, appWidget, interactionListener);
+            } else {
+                hideResizeHandles();
+            }
+        }
+
         if (mAddWidgetButton != null) {
             mAddWidgetButton.setOnClickListener(v -> {
                 overlayListener.onOverlayDismissed();
@@ -91,6 +105,16 @@ public class WidgetViewHolder extends OverlayViewHolder {
                     interactionListener.onAddWidgetClicked();
                 }
             });
+        }
+    }
+
+    /**
+     * Updates the size of the hosted widget view.
+     */
+    public void updateSize(@NonNull WidgetItem.AppWidgetItem appWidget) {
+        View widgetView = appWidget.widgetView();
+        if (widgetView instanceof CarAppWidgetHostView hostView) {
+            resizeWidget(hostView, appWidget.width(), appWidget.height());
         }
     }
 
@@ -191,5 +215,104 @@ public class WidgetViewHolder extends OverlayViewHolder {
             mWidgetContainer.setLayoutParams(lp);
         }
         return areDimensionsUpdated;
+    }
+
+    void updateOverlayState(
+            boolean showOverlay,
+            @NonNull WidgetItem.AppWidgetItem appWidget,
+            @Nullable WidgetInteractionListener interactionListener) {
+        setShowOverlay(showOverlay);
+        View widgetView = appWidget.widgetView();
+        if (Flags.widgetResizing()) {
+            if (widgetView instanceof CarAppWidgetHostView hostView) {
+                setupResizeHandles(showOverlay, hostView, appWidget, interactionListener);
+            } else {
+                hideResizeHandles();
+            }
+        }
+    }
+
+    private void setupResizeHandles(
+            boolean showOverlay,
+            @NonNull CarAppWidgetHostView hostView,
+            @NonNull WidgetItem.AppWidgetItem appWidget,
+            @Nullable WidgetInteractionListener interactionListener) {
+        if (!Flags.widgetResizing()) {
+            return;
+        }
+        android.appwidget.AppWidgetProviderInfo info = hostView.getAppWidgetInfo();
+        if (info == null) {
+            mResizeHelper.hideResizeHandles();
+            return;
+        }
+
+        Context context = itemView.getContext();
+        int orientation = context.getResources().getConfiguration().orientation;
+        boolean isLandscape = (orientation == Configuration.ORIENTATION_LANDSCAPE);
+
+        int minSize = WidgetSizingCalculator.getMinLimit(context, info, isLandscape);
+        int maxSize = WidgetSizingCalculator.getMaxLimit(context, info, isLandscape);
+
+        mResizeHelper.setupResizeHandles(
+                showOverlay,
+                isLandscape,
+                minSize,
+                maxSize,
+                createResizeListener(appWidget.widgetConfigId(), hostView, isLandscape,
+                        interactionListener)
+        );
+    }
+
+    private void hideResizeHandles() {
+        if (!Flags.widgetResizing()) {
+            return;
+        }
+        mResizeHelper.hideResizeHandles();
+    }
+
+    private void resizeWidget(CarAppWidgetHostView hostView, int customWidth, int customHeight) {
+        if (mWidgetContainer == null) {
+            return;
+        }
+        int containerWidth = mWidgetContainer.getWidth();
+        int containerHeight = mWidgetContainer.getHeight();
+        hostView.bind(containerWidth, containerHeight, customWidth, customHeight);
+        updateContainerDimensions(hostView);
+    }
+
+    private WidgetResizeTouchListener.OnResizeListener createResizeListener(
+            String configId,
+            CarAppWidgetHostView hostView,
+            boolean isWidth,
+            WidgetInteractionListener listener) {
+        return new WidgetResizeTouchListener.OnResizeListener() {
+            @Override
+            public void onResizeStart() {
+                if (listener != null) {
+                    listener.onResizeStart();
+                }
+            }
+
+            @Override
+            public void onResize(int newSize) {
+                if (isWidth) {
+                    resizeWidget(hostView, newSize, -1);
+                } else {
+                    resizeWidget(hostView, -1, newSize);
+                }
+            }
+
+            @Override
+            public void onResizeComplete(int finalSize) {
+                if (listener == null) {
+                    return;
+                }
+                if (isWidth) {
+                    listener.onWidgetResize(configId, finalSize, -1);
+                } else {
+                    listener.onWidgetResize(configId, -1, finalSize);
+                }
+            }
+        };
     }
 }
