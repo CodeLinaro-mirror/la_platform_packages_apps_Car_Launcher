@@ -32,6 +32,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.WidgetHostActivity;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
@@ -76,7 +77,6 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      * Can contain either real CarAppWidgetHostView or PendingWidgetView placeholders.
      */
     private final Map<String, WidgetItem> mActiveWidgets = new HashMap<>();
-    private final WidgetItem mHomeCardItem = new WidgetItem.HomeCardItem();
     private final WidgetItem mAddWidgetButtonItem = new WidgetItem.AddWidgetButtonItem();
 
     private final BaseWidgetManager.Callback mBindCallback = new BaseWidgetManager.Callback() {
@@ -167,7 +167,27 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     public void syncWidgets(List<WidgetConfiguration> newConfigs) {
         removeObsoleteWidgets(newConfigs);
         processAndAllocateNewWidgets(newConfigs);
+        if (Flags.widgetResizing()) {
+            updateWidgetSizesInCache(newConfigs);
+        }
         publishOrderedItems(newConfigs);
+    }
+
+    private void updateWidgetSizesInCache(List<WidgetConfiguration> newConfigs) {
+        for (WidgetConfiguration config : newConfigs) {
+            WidgetItem item = mActiveWidgets.get(config.id());
+            if (item instanceof WidgetItem.AppWidgetItem appWidget) {
+                if (appWidget.width() != config.width() || appWidget.height() != config.height()) {
+                    mActiveWidgets.put(config.id(), new WidgetItem.AppWidgetItem(
+                            appWidget.widgetConfigId(),
+                            appWidget.appWidgetId(),
+                            appWidget.widgetView(),
+                            appWidget.showOverlay(),
+                            config.width(),
+                            config.height()));
+                }
+            }
+        }
     }
 
     /**
@@ -297,9 +317,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
             Log.w(TAG, "inflateAndRenderHostView: mAppWidgetHost.createView returned null!");
             return;
         }
-        mActiveWidgets.put(widgetConfigId,
-                new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, hostView));
-        publishOrderedItems(mWidgetRepository.getWidgets());
+        cacheAndPublishWidgetItem(widgetConfigId, appWidgetId, hostView);
     }
 
     /**
@@ -310,8 +328,17 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         PendingWidgetView placeholder = new PendingWidgetView(mContext, appWidgetId, widgetConfigId,
                 info, state);
         placeholder.setOnClickListener(v -> handlePlaceholderClick(placeholder));
-        mActiveWidgets.put(widgetConfigId,
-                new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, placeholder));
+        cacheAndPublishWidgetItem(widgetConfigId, appWidgetId, placeholder);
+    }
+
+    private void cacheAndPublishWidgetItem(
+            String widgetConfigId, int appWidgetId, View view) {
+        WidgetConfiguration config = mWidgetRepository.getWidgetConfig(widgetConfigId);
+        int width = config != null ? config.width() : -1;
+        int height = config != null ? config.height() : -1;
+        mActiveWidgets.put(
+                widgetConfigId,
+                new WidgetItem.AppWidgetItem(widgetConfigId, appWidgetId, view, width, height));
         publishOrderedItems(mWidgetRepository.getWidgets());
     }
 
@@ -349,7 +376,9 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         int clampedIndex = Math.max(0, Math.min(homeCardIndex, appWidgetItems.size()));
 
         List<WidgetItem> combinedList = new ArrayList<>(appWidgetItems);
-        combinedList.add(clampedIndex, mHomeCardItem);
+        int hcWidth = mWidgetRepository.getHomeCardWidth();
+        int hcHeight = mWidgetRepository.getHomeCardHeight();
+        combinedList.add(clampedIndex, new WidgetItem.HomeCardItem(false, hcWidth, hcHeight));
         combinedList.add(mAddWidgetButtonItem);
 
         if (DEBUG) {
@@ -408,6 +437,16 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     @Override
     public void onRemoveWidgetClicked(String widgetConfigId) {
         removeWidgetAndAdjustHomeCardIndex(widgetConfigId);
+    }
+
+    @Override
+    public void onWidgetResize(String widgetConfigId, int width, int height) {
+        mWidgetRepository.updateWidgetSize(widgetConfigId, width, height);
+    }
+
+    @Override
+    public void onHomeCardResize(int width, int height) {
+        mWidgetRepository.setHomeCardSize(width, height);
     }
 
     @Override

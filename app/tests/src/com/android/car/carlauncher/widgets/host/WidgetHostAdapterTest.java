@@ -249,9 +249,9 @@ public final class WidgetHostAdapterTest {
     @Test
     public void testActivateOverlay_dismissesPreviousOverlay() {
         WidgetItem widget1 = new WidgetItem.AppWidgetItem(
-                "config_1", 12, new View(mContext), true); // Active
+                "config_1", 12, new View(mContext), true, -1, -1); // Active
         WidgetItem widget2 = new WidgetItem.AppWidgetItem(
-                "config_2", 34, new View(mContext), false); // Inactive
+                "config_2", 34, new View(mContext), false, -1, -1); // Inactive
         mAdapter.setItems(Arrays.asList(widget1, widget2));
 
         // Activate overlay on widget2 (position 1)
@@ -273,7 +273,8 @@ public final class WidgetHostAdapterTest {
     public void testSetItems_toggleOverlay_producesToggleOverlayPayload() {
         // Arrange
         View widgetView = new View(mContext);
-        WidgetItem widget1 = new WidgetItem.AppWidgetItem("config_1", 12, widgetView, false);
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, false, -1, -1);
         mAdapter.setItems(Collections.singletonList(widget1));
 
         // Register observer to capture payloads
@@ -283,7 +284,7 @@ public final class WidgetHostAdapterTest {
 
         // Act: Update the item to toggle showOverlay to true
         WidgetItem widget1WithOverlay =
-                new WidgetItem.AppWidgetItem("config_1", 12, widgetView, true);
+                new WidgetItem.AppWidgetItem("config_1", 12, widgetView, true, -1, -1);
         mAdapter.setItems(Collections.singletonList(widget1WithOverlay));
 
         // Assert: Verify onItemRangeChanged was called with PAYLOAD_TOGGLE_OVERLAY
@@ -295,12 +296,12 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testSetItems_preservesHomeCardOverlayState() {
-        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // Active overlay
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true, -1, -1); // Active overlay
         WidgetItem widget = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
         mAdapter.setItems(Arrays.asList(homeCard, widget));
 
         // New list from controller (without overlay state)
-        WidgetItem newHomeCard = new WidgetItem.HomeCardItem(false);
+        WidgetItem newHomeCard = new WidgetItem.HomeCardItem(false, -1, -1);
         WidgetItem newWidget = new WidgetItem.AppWidgetItem("config_1", 12, new View(mContext));
         List<WidgetItem> newList = Arrays.asList(newHomeCard, newWidget);
 
@@ -317,7 +318,7 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testOnBindViewHolder_bindsHomeCardViewHolder_listeners() {
-        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // showOverlay = true
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true, -1, -1); // showOverlay = true
         mAdapter.setItems(Collections.singletonList(homeCard));
 
         View itemView = LayoutInflater.from(mContext)
@@ -333,7 +334,7 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testHomeCardOverlayClick_dismissesOverlay() {
-        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // Active overlay
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true, -1, -1); // Active overlay
         mAdapter.setItems(Collections.singletonList(homeCard));
 
         View itemView = LayoutInflater.from(mContext)
@@ -358,7 +359,7 @@ public final class WidgetHostAdapterTest {
 
     @Test
     public void testHomeCardOverlay_hasCorrectSizeAfterLayout() {
-        WidgetItem homeCard = new WidgetItem.HomeCardItem(true); // showOverlay = true
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(true, -1, -1); // showOverlay = true
         mAdapter.setItems(Collections.singletonList(homeCard));
 
         View itemView = LayoutInflater.from(mContext)

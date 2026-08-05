@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -55,6 +56,8 @@ public class WidgetRepository {
     private static final String PREF_FILE_NAME = "widget_repository_prefs";
     private static final String KEY_WIDGETS = "persisted_widgets";
     private static final String KEY_HOME_CARD_INDEX = "home_card_index";
+    private static final String KEY_HOME_CARD_WIDTH = "home_card_width";
+    private static final String KEY_HOME_CARD_HEIGHT = "home_card_height";
     private static final String WIDGET_DELIMITER = "\n";
     private static final String FIELD_DELIMITER = ";";
     private static final long DEBOUNCE_SAVE_DELAY_MS = 300;
@@ -69,7 +72,10 @@ public class WidgetRepository {
             Executors.newSingleThreadScheduledExecutor();
     private ScheduledFuture<?> mPendingSaveFuture;
     private ScheduledFuture<?> mPendingHomeCardSaveFuture;
+    private ScheduledFuture<?> mPendingHomeCardSizeSaveFuture;
     private int mHomeCardIndex;
+    private int mHomeCardWidth;
+    private int mHomeCardHeight;
 
     private WidgetRepository(@NonNull Context context) {
         mContext = context.getApplicationContext();
@@ -77,6 +83,8 @@ public class WidgetRepository {
         mPrefs = deContext.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE);
         loadWidgetsFromStorage();
         mHomeCardIndex = mPrefs.getInt(KEY_HOME_CARD_INDEX, DEFAULT_HOME_CARD_INDEX);
+        mHomeCardWidth = mPrefs.getInt(KEY_HOME_CARD_WIDTH, -1);
+        mHomeCardHeight = mPrefs.getInt(KEY_HOME_CARD_HEIGHT, -1);
     }
 
     /**
@@ -94,6 +102,12 @@ public class WidgetRepository {
      */
     @NonNull
     public synchronized List<WidgetConfiguration> getWidgets() {
+        if (!Flags.widgetResizing()) {
+            return mWidgetIdToConfigMap.values().stream()
+                    .map(config -> new WidgetConfiguration(
+                            config.id(), config.provider(), config.appWidgetId(), -1, -1))
+                    .collect(Collectors.toList());
+        }
         return new ArrayList<>(mWidgetIdToConfigMap.values());
     }
 
@@ -103,6 +117,18 @@ public class WidgetRepository {
     @NonNull
     public LiveData<List<WidgetConfiguration>> getWidgetsLiveData() {
         return mWidgets;
+    }
+
+    /**
+     * Gets the widget configuration for a given configuration ID.
+     */
+    public synchronized WidgetConfiguration getWidgetConfig(@NonNull String configId) {
+        WidgetConfiguration config = mWidgetIdToConfigMap.get(configId);
+        if (config != null && !Flags.widgetResizing()) {
+            return new WidgetConfiguration(
+                    config.id(), config.provider(), config.appWidgetId(), -1, -1);
+        }
+        return config;
     }
 
     /**
@@ -124,12 +150,47 @@ public class WidgetRepository {
     }
 
     /**
+     * Gets the persisted width of the Home Card.
+     */
+    public synchronized int getHomeCardWidth() {
+        if (!Flags.widgetResizing()) {
+            return -1;
+        }
+        return mHomeCardWidth;
+    }
+
+    /**
+     * Gets the persisted height of the Home Card.
+     */
+    public synchronized int getHomeCardHeight() {
+        if (!Flags.widgetResizing()) {
+            return -1;
+        }
+        return mHomeCardHeight;
+    }
+
+    /**
+     * Updates and persists the size of the Home Card.
+     */
+    public synchronized void setHomeCardSize(int width, int height) {
+        if (!Flags.widgetResizing()) {
+            return;
+        }
+        if (mHomeCardWidth == width && mHomeCardHeight == height) {
+            return;
+        }
+        mHomeCardWidth = width;
+        mHomeCardHeight = height;
+        scheduleSaveHomeCardSize();
+    }
+
+    /**
      * Adds a newly pinned widget configuration.
      */
     public synchronized void addPinnedWidget(@NonNull ComponentName provider, int appWidgetId) {
         String id = UUID.randomUUID().toString();
         mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
-                id, provider, appWidgetId));
+                id, provider, appWidgetId, -1, -1));
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
         cancelPendingSaveAndSaveToStorage();
     }
@@ -157,7 +218,7 @@ public class WidgetRepository {
     public synchronized void addWidget(@NonNull ComponentName provider, int appWidgetId) {
         String id = UUID.randomUUID().toString();
         mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
-                id, provider, appWidgetId));
+                id, provider, appWidgetId, -1, -1));
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
         cancelPendingSaveAndSaveToStorage();
     }
@@ -167,12 +228,33 @@ public class WidgetRepository {
      */
     public synchronized void updateWidgetId(@NonNull String configId, int appWidgetId) {
         WidgetConfiguration config = mWidgetIdToConfigMap.get(configId);
-        if (config != null) {
-            mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(
-                    config.id(), config.provider(), appWidgetId));
-            setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
-            cancelPendingSaveAndSaveToStorage();
+        if (config == null) {
+            return;
         }
+        mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(
+                config.id(), config.provider(), appWidgetId, config.width(), config.height()));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        cancelPendingSaveAndSaveToStorage();
+    }
+
+    /**
+     * Updates and persists the size of a widget configuration.
+     */
+    public synchronized void updateWidgetSize(@NonNull String configId, int width, int height) {
+        if (!Flags.widgetResizing()) {
+            return;
+        }
+        WidgetConfiguration config = mWidgetIdToConfigMap.get(configId);
+        if (config == null) {
+            return;
+        }
+        if (config.width() == width && config.height() == height) {
+            return;
+        }
+        mWidgetIdToConfigMap.put(configId, new WidgetConfiguration(
+                config.id(), config.provider(), config.appWidgetId(), width, height));
+        setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
+        scheduleSave();
     }
 
     /**
@@ -209,9 +291,7 @@ public class WidgetRepository {
         }
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
 
-        cancelPendingSave();
-        mPendingSaveFuture = mSaveExecutor.schedule(
-                this::saveWidgetsToStorage, DEBOUNCE_SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
+        scheduleSave();
     }
 
 
@@ -224,7 +304,7 @@ public class WidgetRepository {
             if (componentName != null) {
                 String id = UUID.randomUUID().toString();
                 mWidgetIdToConfigMap.put(id, new WidgetConfiguration(
-                        id, componentName, AppWidgetManager.INVALID_APPWIDGET_ID));
+                        id, componentName, AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1));
             }
         }
         setWidgetsValue(new ArrayList<>(mWidgetIdToConfigMap.values()));
@@ -260,12 +340,14 @@ public class WidgetRepository {
 
     private String serialize(WidgetConfiguration config) {
         return config.id() + FIELD_DELIMITER + config.provider().flattenToString()
-                + FIELD_DELIMITER + config.appWidgetId();
+                + FIELD_DELIMITER + config.appWidgetId()
+                + FIELD_DELIMITER + config.width()
+                + FIELD_DELIMITER + config.height();
     }
 
     private WidgetConfiguration deserialize(String serialized) {
         String[] parts = serialized.split(FIELD_DELIMITER);
-        if (parts.length != 3) {
+        if (parts.length < 3) {
             return null;
         }
         ComponentName provider = ComponentName.unflattenFromString(parts[1]);
@@ -273,10 +355,23 @@ public class WidgetRepository {
             return null;
         }
         try {
-            return new WidgetConfiguration(parts[0], provider, Integer.parseInt(parts[2]));
+            int appWidgetId = Integer.parseInt(parts[2]);
+            int width = -1;
+            int height = -1;
+            if (parts.length >= 5) {
+                width = Integer.parseInt(parts[3]);
+                height = Integer.parseInt(parts[4]);
+            }
+            return new WidgetConfiguration(parts[0], provider, appWidgetId, width, height);
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private synchronized void scheduleSave() {
+        cancelPendingSave();
+        mPendingSaveFuture = mSaveExecutor.schedule(
+                this::saveWidgetsToStorage, DEBOUNCE_SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
     }
 
     private synchronized void cancelPendingSave() {
@@ -305,17 +400,40 @@ public class WidgetRepository {
         mPrefs.edit().putInt(KEY_HOME_CARD_INDEX, mHomeCardIndex).apply();
     }
 
+    private synchronized void scheduleSaveHomeCardSize() {
+        cancelPendingHomeCardSizeSave();
+        mPendingHomeCardSizeSaveFuture = mSaveExecutor.schedule(
+                this::saveHomeCardSizeToStorage, DEBOUNCE_SAVE_DELAY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private synchronized void cancelPendingHomeCardSizeSave() {
+        if (mPendingHomeCardSizeSaveFuture == null || mPendingHomeCardSizeSaveFuture.isDone()) {
+            return;
+        }
+        mPendingHomeCardSizeSaveFuture.cancel(/* mayInterruptIfRunning= */ false);
+        mPendingHomeCardSizeSaveFuture = null;
+    }
+
+    private synchronized void saveHomeCardSizeToStorage() {
+        mPrefs.edit()
+                .putInt(KEY_HOME_CARD_WIDTH, mHomeCardWidth)
+                .putInt(KEY_HOME_CARD_HEIGHT, mHomeCardHeight)
+                .apply();
+    }
+
     /**
      * Resets the singleton instance. Used for testing.
      */
     @VisibleForTesting
     public static synchronized void resetInstance() {
-        if (sInstance != null) {
-            sInstance.cancelPendingSave();
-            sInstance.cancelPendingHomeCardSave();
-            sInstance.mSaveExecutor.shutdownNow();
-            sInstance = null;
+        if (sInstance == null) {
+            return;
         }
+        sInstance.cancelPendingSave();
+        sInstance.cancelPendingHomeCardSave();
+        sInstance.cancelPendingHomeCardSizeSave();
+        sInstance.mSaveExecutor.shutdownNow();
+        sInstance = null;
     }
 
     private void setWidgetsValue(@NonNull List<WidgetConfiguration> value) {

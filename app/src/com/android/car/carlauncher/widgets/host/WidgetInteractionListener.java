@@ -33,5 +33,20 @@ public interface WidgetInteractionListener {
      */
     void onRemoveWidgetClicked(String widgetConfigId);
 
+    /**
+     * Called when a widget is resized.
+     *
+     * @param widgetConfigId the configuration ID of the widget.
+     * @param width the new width of the widget in pixels.
+     * @param height the new height of the widget in pixels.
+     */
+    void onWidgetResize(String widgetConfigId, int width, int height);
 
+    /**
+     * Called when the Home Card is resized.
+     *
+     * @param width the new width of the Home Card in pixels.
+     * @param height the new height of the Home Card in pixels.
+     */
+    void onHomeCardResize(int width, int height);
 }

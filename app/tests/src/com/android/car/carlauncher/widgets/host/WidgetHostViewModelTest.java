@@ -56,7 +56,7 @@ public class WidgetHostViewModelTest {
     public final InstantTaskExecutorRule mInstantTaskExecutorRule = new InstantTaskExecutorRule();
 
     private static final List<WidgetConfiguration> FAKE_WIDGETS = List.of(
-            new WidgetConfiguration("1", new ComponentName("pkg", "cls1"), 101)
+            new WidgetConfiguration("1", new ComponentName("pkg", "cls1"), 101, -1, -1)
     );
 
     private Application mApplication;

@@ -30,12 +30,16 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.Observer;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 
 import org.junit.Before;
@@ -57,6 +61,8 @@ public class WidgetRepositoryTest {
 
     @Rule
     public InstantTaskExecutorRule mInstantTaskExecutorRule = new InstantTaskExecutorRule();
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private Context mMockedContext;
     private Resources mMockedResources;
@@ -64,6 +70,8 @@ public class WidgetRepositoryTest {
     private SharedPreferences.Editor mMockedEditor;
     private String mPersistedWidgets;
     private Integer mPersistedHomeCardIndex;
+    private Integer mPersistedHomeCardWidth;
+    private Integer mPersistedHomeCardHeight;
     private CountDownLatch mSaveLatch;
     private WidgetRepository mRepository;
 
@@ -112,6 +120,35 @@ public class WidgetRepositoryTest {
                     return mMockedEditor;
                 });
 
+        mPersistedHomeCardWidth = null;
+        mPersistedHomeCardHeight = null;
+
+        when(mMockedPrefs.getInt(eq("home_card_width"), anyInt())).thenAnswer(
+                invocation -> mPersistedHomeCardWidth != null
+                        ? mPersistedHomeCardWidth : invocation.getArgument(1));
+
+        when(mMockedEditor.putInt(eq("home_card_width"), anyInt())).thenAnswer(
+                invocation -> {
+                    mPersistedHomeCardWidth = invocation.getArgument(1);
+                    if (mSaveLatch != null) {
+                        mSaveLatch.countDown();
+                    }
+                    return mMockedEditor;
+                });
+
+        when(mMockedPrefs.getInt(eq("home_card_height"), anyInt())).thenAnswer(
+                invocation -> mPersistedHomeCardHeight != null
+                        ? mPersistedHomeCardHeight : invocation.getArgument(1));
+
+        when(mMockedEditor.putInt(eq("home_card_height"), anyInt())).thenAnswer(
+                invocation -> {
+                    mPersistedHomeCardHeight = invocation.getArgument(1);
+                    if (mSaveLatch != null) {
+                        mSaveLatch.countDown();
+                    }
+                    return mMockedEditor;
+                });
+
         when(mMockedResources.getStringArray(R.array.config_initialAppWidgets))
                 .thenReturn(FAKE_INITIAL_WIDGET_LIST);
 
@@ -149,6 +186,31 @@ public class WidgetRepositoryTest {
         assertThat(updatedConfig.appWidgetId()).isEqualTo(newWidgetId);
         assertThat(updatedConfig.provider()).isEqualTo(target.provider());
     }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testUpdateWidgetId_preservesDimensions() {
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
+        WidgetConfiguration target = initial.get(0);
+        String configId = target.id();
+        int width = 300;
+        int height = 250;
+
+        // Set dimensions first
+        mRepository.updateWidgetSize(configId, width, height);
+
+        int newWidgetId = 999;
+        mRepository.updateWidgetId(configId, newWidgetId);
+
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
+        WidgetConfiguration updatedConfig = findConfig(updated, configId);
+
+        assertThat(updatedConfig).isNotNull();
+        assertThat(updatedConfig.appWidgetId()).isEqualTo(newWidgetId);
+        assertThat(updatedConfig.width()).isEqualTo(width);
+        assertThat(updatedConfig.height()).isEqualTo(height);
+    }
+
 
     @Test
     public void testRemoveWidget_configExists_configRemoved() {
@@ -288,6 +350,27 @@ public class WidgetRepositoryTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void recreatingRepository_restoresLegacyPersistedWidgets_withDefaultSizes() {
+        mPersistedWidgets = "config_legacy;com.android.car.carlauncher/.FakeWidget1;123";
+
+        WidgetRepository.resetInstance();
+        WidgetRepository newRepository = WidgetRepository.getInstance(mMockedContext);
+
+        List<WidgetConfiguration> widgets = newRepository.getWidgets();
+        assertThat(widgets).hasSize(1);
+
+        WidgetConfiguration config = widgets.get(0);
+        assertThat(config.id()).isEqualTo("config_legacy");
+        assertThat(config.provider()).isEqualTo(
+                ComponentName.unflattenFromString("com.android.car.carlauncher/.FakeWidget1"));
+        assertThat(config.appWidgetId()).isEqualTo(123);
+        assertThat(config.width()).isEqualTo(-1);
+        assertThat(config.height()).isEqualTo(-1);
+    }
+
+
+    @Test
     public void testReorderWidgets_updatesOrderAndEmitsLiveData() {
         List<WidgetConfiguration> initial = mRepository.getWidgets();
         assertThat(initial).hasSize(2);
@@ -383,6 +466,135 @@ public class WidgetRepositoryTest {
 
         // Only the last value should be saved
         assertThat(mPersistedHomeCardIndex).isEqualTo(3);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testUpdateWidgetSize_updatesInMemoryAndPersists() throws InterruptedException {
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
+        WidgetConfiguration target = initial.get(0);
+        String configId = target.id();
+        int newWidth = 300;
+        int newHeight = 250;
+
+        mSaveLatch = new CountDownLatch(1);
+        mRepository.updateWidgetSize(configId, newWidth, newHeight);
+        assertThat(mSaveLatch.await(500, TimeUnit.MILLISECONDS)).isTrue();
+
+        List<WidgetConfiguration> updated = mRepository.getWidgets();
+
+        WidgetConfiguration updatedConfig = findConfig(updated, configId);
+        assertThat(updatedConfig).isNotNull();
+        assertThat(updatedConfig.width()).isEqualTo(newWidth);
+        assertThat(updatedConfig.height()).isEqualTo(newHeight);
+        assertThat(updatedConfig.provider()).isEqualTo(target.provider());
+        assertThat(updatedConfig.appWidgetId()).isEqualTo(target.appWidgetId());
+        assertThat(mPersistedWidgets).contains(newWidth + ";" + newHeight);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void recreatingRepository_restoresPersistedSizes() throws InterruptedException {
+        ComponentName newProvider = new ComponentName("com.pkg.new", "com.pkg.new.Provider");
+        mRepository.addWidget(newProvider, 100);
+        List<WidgetConfiguration> configs = mRepository.getWidgets();
+        WidgetConfiguration added = configs.get(configs.size() - 1);
+        String configId = added.id();
+
+        mSaveLatch = new CountDownLatch(1);
+        mRepository.updateWidgetSize(configId, 300, 250);
+
+        // Wait for debounce delay
+        assertThat(mSaveLatch.await(500, TimeUnit.MILLISECONDS)).isTrue();
+
+        assertThat(mPersistedWidgets).isNotNull();
+        assertThat(mPersistedWidgets).contains("300;250");
+
+        WidgetRepository.resetInstance();
+        WidgetRepository newRepository = WidgetRepository.getInstance(mMockedContext);
+
+        List<WidgetConfiguration> restoredConfigs = newRepository.getWidgets();
+        WidgetConfiguration restored = findConfig(restoredConfigs, configId);
+        assertThat(restored).isNotNull();
+        assertThat(restored.width()).isEqualTo(300);
+        assertThat(restored.height()).isEqualTo(250);
+    }
+
+    @Test
+    public void testGetHomeCardSize_defaultMinusOne() {
+        assertThat(mRepository.getHomeCardWidth()).isEqualTo(-1);
+        assertThat(mRepository.getHomeCardHeight()).isEqualTo(-1);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSetHomeCardSize_updatesInMemoryImmediately() {
+        mRepository.setHomeCardSize(400, 300);
+        assertThat(mRepository.getHomeCardWidth()).isEqualTo(400);
+        assertThat(mRepository.getHomeCardHeight()).isEqualTo(300);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSetHomeCardSize_debouncesSaveToStorage() throws InterruptedException {
+        mSaveLatch = new CountDownLatch(2);
+        mRepository.setHomeCardSize(400, 300);
+
+        assertThat(mPersistedHomeCardWidth).isNull();
+        assertThat(mPersistedHomeCardHeight).isNull();
+
+        // Wait for debounce delay
+        assertThat(mSaveLatch.await(500, TimeUnit.MILLISECONDS)).isTrue();
+
+        assertThat(mPersistedHomeCardWidth).isEqualTo(400);
+        assertThat(mPersistedHomeCardHeight).isEqualTo(300);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void recreatingRepository_restoresHomeCardSize() throws InterruptedException {
+        mSaveLatch = new CountDownLatch(2);
+        mRepository.setHomeCardSize(400, 300);
+        assertThat(mSaveLatch.await(500, TimeUnit.MILLISECONDS)).isTrue();
+
+        WidgetRepository.resetInstance();
+        WidgetRepository newRepository = WidgetRepository.getInstance(mMockedContext);
+
+        assertThat(newRepository.getHomeCardWidth()).isEqualTo(400);
+        assertThat(newRepository.getHomeCardHeight()).isEqualTo(300);
+    }
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testGetWidgets_flagDisabled_returnsMinusOneSizes() {
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
+        String configId = initial.get(0).id();
+        mRepository.updateWidgetSize(configId, 2, 3);
+
+        List<WidgetConfiguration> widgets = mRepository.getWidgets();
+        WidgetConfiguration target = findConfig(widgets, configId);
+        assertThat(target).isNotNull();
+        assertThat(target.width()).isEqualTo(-1);
+        assertThat(target.height()).isEqualTo(-1);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testGetHomeCardSize_flagDisabled_returnsMinusOne() {
+        mRepository.setHomeCardSize(400, 300);
+
+        assertThat(mRepository.getHomeCardWidth()).isEqualTo(-1);
+        assertThat(mRepository.getHomeCardHeight()).isEqualTo(-1);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testUpdateWidgetSize_flagDisabled_doesNotPersist() {
+        List<WidgetConfiguration> initial = mRepository.getWidgets();
+        String configId = initial.get(0).id();
+
+        mRepository.updateWidgetSize(configId, 2, 3);
+
+        assertThat(mPersistedWidgets).doesNotContain(";2;3");
     }
 
     private WidgetConfiguration findConfig(List<WidgetConfiguration> list, String id) {
