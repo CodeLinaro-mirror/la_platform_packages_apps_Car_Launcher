@@ -75,11 +75,15 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
      *
      * @param containerWidth  The measured width of the container, or <= 0 for default.
      * @param containerHeight The measured height of the container, or <= 0 for default.
+     * @param customWidth     The custom width requested by the user, or <= 0 for default.
+     * @param customHeight    The custom height requested by the user, or <= 0 for default.
      */
-    public void bind(int containerWidth, int containerHeight) {
+    public void bind(int containerWidth, int containerHeight, int customWidth, int customHeight) {
         if (DEBUG) {
             Log.d(TAG, "bind: containerWidth=" + containerWidth
-                    + ", containerHeight=" + containerHeight);
+                    + ", containerHeight=" + containerHeight
+                    + ", customWidth=" + customWidth
+                    + ", customHeight=" + customHeight);
         }
         AppWidgetProviderInfo info = getAppWidgetInfo();
         if (info == null) {
@@ -93,7 +97,16 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
 
         WidgetSizingCalculator.WidgetDimensions dims =
                 WidgetSizingCalculator.calculateHostDimensions(getContext(), info,
-                        containerWidth, containerHeight);
+                        containerWidth, containerHeight, customWidth, customHeight);
+
+        if (mWidth == dims.width && mHeight == dims.height
+                && mScaledWidth == dims.scaledWidth && mScaledHeight == dims.scaledHeight) {
+            if (DEBUG) {
+                Log.d(TAG, "bind: dimensions unchanged (" + mWidth + "x" + mHeight + "), skipping");
+            }
+            return;
+        }
+
         mWidth = dims.width;
         mHeight = dims.height;
         mScaledWidth = dims.scaledWidth;
@@ -244,12 +257,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
         return mWidth;
     }
 
-    /**
-     * Returns whether this host view has already been bound with computed dimensions.
-     */
-    public boolean hasCalculatedDimensions() {
-        return mWidth > 0 && mHeight > 0;
-    }
+
 
     private static Activity findActivity(Context context) {
         while (context instanceof ContextWrapper) {

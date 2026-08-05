@@ -138,6 +138,14 @@
     <dimen name="default_widget_height">400dp</dimen>
     <dimen name="max_widget_width">500dp</dimen>
     <dimen name="max_widget_height">500dp</dimen>
+    <dimen name="widget_resize_min_width">380dp</dimen>
+    <dimen name="widget_resize_max_width">800dp</dimen>
+    <dimen name="widget_resize_min_height">280dp</dimen>
+    <dimen name="widget_resize_max_height">800dp</dimen>
+    <dimen name="widget_resize_handle_length">100dp</dimen>
+    <dimen name="widget_resize_handle_thickness">48dp</dimen>
+    <dimen name="widget_resize_handle_margin">-24dp</dimen>
+    <dimen name="widget_resize_handle_icon_size">48dp</dimen>
     <dimen name="widget_divider_size">@dimen/main_screen_widget_margin</dimen>
     <item name="widget_scale_factor" type="dimen" format="float">1.5</item>
     <!-- The fraction of the target widget's dimensions that the dragged widget's shadow

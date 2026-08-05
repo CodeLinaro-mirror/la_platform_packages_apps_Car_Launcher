@@ -76,7 +76,7 @@ public class WidgetViewHolder extends OverlayViewHolder {
         }
 
         if (widgetView instanceof CarAppWidgetHostView hostView) {
-            setupHostView(hostView);
+            setupHostView(hostView, appWidget);
         }
 
         View.OnClickListener onRemove = interactionListener == null ? null
@@ -108,23 +108,15 @@ public class WidgetViewHolder extends OverlayViewHolder {
         }
     }
 
-    private void setupHostView(CarAppWidgetHostView hostView) {
+    private void setupHostView(CarAppWidgetHostView hostView, WidgetItem.AppWidgetItem appWidget) {
         clearLayoutChangeListener();
-
-        if (hostView.hasCalculatedDimensions()) {
-            if (DEBUG) {
-                Log.d(TAG, "setupHostView: hostView already bound: "
-                        + hostView.getWidgetWidth() + "x" + hostView.getWidgetHeight());
-            }
-            updateContainerDimensions(hostView);
-            return;
-        }
 
         if (mWidgetContainer == null) {
             if (DEBUG) {
                 Log.w(TAG, "setupHostView: mWidgetContainer is null");
             }
-            hostView.bind(/* containerWidth= */ 0, /* containerHeight= */ 0);
+            hostView.bind(/* containerWidth= */ 0, /* containerHeight= */ 0,
+                    appWidget.width(), appWidget.height());
             updateContainerDimensions(hostView);
             return;
         }
@@ -134,7 +126,8 @@ public class WidgetViewHolder extends OverlayViewHolder {
                 Log.d(TAG, "setupHostView: container laid out, binding with: "
                         + mWidgetContainer.getWidth() + "x" + mWidgetContainer.getHeight());
             }
-            hostView.bind(mWidgetContainer.getWidth(), mWidgetContainer.getHeight());
+            hostView.bind(mWidgetContainer.getWidth(), mWidgetContainer.getHeight(),
+                    appWidget.width(), appWidget.height());
             updateContainerDimensions(hostView);
             return;
         }
@@ -151,7 +144,7 @@ public class WidgetViewHolder extends OverlayViewHolder {
                     Log.d(TAG, "setupHostView: onLayoutChange, binding with: "
                             + measuredWidth + "x" + measuredHeight);
                 }
-                hostView.bind(measuredWidth, measuredHeight);
+                hostView.bind(measuredWidth, measuredHeight, appWidget.width(), appWidget.height());
                 boolean updated = updateContainerDimensions(hostView);
                 if (updated) {
                     if (DEBUG) {
