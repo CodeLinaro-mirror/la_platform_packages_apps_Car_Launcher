@@ -19,10 +19,8 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"מרכז האפליקציות ברכב"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
-    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
-    <skip />
-    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
-    <skip />
+    <string name="flexible_control_bar_default_song_title" msgid="8418213456162382595">"מוכן להפעלה"</string>
+    <string name="flexible_control_bar_default_song_subtitle" msgid="4224524831042946699">"השמעת מוזיקה או פודקאסטים"</string>
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"יש ללחוץ על הכרטיס למידע נוסף"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"יש ללחוץ על הכרטיס כדי להפעיל"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -44,8 +42,7 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"עוד אי אפשר להשתמש במפות Google. לא אישרת את התנאים וההגבלות"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"עוד אי אפשר להשתמש במפות Google. אפשר לבדוק את הפרטים אחרי הנסיעה."</string>
     <string name="widget_picker_title" msgid="449760790234863837">"ווידג\'טים"</string>
-    <!-- no translation found for create_widget (521424301255186323) -->
-    <skip />
+    <string name="create_widget" msgid="521424301255186323">"יצירה"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"תצוגה מקדימה של הווידג\'ט"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"סמל הסינון"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"סביבת בדיקות לשורת כפתורים רספונסיבית"</string>
@@ -58,24 +55,14 @@
     <string name="tap_to_configure_widget" msgid="7732960293631557803">"כדי להגדיר את הווידג\'ט, צריך ללחוץ כאן"</string>
     <string name="widget_placeholder_title" msgid="7030843795824473042">"צריך להגדיר את הווידג\'ט"</string>
     <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"סמל \"צריך להגדיר את הווידג\'ט\""</string>
-    <!-- no translation found for add_widget_text (6861805428911461060) -->
-    <skip />
-    <!-- no translation found for remove_widget (7886903849106228471) -->
-    <skip />
-    <!-- no translation found for dismiss_overlay (2473522464175509842) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_text (7372355677721662170) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_add (750634224951152936) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_cancel (7415777682495171860) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_hang_up_description (2862076586341802125) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_mute_description (4812690125599987437) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_dialpad_description (6554188486999918028) -->
-    <skip />
+    <string name="add_widget_text" msgid="6861805428911461060">"הוספת ווידג\'ט"</string>
+    <string name="remove_widget" msgid="7886903849106228471">"הסרת הווידג\'ט"</string>
+    <string name="dismiss_overlay" msgid="2473522464175509842">"סגירת שכבת-העל"</string>
+    <string name="widget_pinning_dialog_title" msgid="7256971582375604707">"להצמיד את הווידג\'ט למסך הבית?"</string>
+    <string name="widget_pinning_dialog_text" msgid="7372355677721662170">"להוסיף את %1$s (מתוך %2$s) למסך הבית?"</string>
+    <string name="widget_pinning_dialog_add" msgid="750634224951152936">"הוספה"</string>
+    <string name="widget_pinning_dialog_cancel" msgid="7415777682495171860">"ביטול"</string>
+    <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"סיום השיחה"</string>
+    <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"השתקה"</string>
+    <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"לוח חיוג"</string>
 </resources>
