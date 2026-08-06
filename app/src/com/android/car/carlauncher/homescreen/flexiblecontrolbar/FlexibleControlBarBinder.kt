@@ -17,6 +17,7 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Context
+import android.telecom.Call
 import android.util.Log
 import androidx.lifecycle.LifecycleOwner
 import com.android.car.media.common.playback.PlaybackViewModel
@@ -99,16 +100,21 @@ class FlexibleControlBarBinder(
             if (state != null) dialerView.setDialerUiState(state)
         }
 
-        dialerViewModel.callAudioStateLiveData.observe(lifecycleOwner) { audioState ->
-            if (audioState != null) {
-                @Suppress("DEPRECATION")
-                dialerView.setCallAudioState(audioState.isMuted)
-            }
+        dialerViewModel.isMutedLiveData.observe(lifecycleOwner) { isMuted ->
+            @Suppress("DEPRECATION")
+            dialerView.setCallAudioState(isMuted)
         }
 
         // Observe Dialer Primary Call stream to switch active layouts.
         dialerViewModel.primaryCallLiveData.observe(lifecycleOwner) { call ->
-            view.setDialerMode(call != null)
+            val state = call?.details?.state
+            val shouldShowDialer = call != null && (
+                state == Call.STATE_ACTIVE ||
+                state == Call.STATE_DIALING ||
+                state == Call.STATE_CONNECTING ||
+                state == Call.STATE_HOLDING
+            )
+            view.setDialerMode(shouldShowDialer)
         }
     }
 

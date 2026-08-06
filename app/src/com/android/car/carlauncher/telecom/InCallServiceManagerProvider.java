@@ -20,7 +20,15 @@ import com.android.car.telephony.calling.InCallServiceManager;
 
 /**
  * Provides an instance of {@link InCallServiceManager} which manages the InCallServiceImpl.
+ *
+ * @deprecated This class is only kept to support the legacy control bar during the transition
+ * to the Flexible Control Bar. Once the flexible_control_bar flag is fully rolled out and the
+ * legacy control bar is removed, this class should be deleted.
+ *
+ * TODO(b/535671012): This provider and its dependency on car-telephony-common are preserved
+ * solely for the legacy control bar. Remove this once the legacy control bar is fully deprecated.
  */
+@Deprecated
 public class InCallServiceManagerProvider {
     private static final InCallServiceManager sInstance = new InCallServiceManager();
 

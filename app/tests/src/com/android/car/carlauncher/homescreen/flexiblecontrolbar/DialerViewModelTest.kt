@@ -21,13 +21,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ProviderInfo
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.telecom.Call
-import android.telecom.CallAudioState
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.Observer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
@@ -37,7 +37,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasFlag
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasPackage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.car.carlauncher.InstantTaskExecutorRule
-import com.android.car.telephony.calling.InCallModel
+import com.android.car.carlauncher.telecom.CallStateManager
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -74,19 +74,15 @@ class DialerViewModelTest {
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Mock
-    private lateinit var mockInCallModel: InCallModel
-    @Mock
     private lateinit var mockCall: Call
     @Mock
     private lateinit var mockDetails: Call.Details
     @Mock
     private lateinit var mockTelecomManager: TelecomManager
 
-    private lateinit var primaryCallLiveData: MutableLiveData<Call>
-    private lateinit var callAudioStateLiveData: MutableLiveData<CallAudioState>
-
     private lateinit var viewModel: DialerViewModel
     private lateinit var context: Application
+    private var uiStateObserver: Observer<DialerUiState>? = null
 
     @Before
     fun setUp() {
@@ -98,23 +94,23 @@ class DialerViewModelTest {
         doReturn(mockTelecomManager).`when`(context).getSystemService(Context.TELECOM_SERVICE)
         doReturn(mockTelecomManager).`when`(context).getSystemService(TelecomManager::class.java)
 
-        primaryCallLiveData = MutableLiveData()
-        callAudioStateLiveData = MutableLiveData()
+        // Reset CallStateManager state
+        CallStateManager.clearForTest()
 
-        `when`(mockInCallModel.primaryCallLiveData).thenReturn(primaryCallLiveData)
-        `when`(mockInCallModel.callAudioStateLiveData).thenReturn(callAudioStateLiveData)
-
-        viewModel = DialerViewModel(context, mockInCallModel, testDispatcher)
+        viewModel = DialerViewModel(context, testDispatcher)
     }
 
     @After
     fun tearDown() {
+        uiStateObserver?.let {
+            viewModel.dialerUiStateLiveData.removeObserver(it)
+        }
         Dispatchers.resetMain()
     }
 
     @Test
     fun init_defaultStateIsEmpty() {
-        viewModel.dialerUiStateLiveData.observeForever { state ->
+        uiStateObserver = Observer { state ->
             assertNotNull(state)
             assertEquals("", state.name)
             assertEquals("", state.status)
@@ -122,6 +118,7 @@ class DialerViewModelTest {
             assertNull(state.call)
             assertFalse(state.isSelfManaged)
         }
+        viewModel.dialerUiStateLiveData.observeForever(uiStateObserver!!)
     }
 
     @Test
@@ -136,13 +133,14 @@ class DialerViewModelTest {
         `when`(mockDetails.callerDisplayName).thenReturn(testName)
 
         val latch = CountDownLatch(1)
-        viewModel.dialerUiStateLiveData.observeForever { state ->
+        uiStateObserver = Observer { state ->
             if (state.call == mockCall && state.name == testName) {
                 latch.countDown()
             }
         }
+        viewModel.dialerUiStateLiveData.observeForever(uiStateObserver!!)
 
-        primaryCallLiveData.value = mockCall
+        CallStateManager.onCallAdded(mockCall)
 
         assertTrue(
             "Timeout waiting for contact details resolution",
@@ -162,14 +160,15 @@ class DialerViewModelTest {
         `when`(mockDetails.contactDisplayName).thenReturn(null)
 
         val latch = CountDownLatch(1)
-        viewModel.dialerUiStateLiveData.observeForever { state ->
+        uiStateObserver = Observer { state ->
             // Since name matches number (or is empty), name should map to "" for layout shift
             if (state.call == mockCall && state.name == "") {
                 latch.countDown()
             }
         }
+        viewModel.dialerUiStateLiveData.observeForever(uiStateObserver!!)
 
-        primaryCallLiveData.value = mockCall
+        CallStateManager.onCallAdded(mockCall)
 
         assertTrue(
             "Timeout waiting for unknown contact details resolution",
@@ -191,7 +190,7 @@ class DialerViewModelTest {
         val activeLatch = CountDownLatch(1)
         val resetLatch = CountDownLatch(1)
 
-        viewModel.dialerUiStateLiveData.observeForever { state ->
+        uiStateObserver = Observer { state ->
             if (state.call == mockCall && state.name == testName) {
                 activeLatch.countDown()
             } else if (state.call == null && state.name == "") {
@@ -199,16 +198,17 @@ class DialerViewModelTest {
                 resetLatch.countDown()
             }
         }
+        viewModel.dialerUiStateLiveData.observeForever(uiStateObserver!!)
 
         // Push active call
-        primaryCallLiveData.value = mockCall
+        CallStateManager.onCallAdded(mockCall)
         assertTrue(
             "Timeout waiting for active call resolution",
             activeLatch.await(2, TimeUnit.SECONDS)
         )
 
         // Push null (disconnected)
-        primaryCallLiveData.value = null
+        CallStateManager.onCallRemoved(mockCall)
         assertTrue(
             "Timeout waiting for disconnected state reset",
             resetLatch.await(2, TimeUnit.SECONDS)
@@ -244,7 +244,7 @@ class DialerViewModelTest {
             }
         }
 
-        primaryCallLiveData.value = mockCall
+        CallStateManager.onCallAdded(mockCall)
 
         assertTrue(
             "Timeout waiting for self-managed call resolution",
@@ -271,7 +271,7 @@ class DialerViewModelTest {
             }
         }
 
-        primaryCallLiveData.value = mockCall
+        CallStateManager.onCallAdded(mockCall)
 
         assertTrue(
             "Timeout waiting for standard call resolution",
@@ -281,7 +281,9 @@ class DialerViewModelTest {
 
     @Test
     fun openDialpad_inCall_startsInCallActivity() {
-        primaryCallLiveData.value = mockCall
+        `when`(mockCall.details).thenReturn(mockDetails)
+        `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+        CallStateManager.onCallAdded(mockCall)
         `when`(mockTelecomManager.defaultDialerPackage).thenReturn("com.android.car.dialer")
 
         Intents.init()
@@ -307,7 +309,7 @@ class DialerViewModelTest {
 
     @Test
     fun openDialpad_notInCall_startsActivity() {
-        primaryCallLiveData.value = null
+        CallStateManager.clearForTest()
         `when`(mockTelecomManager.defaultDialerPackage).thenReturn("com.android.car.dialer")
 
         Intents.init()
@@ -363,5 +365,87 @@ class DialerViewModelTest {
         val icon = viewModel.getCallingAppIcon(context, mockCall)
 
         assertEquals(mockDrawable, icon)
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_nullUri_returnsFalse() {
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, null, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_nullCallingPackage_failsClosed_returnsFalse() {
+        val contentUri = Uri.parse("content://com.android.contacts/contacts/1")
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, contentUri, null))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_emptyCallingPackage_failsClosed_returnsFalse() {
+        val contentUri = Uri.parse("content://com.android.contacts/contacts/1")
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, contentUri, ""))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_fileScheme_returnsFalse() {
+        val fileUri = Uri.parse("file:///data/system/users/0/photo.png")
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, fileUri, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_httpScheme_returnsFalse() {
+        val httpUri = Uri.parse("https://example.com/avatar.png")
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, httpUri, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_androidResource_matchingPackage_returnsTrue() {
+        val resUri = Uri.parse("android.resource://com.example.voip/drawable/avatar")
+        assertTrue(viewModel.isSafeVoipAvatarUri(context, resUri, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_androidResource_mismatchedPackage_returnsFalse() {
+        val resUri = Uri.parse("android.resource://com.other.app/drawable/avatar")
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, resUri, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_contentUri_matchingProviderPackage_returnsTrue() {
+        val mockPackageManager = mock(PackageManager::class.java)
+        val mockProviderInfo = ProviderInfo().apply { packageName = "com.example.voip" }
+        doReturn(mockPackageManager).`when`(context).packageManager
+        `when`(mockPackageManager.resolveContentProvider("com.example.voip.provider", 0))
+            .thenReturn(mockProviderInfo)
+
+        val contentUri = Uri.parse("content://com.example.voip.provider/avatar")
+        assertTrue(viewModel.isSafeVoipAvatarUri(context, contentUri, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeVoipAvatarUri_contentUri_mismatchedProviderPackage_returnsFalse() {
+        val mockPackageManager = mock(PackageManager::class.java)
+        val mockProviderInfo = ProviderInfo().apply { packageName = "com.android.contacts" }
+        doReturn(mockPackageManager).`when`(context).packageManager
+        `when`(mockPackageManager.resolveContentProvider("com.android.contacts", 0))
+            .thenReturn(mockProviderInfo)
+
+        val contentUri = Uri.parse("content://com.android.contacts/contacts/1")
+        assertFalse(viewModel.isSafeVoipAvatarUri(context, contentUri, "com.example.voip"))
+    }
+
+    @Test
+    fun isSafeContactsAvatarUri_contactsContract_returnsTrue() {
+        val contentUri = Uri.parse("content://com.android.contacts/contacts/1")
+        assertTrue(viewModel.isSafeContactsAvatarUri(contentUri))
+    }
+
+    @Test
+    fun isSafeContactsAvatarUri_nonContactsProvider_returnsFalse() {
+        val contentUri = Uri.parse("content://com.other.provider/data")
+        assertFalse(viewModel.isSafeContactsAvatarUri(contentUri))
+    }
+
+    @Test
+    fun isSafeContactsAvatarUri_nullUri_returnsFalse() {
+        assertFalse(viewModel.isSafeContactsAvatarUri(null))
     }
 }

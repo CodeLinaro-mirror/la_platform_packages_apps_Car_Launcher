@@ -20,9 +20,13 @@ import android.net.Uri
 import android.telecom.Call
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -547,5 +551,94 @@ class AdaptiveDialerControlBarViewTest {
                 assertNotNull(dialerControlBarView)
             }
         }
+    }
+
+    @Test
+    fun testDialerBinding_muteSupportedFalse_disablesMuteButton() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                activity.setContentView(dialerControlBarView, params)
+            }
+
+            val mockCall = mock(Call::class.java)
+            val mockDetails = mock(Call.Details::class.java)
+            `when`(mockCall.details).thenReturn(mockDetails)
+            `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+
+            scenario.onActivity {
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Alice Smith",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = true,
+                        isMuteSupported = false
+                    )
+                )
+            }
+
+            scenario.onActivity {
+                val muteButton = dialerControlBarView.findViewById<View>(R.id.button_mute)
+                assertNotNull(muteButton)
+                assertFalse(muteButton.isEnabled)
+            }
+        }
+    }
+
+    @Test
+    fun testDialerBinding_muteSupportedTrue_enablesMuteButton() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                activity.setContentView(dialerControlBarView, params)
+            }
+
+            val mockCall = mock(Call::class.java)
+            val mockDetails = mock(Call.Details::class.java)
+            `when`(mockCall.details).thenReturn(mockDetails)
+            `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+
+            scenario.onActivity {
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Alice Smith",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = true,
+                        isMuteSupported = true
+                    )
+                )
+            }
+
+            scenario.onActivity {
+                val muteButton = dialerControlBarView.findViewById<View>(R.id.button_mute)
+                assertNotNull(muteButton)
+                assertTrue(muteButton.isEnabled)
+            }
+        }
+    }
+
+    private class TestLifecycleOwner : LifecycleOwner {
+        private val registry = LifecycleRegistry(this).apply {
+            currentState = Lifecycle.State.RESUMED
+        }
+
+        override val lifecycle: Lifecycle
+            get() = registry
     }
 }

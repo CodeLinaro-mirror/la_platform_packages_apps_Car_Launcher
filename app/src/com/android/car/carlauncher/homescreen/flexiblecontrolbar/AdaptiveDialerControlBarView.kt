@@ -236,6 +236,7 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
             holder.callDuration?.visibility = View.GONE
         }
 
+        holder.buttonMute?.let { setButtonEnabled(it, state.isMuteSupported) }
         holder.buttonDialpad?.let { setButtonEnabled(it, !state.isSelfManaged) }
         setAppIcon(state.appIcon)
     }
