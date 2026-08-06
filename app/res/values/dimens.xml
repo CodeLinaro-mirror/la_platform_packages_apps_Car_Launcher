@@ -177,7 +177,7 @@
     <dimen name="control_bar_app_icon_size">36dp</dimen>
     <dimen name="control_bar_edge_margin">16dp</dimen>
     <item name="control_bar_enabled_button_alpha" format="float" type="dimen">1.0</item>
-    <item name="control_bar_disabled_button_alpha" format="float" type="dimen">0.5</item>
+    <item name="control_bar_disabled_button_alpha" format="float" type="dimen">0.2</item>
     <item name="control_bar_panel_max_percentage" format="float" type="dimen">0.8</item>
     <item name="control_bar_panel_drag_close_threshold_percentage" format="float" type="dimen">0.2</item>
     <dimen name="control_bar_action_placeholder_size">22dp</dimen>

@@ -42,6 +42,16 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
+    private val enabledButtonAlpha by lazy {
+        resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+    }
+    private val disabledButtonAlpha by lazy {
+        resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+    }
+    private val avatarHideThresholdPx by lazy {
+        resources.getDimensionPixelSize(R.dimen.control_bar_dialer_avatar_hide_threshold)
+    }
+
     private val profileAvatar: ShapeableImageView
     private val callerName: TextView
     private val phoneNumber: TextView
@@ -50,6 +60,12 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
     private val buttonHangUp: ImageButton
     private val buttonMute: ImageButton
     private val buttonDialpad: ImageButton
+
+    var onAppIconClickListener: (() -> Unit)? = null
+    var onHangUpClickListener: (() -> Unit)? = null
+    var onMuteClickListener: (() -> Unit)? = null
+    var onDialpadClickListener: (() -> Unit)? = null
+    var onCardClickListener: (() -> Unit)? = null
 
     init {
         val view = LayoutInflater.from(context)
@@ -71,11 +87,15 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
         this.setOnClickListener { onCardClickListener?.invoke() }
     }
 
-    var onAppIconClickListener: (() -> Unit)? = null
-    var onHangUpClickListener: (() -> Unit)? = null
-    var onMuteClickListener: (() -> Unit)? = null
-    var onDialpadClickListener: (() -> Unit)? = null
-    var onCardClickListener: (() -> Unit)? = null
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val h = View.MeasureSpec.getSize(heightMeasureSpec)
+        if (h < avatarHideThresholdPx) {
+            profileAvatar.visibility = View.GONE
+        } else {
+            profileAvatar.visibility = View.VISIBLE
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
 
     fun setAppIcon(icon: Drawable?) {
         appIcon.setImageDrawable(icon)
@@ -90,8 +110,8 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
 
     fun setDialerUiState(state: DialerUiState) {
         val rawNumber = state.call?.details?.handle?.schemeSpecificPart
+        // Unknown caller
         if (state.name.isEmpty()) {
-            // Unknown caller: show number as the primary name
             callerName.visibility = View.VISIBLE
             if (rawNumber != null) {
                 callerName.text = TelecomUtils.getFormattedNumber(context, rawNumber)
@@ -101,7 +121,7 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
             phoneNumber.visibility = View.GONE
             phoneNumber.text = ""
         } else {
-            // Known caller: show name as primary, number/status as secondary
+            // Known caller
             callerName.visibility = View.VISIBLE
             callerName.text = state.name
 
@@ -113,7 +133,7 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
             }
         }
 
-        // Set Avatar image
+        // Set avatar image
         if (state.avatar != null) {
             profileAvatar.setImageBitmap(state.avatar)
         } else {
@@ -147,25 +167,9 @@ class AdaptiveDialerControlBarView @JvmOverloads constructor(
         setAppIcon(state.appIcon)
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val h = View.MeasureSpec.getSize(heightMeasureSpec)
-        val hideThresholdPx = resources.getDimensionPixelSize(
-            R.dimen.control_bar_dialer_avatar_hide_threshold
-        )
-
-        if (h < hideThresholdPx) {
-            profileAvatar.visibility = View.GONE
-        } else {
-            profileAvatar.visibility = View.VISIBLE
-        }
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-
     private fun setButtonEnabled(button: View, enabled: Boolean) {
         button.isEnabled = enabled
-        val enabledAlpha = resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
-        val disabledAlpha = resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
-        button.alpha = if (enabled) enabledAlpha else disabledAlpha
+        button.alpha = if (enabled) enabledButtonAlpha else disabledButtonAlpha
     }
 
     companion object {

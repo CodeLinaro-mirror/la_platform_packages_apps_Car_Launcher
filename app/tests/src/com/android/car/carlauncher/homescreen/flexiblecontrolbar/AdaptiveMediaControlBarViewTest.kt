@@ -395,10 +395,18 @@ class AdaptiveMediaControlBarViewTest {
                 val skipPrevBtn = mediaView.findViewById<View>(R.id.playback_action_id1)
 
                 assertEquals(false, skipNextBtn.isEnabled)
-                assertEquals(0.5f, skipNextBtn.alpha, 0.01f)
+                assertEquals(
+                    mediaView.resources.getFloat(R.dimen.control_bar_disabled_button_alpha),
+                    skipNextBtn.alpha,
+                    0.01f
+                )
 
                 assertEquals(true, skipPrevBtn.isEnabled)
-                assertEquals(1.0f, skipPrevBtn.alpha, 0.01f)
+                assertEquals(
+                    mediaView.resources.getFloat(R.dimen.control_bar_enabled_button_alpha),
+                    skipPrevBtn.alpha,
+                    0.01f
+                )
             }
         }
     }
@@ -459,7 +467,11 @@ class AdaptiveMediaControlBarViewTest {
             scenario.onActivity {
                 val queueBtn = mediaView.findViewById<View>(R.id.queue_button)
                 assertEquals(false, queueBtn.isEnabled)
-                assertEquals(0.5f, queueBtn.alpha, 0.01f)
+                assertEquals(
+                    mediaView.resources.getFloat(R.dimen.control_bar_disabled_button_alpha),
+                    queueBtn.alpha,
+                    0.01f
+                )
             }
         }
     }
@@ -521,7 +533,11 @@ class AdaptiveMediaControlBarViewTest {
             scenario.onActivity {
                 val overflowBtn = mediaView.findViewById<View>(R.id.overflow_button)
                 assertEquals(false, overflowBtn.isEnabled)
-                assertEquals(0.5f, overflowBtn.alpha, 0.01f)
+                assertEquals(
+                    mediaView.resources.getFloat(R.dimen.control_bar_disabled_button_alpha),
+                    overflowBtn.alpha,
+                    0.01f
+                )
             }
         }
     }
