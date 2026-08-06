@@ -182,7 +182,6 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         diffResult.dispatchUpdatesTo(this);
     }
 
-
     @Override
     public int getItemCount() {
         int count = mList.size();

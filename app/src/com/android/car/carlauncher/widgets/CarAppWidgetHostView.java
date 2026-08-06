@@ -54,6 +54,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     // This is necessary to prevent the system's default widget padding from overriding
     // our custom layout margins and ensuring precise control over the widget's appearance.
     private boolean mDisableSetPadding = false;
+    private RemoteViews mLastRemoteViews;
     private int mWidth;
     private int mHeight;
     private int mScaledWidth;
@@ -140,6 +141,7 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
 
     @Override
     public void updateAppWidget(RemoteViews remoteViews) {
+        mLastRemoteViews = remoteViews;
         if (DEBUG) {
             ComponentName provider = getAppWidgetInfo() != null ? getAppWidgetInfo().provider
                     : null;
@@ -216,6 +218,16 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
                 return super.getSystemService(name);
             }
         };
+    }
+
+    /**
+     * Re-inflates the widget's RemoteViews to reflect configuration or theme changes
+     * while preserving calculated layout dimensions and reusing the existing window context.
+     */
+    public void reinflateRemoteViews() {
+        if (mLastRemoteViews != null) {
+            updateAppWidget(mLastRemoteViews);
+        }
     }
 
     /**

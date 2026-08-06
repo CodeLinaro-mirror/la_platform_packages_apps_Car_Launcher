@@ -24,6 +24,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
@@ -462,6 +463,21 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
             }
         }
         mWidgetRepository.removeWidget(widgetConfigId);
+    }
+
+    /**
+     * Handles configuration changes by re-inflating active CarAppWidgetHostViews to apply
+     * updated themes.
+     */
+    public void onConfigurationChanged() {
+        for (WidgetItem item : mActiveWidgets.values()) {
+            if (item instanceof WidgetItem.AppWidgetItem appWidgetItem) {
+                View widgetView = appWidgetItem.widgetView();
+                if (widgetView instanceof CarAppWidgetHostView hostView) {
+                    hostView.reinflateRemoteViews();
+                }
+            }
+        }
     }
 
     private Map<ComponentName, AppWidgetProviderInfo> getInstalledProviders() {

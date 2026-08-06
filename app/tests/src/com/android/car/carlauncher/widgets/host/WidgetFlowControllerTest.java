@@ -300,6 +300,23 @@ public final class WidgetFlowControllerTest {
     }
 
     @Test
+    public void testOnConfigurationChanged_reinflatesActiveHostViews() {
+        int appWidgetId = 123;
+        String configId = "config_1";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        mController.syncWidgets(configs);
+
+        mController.onConfigurationChanged();
+
+        verify(mMockHostView).reinflateRemoteViews();
+    }
+
+    @Test
     public void testCleanUpFailedWidget_removesFromRepoAndActiveWidgetsAndRefreshesUI() {
         int appWidgetId = 123;
         String configId = "config_1";
