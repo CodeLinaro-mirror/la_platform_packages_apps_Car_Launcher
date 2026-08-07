@@ -18,20 +18,21 @@ package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.net.Uri
 import android.telecom.Call
+import android.util.TypedValue
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,25 +48,219 @@ class AdaptiveDialerControlBarViewTest {
     val mockitoRule: MockitoRule = MockitoJUnit.rule()
 
     @Test
-    fun testDialerBinding_displaysCallerDetails_inIsolation() {
-        // Launch the generic TestActivity registered in the test manifest
+    fun testInitialization_doesNotInflateUntilMeasured() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
-            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
-            lateinit var testLifecycleOwner: TestLifecycleOwner
+            scenario.onActivity { activity ->
+                val dialerView = AdaptiveDialerControlBarView(activity)
+                assertNull(dialerView.findViewById<View>(R.id.caller_name))
+            }
+        }
+    }
+
+    @Test
+    fun testOnMeasure_withPortraitDimensions_inflatesPortraitLayout() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerView: AdaptiveDialerControlBarView
 
             scenario.onActivity { activity ->
-                testLifecycleOwner = TestLifecycleOwner()
-                dialerControlBarView = AdaptiveDialerControlBarView(activity)
-
-                val params = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_dialer_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
                 )
-                // Overwrite the content view completely to isolate the view under test
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val heightPx = 400
+                val widthPx = (heightPx * (aspectRatioThreshold - 0.2f)).toInt()
+
+                dialerView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(dialerView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                assertNotNull(dialerView.findViewById<View>(R.id.buttons_container))
+                assertNotNull(dialerView.findViewById<View>(R.id.caller_name))
+                assertNull(dialerView.findViewById<View>(R.id.left_column))
+            }
+        }
+    }
+
+    @Test
+    fun testOnMeasure_withLandscapeDimensions_inflatesLandscapeLayout() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_dialer_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val heightPx = 200
+                val widthPx = (heightPx * (aspectRatioThreshold + 0.5f)).toInt()
+
+                dialerView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(dialerView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                assertNotNull(dialerView.findViewById<View>(R.id.buttons_container))
+                assertNotNull(dialerView.findViewById<View>(R.id.left_column))
+                assertNotNull(dialerView.findViewById<View>(R.id.profile_avatar))
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_portrait_small() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val smallThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_dialer_portrait_small_height_threshold
+                )
+                val heightPx = (smallThresholdPx - 10 * density).toInt()
+                val widthPx = 400
+
+                dialerView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(dialerView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val avatarView = dialerView.findViewById<View>(R.id.profile_avatar)
+                assertNotNull(avatarView)
+                assertEquals(View.GONE, avatarView.visibility)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_portrait_large() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val smallThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_dialer_portrait_small_height_threshold
+                )
+                val heightPx = (smallThresholdPx + 50 * density).toInt()
+                val widthPx = 400
+
+                dialerView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(dialerView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val avatarView = dialerView.findViewById<View>(R.id.profile_avatar)
+                assertNotNull(avatarView)
+                assertEquals(View.VISIBLE, avatarView.visibility)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_landscape_narrow() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_dialer_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val narrowThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_dialer_landscape_narrow_width_threshold
+                )
+                val widthPx = (narrowThresholdPx - 10 * density).toInt()
+
+                val widthDp = widthPx / density
+                val heightDp = widthDp / (aspectRatioThreshold + 0.1f)
+                val heightPx = (heightDp * density).toInt()
+
+                dialerView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(dialerView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val avatarView = dialerView.findViewById<View>(R.id.profile_avatar)
+                assertNotNull(avatarView)
+                assertEquals(View.GONE, avatarView.visibility)
+            }
+        }
+    }
+
+    @Test
+    fun testProgressiveReflow_landscape_medium() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val ratioTypedVal = TypedValue()
+                activity.resources.getValue(
+                    R.dimen.control_bar_dialer_aspect_ratio_threshold,
+                    ratioTypedVal,
+                    true
+                )
+                val aspectRatioThreshold = ratioTypedVal.float
+
+                val narrowThresholdPx = activity.resources.getDimension(
+                    R.dimen.control_bar_dialer_landscape_narrow_width_threshold
+                )
+                val widthPx = (narrowThresholdPx + 50 * density).toInt()
+
+                val widthDp = widthPx / density
+                val heightDp = widthDp / (aspectRatioThreshold + 0.1f)
+                val heightPx = (heightDp * density).toInt()
+
+                dialerView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(widthPx, heightPx)
+                activity.setContentView(dialerView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val avatarView = dialerView.findViewById<View>(R.id.profile_avatar)
+                assertNotNull(avatarView)
+                assertEquals(View.VISIBLE, avatarView.visibility)
+            }
+        }
+    }
+
+    @Test
+    fun testDialerBinding_displaysCallerDetails_inPortrait() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(400, 500)
                 activity.setContentView(dialerControlBarView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
-            // Create fake caller details
             val mockCall = mock(Call::class.java)
             val mockDetails = mock(Call.Details::class.java)
             val uri = Uri.fromParts("tel", "5551234", null)
@@ -73,21 +268,20 @@ class AdaptiveDialerControlBarViewTest {
             `when`(mockDetails.handle).thenReturn(uri)
             `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
 
-            // Push State update on Main thread
             scenario.onActivity {
-                dialerControlBarView.setDialerUiState(DialerUiState(
-                    name = "Alice Smith",
-                    status = "Ongoing Call",
-                    avatar = null,
-                    call = mockCall,
-                    isSelfManaged = false
-                ))
-            }
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Alice Smith",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = false
+                    )
+                )
 
-            // Verify view displays caller details
-            scenario.onActivity {
                 val nameTextView = dialerControlBarView.findViewById<TextView>(R.id.caller_name)
                 val numberTextView = dialerControlBarView.findViewById<TextView>(R.id.phone_number)
+                val durationView = dialerControlBarView.findViewById<View>(R.id.call_duration)
 
                 assertNotNull(nameTextView)
                 assertEquals("Alice Smith", nameTextView.text.toString())
@@ -96,65 +290,90 @@ class AdaptiveDialerControlBarViewTest {
                 assertNotNull(numberTextView)
                 assertEquals("555-1234", numberTextView.text.toString())
                 assertEquals(View.VISIBLE, numberTextView.visibility)
+
+                assertNotNull(durationView)
+                assertEquals(View.VISIBLE, durationView.visibility)
             }
         }
     }
 
     @Test
-    fun testDynamicResizing_avatarVisibilityTogglesWithHeight_inIsolation() {
-        // Launch the generic TestActivity registered in the test manifest
+    fun testDialerBinding_inactiveCallDuration_staysGone() {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
             lateinit var dialerControlBarView: AdaptiveDialerControlBarView
-            lateinit var testLifecycleOwner: TestLifecycleOwner
-            lateinit var avatarView: View
-            var hideThresholdPx = 0
 
             scenario.onActivity { activity ->
-                testLifecycleOwner = TestLifecycleOwner()
                 dialerControlBarView = AdaptiveDialerControlBarView(activity)
-                avatarView = dialerControlBarView.findViewById(R.id.profile_avatar)
-                assertNotNull(avatarView)
-
-                val density = activity.resources.displayMetrics.density
-                hideThresholdPx = (240 * density).toInt()
-
-                val params = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    hideThresholdPx + 100 // Init with height above hide threshold
-                )
-                // Overwrite the content view completely to isolate the view under test
+                val params = FrameLayout.LayoutParams(400, 500)
                 activity.setContentView(dialerControlBarView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
-            // 1. Initial State: height is above threshold, avatar should be VISIBLE
+            val mockCall = mock(Call::class.java)
+            val mockDetails = mock(Call.Details::class.java)
+            val uri = Uri.fromParts("tel", "5551234", null)
+            `when`(mockCall.details).thenReturn(mockDetails)
+            `when`(mockDetails.handle).thenReturn(uri)
+            `when`(mockDetails.state).thenReturn(Call.STATE_DIALING)
+
             scenario.onActivity {
-                assertEquals(View.VISIBLE, avatarView.visibility)
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Alice Smith",
+                        status = "Dialing...",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = false
+                    )
+                )
+
+                val durationView = dialerControlBarView.findViewById<View>(R.id.call_duration)
+                assertNotNull(durationView)
+                assertEquals(View.GONE, durationView.visibility)
             }
+        }
+    }
 
-            // 2. Change height to below threshold (240dp - 50)
-            scenario.onActivity {
-                val params = dialerControlBarView.layoutParams
-                params.height = hideThresholdPx - 50
-                dialerControlBarView.layoutParams = params
-                dialerControlBarView.requestLayout()
+    @Test
+    fun testDialerBinding_displaysCallerDetails_inLandscape() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(800, 300)
+                activity.setContentView(dialerControlBarView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
-            // Verify avatar becomes GONE inside onSizeChanged
-            scenario.onActivity {
-                assertEquals(View.GONE, avatarView.visibility)
-            }
+            val mockCall = mock(Call::class.java)
+            val mockDetails = mock(Call.Details::class.java)
+            val uri = Uri.fromParts("tel", "5551234", null)
+            `when`(mockCall.details).thenReturn(mockDetails)
+            `when`(mockDetails.handle).thenReturn(uri)
+            `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
 
-            // 3. Change height back to above threshold (240dp + 100)
             scenario.onActivity {
-                val params = dialerControlBarView.layoutParams
-                params.height = hideThresholdPx + 100
-                dialerControlBarView.layoutParams = params
-                dialerControlBarView.requestLayout()
-            }
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Bob Jones",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = false
+                    )
+                )
 
-            // Verify avatar becomes VISIBLE again
-            scenario.onActivity {
-                assertEquals(View.VISIBLE, avatarView.visibility)
+                val nameTextView = dialerControlBarView.findViewById<TextView>(R.id.caller_name)
+                val numberTextView = dialerControlBarView.findViewById<TextView>(R.id.phone_number)
+
+                assertNotNull(nameTextView)
+                assertEquals("Bob Jones", nameTextView.text.toString())
+                assertEquals(View.VISIBLE, nameTextView.visibility)
+
+                assertNotNull(numberTextView)
+                assertEquals("555-1234", numberTextView.text.toString())
+                assertEquals(View.VISIBLE, numberTextView.visibility)
             }
         }
     }
@@ -166,12 +385,10 @@ class AdaptiveDialerControlBarViewTest {
 
             scenario.onActivity { activity ->
                 dialerControlBarView = AdaptiveDialerControlBarView(activity)
-                val params = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
+                val params = FrameLayout.LayoutParams(400, 500)
                 activity.setContentView(dialerControlBarView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
             val mockCall = mock(Call::class.java)
             val mockDetails = mock(Call.Details::class.java)
@@ -179,16 +396,16 @@ class AdaptiveDialerControlBarViewTest {
             `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
 
             scenario.onActivity {
-                dialerControlBarView.setDialerUiState(DialerUiState(
-                    name = "Alice Smith",
-                    status = "Ongoing Call",
-                    avatar = null,
-                    call = mockCall,
-                    isSelfManaged = true
-                ))
-            }
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Alice Smith",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = true
+                    )
+                )
 
-            scenario.onActivity {
                 val dialpadButton = dialerControlBarView.findViewById<View>(R.id.button_dialpad)
                 assertNotNull(dialpadButton)
                 assertFalse(dialpadButton.isEnabled)
@@ -203,12 +420,10 @@ class AdaptiveDialerControlBarViewTest {
 
             scenario.onActivity { activity ->
                 dialerControlBarView = AdaptiveDialerControlBarView(activity)
-                val params = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
+                val params = FrameLayout.LayoutParams(400, 500)
                 activity.setContentView(dialerControlBarView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
             val mockCall = mock(Call::class.java)
             val mockDetails = mock(Call.Details::class.java)
@@ -216,28 +431,121 @@ class AdaptiveDialerControlBarViewTest {
             `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
 
             scenario.onActivity {
-                dialerControlBarView.setDialerUiState(DialerUiState(
-                    name = "Alice Smith",
-                    status = "Ongoing Call",
-                    avatar = null,
-                    call = mockCall,
-                    isSelfManaged = false
-                ))
-            }
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Alice Smith",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = false
+                    )
+                )
 
-            scenario.onActivity {
                 val dialpadButton = dialerControlBarView.findViewById<View>(R.id.button_dialpad)
                 assertNotNull(dialpadButton)
-                org.junit.Assert.assertTrue(dialpadButton.isEnabled)
+                assertTrue(dialpadButton.isEnabled)
             }
         }
     }
 
-    private class TestLifecycleOwner : LifecycleOwner {
-        private val registry = LifecycleRegistry(this).apply {
-            currentState = Lifecycle.State.RESUMED
+    @Test
+    fun testDialerButtons_hangUpHasDynamicConstraintsAndSecondaryAreConfigured() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(400, 500)
+                activity.setContentView(dialerControlBarView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val hangUpButton = dialerControlBarView.findViewById<View>(R.id.button_hang_up)
+                val muteButton = dialerControlBarView.findViewById<View>(R.id.button_mute)
+                val dialpadButton = dialerControlBarView.findViewById<View>(R.id.button_dialpad)
+
+                assertNotNull(hangUpButton)
+                assertNotNull(muteButton)
+                assertNotNull(dialpadButton)
+
+                val hangUpParams = hangUpButton.layoutParams as ConstraintLayout.LayoutParams
+                assertEquals(0, hangUpParams.width)
+                assertEquals(1f, hangUpParams.horizontalWeight, 0.001f)
+
+                val expectedSecondarySize = dialerControlBarView.resources.getDimensionPixelSize(
+                    R.dimen.control_bar_dialer_secondary_button_size
+                )
+                assertEquals(expectedSecondarySize, muteButton.layoutParams.width)
+                assertEquals(expectedSecondarySize, muteButton.layoutParams.height)
+                assertEquals(expectedSecondarySize, dialpadButton.layoutParams.width)
+                assertEquals(expectedSecondarySize, dialpadButton.layoutParams.height)
+            }
         }
-        override val lifecycle: Lifecycle
-            get() = registry
+    }
+
+    @Test
+    fun testStatePreservation_acrossLayoutSwitches() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var dialerControlBarView: AdaptiveDialerControlBarView
+
+            scenario.onActivity { activity ->
+                dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(400, 500)
+                activity.setContentView(dialerControlBarView, params)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            val mockCall = mock(Call::class.java)
+            val mockDetails = mock(Call.Details::class.java)
+            `when`(mockCall.details).thenReturn(mockDetails)
+            `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+
+            scenario.onActivity {
+                dialerControlBarView.setDialerUiState(
+                    DialerUiState(
+                        name = "Charlie Brown",
+                        status = "Ongoing Call",
+                        avatar = null,
+                        call = mockCall,
+                        isSelfManaged = false
+                    )
+                )
+                dialerControlBarView.setCallAudioState(isMuted = true)
+            }
+
+            // Switch to landscape layout
+            scenario.onActivity {
+                val params = dialerControlBarView.layoutParams
+                params.width = 800
+                params.height = 300
+                dialerControlBarView.layoutParams = params
+                dialerControlBarView.requestLayout()
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            // Verify state is preserved in the newly inflated landscape layout
+            scenario.onActivity {
+                val nameTextView = dialerControlBarView.findViewById<TextView>(R.id.caller_name)
+                val muteButton = dialerControlBarView.findViewById<View>(R.id.button_mute)
+
+                assertNotNull(nameTextView)
+                assertEquals("Charlie Brown", nameTextView.text.toString())
+                assertTrue(dialerControlBarView.isMuted)
+                assertTrue(muteButton.isSelected)
+            }
+        }
+    }
+
+    @Test
+    fun testExtremelySmallDimensions_doesNotThrowMeasureException() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val dialerControlBarView = AdaptiveDialerControlBarView(activity)
+                val params = FrameLayout.LayoutParams(10, 10)
+                activity.setContentView(dialerControlBarView, params)
+                assertNotNull(dialerControlBarView)
+            }
+        }
     }
 }

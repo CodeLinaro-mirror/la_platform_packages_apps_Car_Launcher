@@ -22,13 +22,13 @@ import android.util.Log
 import android.util.Size
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import com.android.car.apps.common.imaging.ImageBinder
 import com.android.car.carlauncher.R
@@ -40,7 +40,7 @@ import com.android.car.media.common.playback.PlaybackViewModel
 /**
  * Size-aware custom layout panel displaying Media updates.
  *
- * Core layout implementation: Inflates control_bar_core.xml by default
+ * Core layout implementation: Inflates control_bar_media_core.xml by default
  * and binds metadata and seek progress streams. Null-safely binds buttons
  * and album art to remain compatible with parent orientation containers.
  */
@@ -102,9 +102,9 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
 
             val isPortrait = (w.toFloat() / h.toFloat()) < aspectRatioThreshold
             val targetLayoutResId = if (isPortrait) {
-                R.layout.control_bar_portrait
+                R.layout.control_bar_media_portrait
             } else {
-                R.layout.control_bar_landscape
+                R.layout.control_bar_media_landscape
             }
 
             val updateLayout = {
@@ -126,8 +126,8 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
                         if (currentLayoutResId != targetLayoutResId) {
                             setLayoutResource(targetLayoutResId)
                             currentLayoutResId = targetLayoutResId
-                            updateLayout()
                         }
+                        updateLayout()
                     }
                 } else {
                     setLayoutResource(targetLayoutResId)
@@ -331,20 +331,27 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         val holder = activeHolder ?: return
         val artView = holder.albumArtView ?: return
         val coreView = holder.coreControls ?: return
-        val artParams = artView.layoutParams as? ViewGroup.MarginLayoutParams
-        val coreParams = coreView.layoutParams as? ViewGroup.MarginLayoutParams
+        val artParams = artView.layoutParams as? ConstraintLayout.LayoutParams
+        val coreParams = coreView.layoutParams as? ConstraintLayout.LayoutParams
 
-        val artMarginTop = artParams?.topMargin ?: 0
+        val isArtVisible = artView.isVisible
+        val artMarginTop = if (isArtVisible) (artParams?.topMargin ?: 0) else 0
+        val coreMarginTop = if (isArtVisible) {
+            coreParams?.topMargin ?: 0
+        } else {
+            coreParams?.goneTopMargin?.takeIf { it != ConstraintLayout.LayoutParams.UNSET }
+                ?: (coreParams?.topMargin ?: 0)
+        }
         val coreMarginBottom = coreParams?.bottomMargin ?: 0
         val toggleBarSize = holder.additionalControlsView?.toggleBarSize ?: 0
 
-        val nonContentHeight = artMarginTop + coreMarginBottom + toggleBarSize
-        val usableHeight = totalHeight - nonContentHeight
+        val nonContentHeight = artMarginTop + coreMarginTop + coreMarginBottom + toggleBarSize
+        val usableHeight = maxOf(0, totalHeight - nonContentHeight)
 
         // Measure core controls minimum height
         val coreMarginStart = coreParams?.leftMargin ?: 0
         val coreMarginEnd = coreParams?.rightMargin ?: 0
-        val coreWidth = totalWidth - coreMarginStart - coreMarginEnd
+        val coreWidth = maxOf(0, totalWidth - coreMarginStart - coreMarginEnd)
 
         val widthSpec = MeasureSpec.makeMeasureSpec(coreWidth, MeasureSpec.EXACTLY)
         val heightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
@@ -352,7 +359,6 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         val minCoreHeight = coreView.measuredHeight
 
         // Calculate target album art height
-        val isArtVisible = artView.isVisible
         val targetArtHeight = if (isArtVisible) {
             val maxArt = resources.getDimensionPixelSize(R.dimen.control_bar_album_art_max_height)
             val minArt = resources.getDimensionPixelSize(R.dimen.control_bar_album_art_min_height)

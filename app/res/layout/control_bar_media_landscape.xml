@@ -20,8 +20,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-
-
     <!-- Left Column (Metadata + Playback controls) -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/left_column"
@@ -48,7 +46,7 @@
 
         <!-- Core Info, Seekbar & Buttons Bundle -->
         <include
-            layout="@layout/control_bar_core"
+            layout="@layout/control_bar_media_core"
             android:id="@+id/core_controls"
             android:layout_width="0dp"
             android:layout_height="0dp"
