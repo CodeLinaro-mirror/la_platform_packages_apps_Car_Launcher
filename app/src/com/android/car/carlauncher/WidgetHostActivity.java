@@ -22,8 +22,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
@@ -34,6 +36,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.LinearSmoothScroller;
+import androidx.recyclerview.widget.OrientationHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.carlauncher.homescreen.HomeCardManager;
@@ -50,6 +53,7 @@ import com.android.car.carlauncher.widgets.host.WidgetItem;
 import com.android.car.carlauncher.widgets.host.WidgetSnapHelper;
 import com.android.car.carlauncher.widgets.host.WidgetTouchHelperCallback;
 import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
+import com.android.car.oem.tokens.Token;
 
 import java.util.List;
 
@@ -60,18 +64,6 @@ public class WidgetHostActivity extends AppCompatActivity {
     private static final String TAG = "WidgetHostActivity";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
 
-    private final BroadcastReceiver mConfigurationChangeReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_CONFIGURATION_CHANGED.equals(intent.getAction())) {
-                if (DEBUG) {
-                    Log.d(TAG, "Configuration changed, recreating activity");
-                }
-                recreate();
-            }
-        }
-    };
-
     private RecyclerView mRecyclerView;
     private WidgetHostAdapter mAdapter;
     private CarAppWidgetHost mCarAppWidgetHost;
@@ -79,6 +71,7 @@ public class WidgetHostActivity extends AppCompatActivity {
     private WidgetHostViewModel mViewModel;
     private HomeCardManager mHomeCardManager;
     private RequestPinFlowHandler mRequestPinFlowHandler;
+    private WidgetSnapHelper mSnapHelper;
     private int mPrevWidgetCount = -1;
 
     public static final String ACTION_WIDGET_PICK_RESULT =
@@ -114,8 +107,8 @@ public class WidgetHostActivity extends AppCompatActivity {
         mAdapter = new WidgetHostAdapter(this, mHomeCardManager);
         mRecyclerView.setAdapter(mAdapter);
 
-        WidgetSnapHelper snapHelper = new WidgetSnapHelper(this);
-        snapHelper.attachToRecyclerView(mRecyclerView);
+        mSnapHelper = new WidgetSnapHelper(this);
+        mSnapHelper.attachToRecyclerView(mRecyclerView);
 
         if (Flags.widgets()) {
             mCarAppWidgetHost = new CarAppWidgetHost(this, getResources().getInteger(
@@ -175,17 +168,65 @@ public class WidgetHostActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onStart() {
-        super.onStart();
-        registerReceiver(mConfigurationChangeReceiver,
-                new IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
-                Context.RECEIVER_NOT_EXPORTED);
-    }
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        Token.applyOemTokenStyle(this);
+        getTheme().applyStyle(R.style.CarLauncherActivityThemeOverlay, true);
 
-    @Override
-    protected void onStop() {
-        super.onStop();
-        unregisterReceiver(mConfigurationChangeReceiver);
+        if (mWidgetFlowController != null) {
+            mWidgetFlowController.onConfigurationChanged();
+        }
+
+        if (mRecyclerView == null) {
+            return;
+        }
+        mRecyclerView.setBackground(getDrawable(R.drawable.widget_host_background));
+
+        int scrollPos = RecyclerView.NO_POSITION;
+        int scrollOffset = 0;
+        if (mRecyclerView.getLayoutManager() instanceof LinearLayoutManager lm) {
+            scrollPos = lm.findFirstVisibleItemPosition();
+            if (scrollPos != RecyclerView.NO_POSITION) {
+                View firstView = lm.findViewByPosition(scrollPos);
+                if (firstView != null) {
+                    boolean isHorizontal = lm.getOrientation() == RecyclerView.HORIZONTAL;
+                    OrientationHelper helper = isHorizontal
+                            ? OrientationHelper.createHorizontalHelper(lm)
+                            : OrientationHelper.createVerticalHelper(lm);
+                    boolean isRtl = isHorizontal
+                            && lm.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+
+                    scrollOffset = isRtl
+                            ? helper.getEndAfterPadding() - helper.getDecoratedEnd(firstView)
+                            : helper.getDecoratedStart(firstView) - helper.getStartAfterPadding();
+                }
+            }
+        }
+
+        // Temporarily disable item animator to avoid visual flicker during adapter reset.
+        if (mRecyclerView.getItemAnimator() != null) {
+            RecyclerView.ItemAnimator originalAnimator = mRecyclerView.getItemAnimator();
+            mRecyclerView.setItemAnimator(null);
+            mRecyclerView.post(() -> {
+                if (mRecyclerView.getItemAnimator() == null) {
+                    mRecyclerView.setItemAnimator(originalAnimator);
+                }
+            });
+        }
+
+        // Clear recycled pool and re-attach adapter to force view re-inflation with updated theme.
+        mRecyclerView.setAdapter(null);
+        mRecyclerView.getRecycledViewPool().clear();
+        mRecyclerView.setAdapter(mAdapter);
+
+        if (mRecyclerView.getLayoutManager() instanceof LinearLayoutManager lm
+                && scrollPos != RecyclerView.NO_POSITION) {
+            lm.scrollToPositionWithOffset(scrollPos, scrollOffset);
+        }
+
+        if (mSnapHelper != null) {
+            mRecyclerView.post(() -> mSnapHelper.snapToTargetView());
+        }
     }
 
     @Override
