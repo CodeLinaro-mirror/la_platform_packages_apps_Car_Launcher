@@ -35,3 +35,10 @@ flag {
   description: "Controls whether the new responsive flexible control bar is enabled"
   bug: "510052221"
 }
+
+flag {
+  name: "widget_resizing"
+  namespace: "car_sys_exp"
+  description: "Controls whether resizing widgets is enabled"
+  bug: "542301234"
+}
