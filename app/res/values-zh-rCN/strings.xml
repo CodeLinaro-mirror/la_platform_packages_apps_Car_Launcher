@@ -19,10 +19,8 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"车载启动器"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
-    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
-    <skip />
-    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
-    <skip />
+    <string name="flexible_control_bar_default_song_title" msgid="8418213456162382595">"可以播放了"</string>
+    <string name="flexible_control_bar_default_song_subtitle" msgid="4224524831042946699">"开始播放音乐或播客"</string>
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"点按卡片即可了解详情"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"点按卡片即可启动"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -44,8 +42,7 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"地图已停用。尚未接受《服务条款》"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"地图已停用。请在停止驾车后查看。"</string>
     <string name="widget_picker_title" msgid="449760790234863837">"微件"</string>
-    <!-- no translation found for create_widget (521424301255186323) -->
-    <skip />
+    <string name="create_widget" msgid="521424301255186323">"创建"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"微件预览"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"过滤器图标"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"响应式控制条实验室"</string>
@@ -58,24 +55,14 @@
     <string name="tap_to_configure_widget" msgid="7732960293631557803">"点按即可配置微件"</string>
     <string name="widget_placeholder_title" msgid="7030843795824473042">"需完成微件设置"</string>
     <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"“需完成微件设置”图标"</string>
-    <!-- no translation found for add_widget_text (6861805428911461060) -->
-    <skip />
-    <!-- no translation found for remove_widget (7886903849106228471) -->
-    <skip />
-    <!-- no translation found for dismiss_overlay (2473522464175509842) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_text (7372355677721662170) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_add (750634224951152936) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_cancel (7415777682495171860) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_hang_up_description (2862076586341802125) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_mute_description (4812690125599987437) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_dialpad_description (6554188486999918028) -->
-    <skip />
+    <string name="add_widget_text" msgid="6861805428911461060">"添加微件"</string>
+    <string name="remove_widget" msgid="7886903849106228471">"移除微件"</string>
+    <string name="dismiss_overlay" msgid="2473522464175509842">"关闭叠加层"</string>
+    <string name="widget_pinning_dialog_title" msgid="7256971582375604707">"要让此微件固定显示在主屏幕上吗？"</string>
+    <string name="widget_pinning_dialog_text" msgid="7372355677721662170">"要将“%1$s”（来自“%2$s”）添加到主屏幕吗？"</string>
+    <string name="widget_pinning_dialog_add" msgid="750634224951152936">"添加"</string>
+    <string name="widget_pinning_dialog_cancel" msgid="7415777682495171860">"取消"</string>
+    <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"结束通话"</string>
+    <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"静音"</string>
+    <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"拨号键盘"</string>
 </resources>

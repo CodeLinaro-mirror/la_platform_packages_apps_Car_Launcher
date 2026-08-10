@@ -19,10 +19,8 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"Εφαρμογή εκκίνησης αυτοκινήτου"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
-    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
-    <skip />
-    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
-    <skip />
+    <string name="flexible_control_bar_default_song_title" msgid="8418213456162382595">"Έτοιμο για αναπαραγωγή"</string>
+    <string name="flexible_control_bar_default_song_subtitle" msgid="4224524831042946699">"Έναρξη αναπαραγωγής μουσικής ή podcast"</string>
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"Πατήστε την κάρτα για περισσότερες πληροφορίες"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"Πατήστε την κάρτα για εκκίνηση"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -44,8 +42,7 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"Οι Χάρτες είναι απενεργοποιημένοι. Οι Όροι παροχής υπηρεσιών δεν έγιναν αποδεκτοί"</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"Οι Χάρτες είναι απενεργοποιημένοι. Ελέγξτε μετά την οδήγηση."</string>
     <string name="widget_picker_title" msgid="449760790234863837">"Γραφικά στοιχεία"</string>
-    <!-- no translation found for create_widget (521424301255186323) -->
-    <skip />
+    <string name="create_widget" msgid="521424301255186323">"Δημιουργία"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"Προεπισκόπηση γραφικού στοιχείου"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"Εικονίδιο φιλτραρίσματος"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"Περιβάλλον δοκιμών για την αποκριτική ράβδο ελέγχου"</string>
@@ -58,24 +55,14 @@
     <string name="tap_to_configure_widget" msgid="7732960293631557803">"Πατήστε για διαμόρφωση του γραφικού στοιχείου"</string>
     <string name="widget_placeholder_title" msgid="7030843795824473042">"Απαιτείται ρύθμιση γραφικού στοιχείου"</string>
     <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"Εικονίδιο που υποδεικνύει ότι απαιτείται ρύθμιση γραφικού στοιχείου"</string>
-    <!-- no translation found for add_widget_text (6861805428911461060) -->
-    <skip />
-    <!-- no translation found for remove_widget (7886903849106228471) -->
-    <skip />
-    <!-- no translation found for dismiss_overlay (2473522464175509842) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_text (7372355677721662170) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_add (750634224951152936) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_cancel (7415777682495171860) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_hang_up_description (2862076586341802125) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_mute_description (4812690125599987437) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_dialpad_description (6554188486999918028) -->
-    <skip />
+    <string name="add_widget_text" msgid="6861805428911461060">"Προσθήκη γραφικού στοιχείου"</string>
+    <string name="remove_widget" msgid="7886903849106228471">"Κατάργηση γραφικού στοιχείου"</string>
+    <string name="dismiss_overlay" msgid="2473522464175509842">"Παράβλεψη επικάλυψης"</string>
+    <string name="widget_pinning_dialog_title" msgid="7256971582375604707">"Καρφίτσωμα γραφικού στοιχείου στην αρχική σελίδα;"</string>
+    <string name="widget_pinning_dialog_text" msgid="7372355677721662170">"Θέλετε να προσθέσετε το %1$s (από %2$s) στην αρχική οθόνη;"</string>
+    <string name="widget_pinning_dialog_add" msgid="750634224951152936">"Προσθήκη"</string>
+    <string name="widget_pinning_dialog_cancel" msgid="7415777682495171860">"Ακύρωση"</string>
+    <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"Τερματισμός κλήσης"</string>
+    <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"Σίγαση"</string>
+    <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"Πληκτρολόγιο"</string>
 </resources>
