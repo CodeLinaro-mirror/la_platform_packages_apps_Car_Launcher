@@ -32,7 +32,9 @@ import java.util.Objects;
 public record WidgetConfiguration(
         @NonNull String id,
         @NonNull ComponentName provider,
-        int appWidgetId) {
+        int appWidgetId,
+        int width,
+        int height) {
 
     /**
      * Compact constructor to enforce null checks.

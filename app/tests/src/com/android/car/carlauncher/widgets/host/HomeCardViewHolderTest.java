@@ -95,7 +95,7 @@ public final class HomeCardViewHolderTest {
     public void testBind_setsUpOverlayAndListeners() {
         View itemView = inflateItemView();
         HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
-        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false);
+        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false, -1, -1);
         WidgetInteractionListener interactionListener = mock(WidgetInteractionListener.class);
         OverlayViewHolder.OverlayStateListener overlayListener =
                 mock(OverlayViewHolder.OverlayStateListener.class);

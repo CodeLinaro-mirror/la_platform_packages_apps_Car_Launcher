@@ -32,15 +32,17 @@ public sealed interface WidgetItem permits WidgetItem.HomeCardItem,
 
     /** Represents the Home Card item. */
     record HomeCardItem(
-            boolean showOverlay
+            boolean showOverlay,
+            int width,
+            int height
     ) implements WidgetItem {
         public HomeCardItem() {
-            this(false);
+            this(false, -1, -1);
         }
 
         @Override
         public WidgetItem withOverlay(boolean shown) {
-            return showOverlay == shown ? this : new HomeCardItem(shown);
+            return showOverlay == shown ? this : new HomeCardItem(shown, width, height);
         }
     }
 
@@ -49,18 +51,27 @@ public sealed interface WidgetItem permits WidgetItem.HomeCardItem,
             @NonNull String widgetConfigId,
             int appWidgetId,
             @NonNull View widgetView,
-            boolean showOverlay
+            boolean showOverlay,
+            int width,
+            int height
     ) implements WidgetItem {
         public AppWidgetItem(
                 @NonNull String widgetConfigId, int appWidgetId, @NonNull View widgetView) {
-            this(widgetConfigId, appWidgetId, widgetView, false);
+            this(widgetConfigId, appWidgetId, widgetView, false, -1, -1);
+        }
+
+        public AppWidgetItem(
+                @NonNull String widgetConfigId, int appWidgetId, @NonNull View widgetView,
+                int width, int height) {
+            this(widgetConfigId, appWidgetId, widgetView, false, width, height);
         }
 
         @Override
         public WidgetItem withOverlay(boolean shown) {
             return showOverlay == shown
                     ? this
-                    : new AppWidgetItem(widgetConfigId, appWidgetId, widgetView, shown);
+                    : new AppWidgetItem(widgetConfigId, appWidgetId, widgetView, shown,
+                            width, height);
         }
     }
 

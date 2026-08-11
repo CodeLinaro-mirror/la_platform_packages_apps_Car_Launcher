@@ -33,18 +33,22 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.widgets.CarAppWidgetHost;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.carlauncher.widgets.WidgetConfiguration;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
@@ -76,6 +80,9 @@ public final class WidgetFlowControllerTest {
     @Mock
     private WidgetConfigManager mMockConfigManager;
 
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
+
     private WidgetFlowController mController;
     private ComponentName mProvider1;
     private AppWidgetProviderInfo mInfo1;
@@ -94,6 +101,9 @@ public final class WidgetFlowControllerTest {
         List<AppWidgetProviderInfo> installedProviders = new ArrayList<>();
         installedProviders.add(mInfo1);
         when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(installedProviders);
+
+        when(mMockWidgetRepository.getHomeCardWidth()).thenReturn(-1);
+        when(mMockWidgetRepository.getHomeCardHeight()).thenReturn(-1);
 
         mController = new WidgetFlowController(context, mMockAdapter,
                 mMockAppWidgetHost, mMockAppWidgetManager, mMockWidgetRepository,
@@ -116,8 +126,12 @@ public final class WidgetFlowControllerTest {
     public void testSyncWidgets_alreadyBoundWidget_inflatesAndRenders() {
         int appWidgetId = 123;
         String configId = "config_1";
-        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        WidgetConfiguration config = new WidgetConfiguration(
+                configId, mProvider1, appWidgetId, 300, 250);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(config);
+        when(mMockWidgetRepository.getHomeCardWidth()).thenReturn(400);
+        when(mMockWidgetRepository.getHomeCardHeight()).thenReturn(350);
         when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
         when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
                 .thenReturn(mMockHostView);
@@ -127,11 +141,62 @@ public final class WidgetFlowControllerTest {
         verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(appWidgetId));
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
-                && list.get(0) instanceof WidgetItem.HomeCardItem
+                && list.get(0) instanceof WidgetItem.HomeCardItem hc
+                && hc.width() == 400
+                && hc.height() == 350
                 && list.get(1) instanceof WidgetItem.AppWidgetItem widget
                 && widget.appWidgetId() == appWidgetId
                 && widget.widgetView() == mMockHostView
+                && widget.width() == 300
+                && widget.height() == 250
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
+        ));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSyncWidgets_updatesCachedWidgetDimensions() {
+        int appWidgetId = 123;
+        String configId = "config_1";
+
+        // Initial config with size 300x250
+        WidgetConfiguration initialConfig = new WidgetConfiguration(
+                configId, mProvider1, appWidgetId, 300, 250);
+        List<WidgetConfiguration> initialConfigs = Collections.singletonList(initialConfig);
+
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(initialConfig);
+        when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
+        when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        // Sync first time to populate cache
+        mController.syncWidgets(initialConfigs);
+
+        // Verify it was rendered with initial size
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 3
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.width() == 300
+                && widget.height() == 250
+        ));
+
+        clearInvocations(mMockAdapter);
+
+        // Updated config with new size 400x300
+        WidgetConfiguration updatedConfig = new WidgetConfiguration(
+                configId, mProvider1, appWidgetId, 400, 300);
+        List<WidgetConfiguration> updatedConfigs = Collections.singletonList(updatedConfig);
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(updatedConfig);
+
+        // Sync again with updated dimensions
+        mController.syncWidgets(updatedConfigs);
+
+        // Verify it reflects updated dimensions in published items
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 3
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.width() == 400
+                && widget.height() == 300
         ));
     }
 
@@ -140,7 +205,7 @@ public final class WidgetFlowControllerTest {
         int newAppWidgetId = 456;
         String configId = "config_new";
         WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
-                AppWidgetManager.INVALID_APPWIDGET_ID);
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
         when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
         when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
@@ -168,7 +233,7 @@ public final class WidgetFlowControllerTest {
         int newAppWidgetId = 456;
         String configId = "config_new";
         WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
-                AppWidgetManager.INVALID_APPWIDGET_ID);
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
 
         when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
@@ -197,7 +262,7 @@ public final class WidgetFlowControllerTest {
         int newAppWidgetId = 456;
         String configId = "config_new";
         WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
-                AppWidgetManager.INVALID_APPWIDGET_ID);
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
 
         mInfo1.configure = new ComponentName("com.android.car.carlauncher",
@@ -229,7 +294,8 @@ public final class WidgetFlowControllerTest {
     public void testSyncWidgets_alreadyConfiguredWidget_rendersLiveViewDirectly() {
         int appWidgetId = 123;
         String configId = "config_1";
-        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                appWidgetId, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
 
         mInfo1.configure = new ComponentName("com.android.car.carlauncher",
@@ -257,7 +323,8 @@ public final class WidgetFlowControllerTest {
     public void testSyncWidgets_removesObsoleteWidgets() {
         int appWidgetId1 = 123;
         String configId1 = "config_1";
-        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1, appWidgetId1);
+        WidgetConfiguration config1 = new WidgetConfiguration(configId1, mProvider1,
+                appWidgetId1, -1, -1);
         List<WidgetConfiguration> configs1 = new ArrayList<>();
         configs1.add(config1);
         when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId1)).thenReturn(mInfo1);
@@ -303,7 +370,8 @@ public final class WidgetFlowControllerTest {
     public void testOnConfigurationChanged_reinflatesActiveHostViews() {
         int appWidgetId = 123;
         String configId = "config_1";
-        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                appWidgetId, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
         when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
         when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
@@ -320,7 +388,8 @@ public final class WidgetFlowControllerTest {
     public void testCleanUpFailedWidget_removesFromRepoAndActiveWidgetsAndRefreshesUI() {
         int appWidgetId = 123;
         String configId = "config_1";
-        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1, appWidgetId);
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                appWidgetId, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
         when(mMockAppWidgetManager.getAppWidgetInfo(appWidgetId)).thenReturn(mInfo1);
         when(mMockAppWidgetHost.createView(any(), eq(appWidgetId), eq(mInfo1)))
@@ -354,7 +423,7 @@ public final class WidgetFlowControllerTest {
         int newAppWidgetId = 456;
         String configId = "config_new";
         WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
-                AppWidgetManager.INVALID_APPWIDGET_ID);
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
 
         when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
@@ -386,7 +455,7 @@ public final class WidgetFlowControllerTest {
         int newAppWidgetId = 456;
         String configId = "config_new";
         WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
-                AppWidgetManager.INVALID_APPWIDGET_ID);
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
         List<WidgetConfiguration> configs = Collections.singletonList(config);
 
         mInfo1.configure = new ComponentName("com.android.car.carlauncher",
@@ -503,8 +572,8 @@ public final class WidgetFlowControllerTest {
     @Test
     public void testOnRemoveWidgetClicked_beforeHomeCard_decrementsHomeCardIndex() {
         List<WidgetConfiguration> configs = new ArrayList<>();
-        WidgetConfiguration config1 = new WidgetConfiguration("id1", mProvider1, 1);
-        WidgetConfiguration config2 = new WidgetConfiguration("id2", mProvider1, 2);
+        WidgetConfiguration config1 = new WidgetConfiguration("id1", mProvider1, 1, -1, -1);
+        WidgetConfiguration config2 = new WidgetConfiguration("id2", mProvider1, 2, -1, -1);
         configs.add(config1);
         configs.add(config2);
 
@@ -520,8 +589,8 @@ public final class WidgetFlowControllerTest {
     @Test
     public void testOnRemoveWidgetClicked_afterHomeCard_doesNotDecrementHomeCardIndex() {
         List<WidgetConfiguration> configs = new ArrayList<>();
-        WidgetConfiguration config1 = new WidgetConfiguration("id1", mProvider1, 1);
-        WidgetConfiguration config2 = new WidgetConfiguration("id2", mProvider1, 2);
+        WidgetConfiguration config1 = new WidgetConfiguration("id1", mProvider1, 1, -1, -1);
+        WidgetConfiguration config2 = new WidgetConfiguration("id2", mProvider1, 2, -1, -1);
         configs.add(config1);
         configs.add(config2);
 
@@ -532,5 +601,17 @@ public final class WidgetFlowControllerTest {
 
         verify(mMockWidgetRepository, never()).setHomeCardIndex(anyInt());
         verify(mMockWidgetRepository).removeWidget("id2");
+    }
+
+    @Test
+    public void testOnWidgetResize_delegatesToRepository() {
+        mController.onWidgetResize("config_1", 300, 250);
+        verify(mMockWidgetRepository).updateWidgetSize("config_1", 300, 250);
+    }
+
+    @Test
+    public void testOnHomeCardResize_delegatesToRepository() {
+        mController.onHomeCardResize(400, 350);
+        verify(mMockWidgetRepository).setHomeCardSize(400, 350);
     }
 }
