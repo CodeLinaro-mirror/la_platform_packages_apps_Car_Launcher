@@ -16,18 +16,20 @@
 
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels
 
-import android.content.res.Resources
+import android.content.Context
 import android.view.View
-import android.view.ViewGroup
 import androidx.lifecycle.LifecycleOwner
-import com.android.car.apps.common.CarUiRecyclerViewNoScrollbar
+import androidx.lifecycle.Observer
+import androidx.recyclerview.widget.DefaultItemAnimator
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.android.car.carlauncher.R
+import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.ui.PlaybackCardViewModel
-import com.android.car.media.common.ui.PlaybackQueueController
 
 /**
  * Controller for the Playback Queue panel in the flexible control bar.
+ * Observes media queue and playback state directly without synthetic lifecycle wrappers.
  */
 class QueuePanelController : ScrollablePanelController(
     panelId = R.id.queue_button,
@@ -35,7 +37,14 @@ class QueuePanelController : ScrollablePanelController(
     containerViewId = R.id.queue_container,
     recyclerViewId = R.id.queue_list
 ), MediaDataConsumerPanel {
-    private var queueController: PlaybackQueueController? = null
+
+    private var queueAdapter: ControlBarQueueAdapter? = null
+    private var cachedQueue: List<MediaItemMetadata> = emptyList()
+    private var activeQueueItemId: Long? = null
+    private var playbackViewModel: PlaybackViewModel? = null
+    private var queueObserver: Observer<List<MediaItemMetadata>?>? = null
+    private var stateObserver: Observer<PlaybackViewModel.PlaybackStateWrapper?>? = null
+    private var needsInitialScroll = true
 
     override fun bindMediaData(
         parentView: View,
@@ -43,32 +52,74 @@ class QueuePanelController : ScrollablePanelController(
         playbackViewModel: PlaybackViewModel,
         playbackCardViewModel: PlaybackCardViewModel
     ) {
-        val container = parentView.findViewById<ViewGroup>(containerViewId) ?: return
-        val isLandscape = container
-            .findViewById<CarUiRecyclerViewNoScrollbar>(R.id.queue_list)
-            ?.recyclerView?.layoutManager?.canScrollHorizontally() == true
+        unbind()
+        this.playbackViewModel = playbackViewModel
 
-        val queueLayoutId = if (isLandscape) {
-            R.layout.action_panel_queue_item_landscape
-        } else {
-            R.layout.action_panel_queue_item_portrait
+        val adapter = ControlBarQueueAdapter { item ->
+            item.queueId?.let { id ->
+                playbackViewModel.playbackController.value?.skipToQueueItem(id)
+            }
         }
+        queueAdapter = adapter
+        boundRecyclerView?.adapter = adapter
 
-        queueController = PlaybackQueueController(
-            container,
-            Resources.ID_NULL,
-            queueLayoutId,
-            Resources.ID_NULL,
-            lifecycleOwner,
-            playbackViewModel,
-            playbackCardViewModel.mediaItemsRepository,
-            null, // uxrContentLimiter
-            0 // uxrConfigurationId
-        ).apply {
-            setShowTimeForActiveQueueItem(false)
-            setShowIconForActiveQueueItem(false)
-            setShowThumbnailForQueueItem(true)
-            setShowSubtitleForQueueItem(true)
+        val queueListObserver = Observer<List<MediaItemMetadata>?> { items ->
+            cachedQueue = items ?: emptyList()
+            isEnabled = cachedQueue.isNotEmpty()
+            adapter.submitList(cachedQueue) {
+                if (needsInitialScroll && activeQueueItemId != null) {
+                    scrollToActiveItem()
+                }
+            }
         }
+        queueObserver = queueListObserver
+        playbackViewModel.queue.observe(lifecycleOwner, queueListObserver)
+
+        val playbackStateObserver = Observer<PlaybackViewModel.PlaybackStateWrapper?> { state ->
+            val newId = state?.activeQueueItemId
+            if (activeQueueItemId != newId) {
+                activeQueueItemId = newId
+                scrollToActiveItem()
+            }
+        }
+        stateObserver = playbackStateObserver
+        playbackViewModel.playbackStateWrapper.observe(lifecycleOwner, playbackStateObserver)
+    }
+
+    override fun onPanelOpened(context: Context, container: View, isPortrait: Boolean) {
+        super.onPanelOpened(context, container, isPortrait)
+        boundRecyclerView?.let { rv ->
+            val animator = (rv.itemAnimator as? SimpleItemAnimator) ?: DefaultItemAnimator()
+            animator.supportsChangeAnimations = false
+            rv.itemAnimator = animator
+            rv.adapter = queueAdapter
+        }
+        scrollToActiveItem()
+    }
+
+    override fun onPanelClosed() {
+        needsInitialScroll = true
+        boundRecyclerView?.adapter = null
+        super.onPanelClosed()
+    }
+
+    private fun scrollToActiveItem() {
+        val itemId = activeQueueItemId ?: return
+        val index = queueAdapter?.currentList?.indexOfFirst { it.queueId == itemId } ?: -1
+        if (index >= 0) {
+            needsInitialScroll = false
+            boundRecyclerView?.scrollToPosition(index)
+        }
+    }
+
+    private fun unbind() {
+        val vm = playbackViewModel
+        if (vm != null) {
+            queueObserver?.let { vm.queue.removeObserver(it) }
+            stateObserver?.let { vm.playbackStateWrapper.removeObserver(it) }
+        }
+        queueObserver = null
+        stateObserver = null
+        playbackViewModel = null
     }
 }

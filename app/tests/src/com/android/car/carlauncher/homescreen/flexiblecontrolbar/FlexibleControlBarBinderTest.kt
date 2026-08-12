@@ -194,9 +194,12 @@ class FlexibleControlBarBinderTest {
                 )
                 binder.bind()
 
-                val mockAudioState = mock(CallAudioState::class.java)
-                `when`(mockAudioState.isMuted).thenReturn(true)
-                callAudioStateLiveData.value = mockAudioState
+                val audioState = CallAudioState(
+                    true,
+                    CallAudioState.ROUTE_EARPIECE,
+                    CallAudioState.ROUTE_EARPIECE
+                )
+                callAudioStateLiveData.value = audioState
                 verify(dialerViewSpy).setCallAudioState(true)
             }
         }

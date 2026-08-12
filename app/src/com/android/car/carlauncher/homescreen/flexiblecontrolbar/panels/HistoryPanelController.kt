@@ -16,18 +16,20 @@
 
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels
 
-import android.content.res.Resources
+import android.content.Context
 import android.view.View
-import android.view.ViewGroup
 import androidx.lifecycle.LifecycleOwner
-import com.android.car.apps.common.CarUiRecyclerViewNoScrollbar
+import androidx.lifecycle.Observer
+import androidx.recyclerview.widget.DefaultItemAnimator
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.android.car.carlauncher.R
 import com.android.car.media.common.playback.PlaybackViewModel
+import com.android.car.media.common.source.MediaSource
 import com.android.car.media.common.ui.PlaybackCardViewModel
-import com.android.car.media.common.ui.PlaybackHistoryController
 
 /**
  * Controller for the Playback History panel in the flexible control bar.
+ * Observes history stream directly and manages responsive adapter lifecycle.
  */
 class HistoryPanelController : ScrollablePanelController(
     panelId = R.id.history_button,
@@ -35,7 +37,11 @@ class HistoryPanelController : ScrollablePanelController(
     containerViewId = R.id.history_container,
     recyclerViewId = R.id.history_list
 ), MediaDataConsumerPanel {
-    private var historyController: PlaybackHistoryController? = null
+
+    private var historyAdapter: ControlBarHistoryAdapter? = null
+    private var cachedHistory: List<MediaSource> = emptyList()
+    private var playbackCardViewModel: PlaybackCardViewModel? = null
+    private var historyObserver: Observer<List<MediaSource>?>? = null
 
     override fun bindMediaData(
         parentView: View,
@@ -43,28 +49,43 @@ class HistoryPanelController : ScrollablePanelController(
         playbackViewModel: PlaybackViewModel,
         playbackCardViewModel: PlaybackCardViewModel
     ) {
-        val container = parentView.findViewById<ViewGroup>(containerViewId) ?: return
-        val isLandscape = container
-            .findViewById<CarUiRecyclerViewNoScrollbar>(R.id.history_list)
-            ?.recyclerView?.layoutManager?.canScrollHorizontally() == true
+        unbind()
+        this.playbackCardViewModel = playbackCardViewModel
 
-        val historyLayoutId = if (isLandscape) {
-            R.layout.action_panel_history_item_landscape
-        } else {
-            R.layout.action_panel_history_item_portrait
-        }
+        val adapter = ControlBarHistoryAdapter(lifecycleOwner)
+        historyAdapter = adapter
+        boundRecyclerView?.adapter = adapter
 
-        historyController = PlaybackHistoryController(
-            lifecycleOwner,
-            playbackCardViewModel,
-            container,
-            historyLayoutId,
-            Resources.ID_NULL,
-            0 // uxrConfigurationId
-        ).apply {
-            setupView()
+        val historyListObserver = Observer<List<MediaSource>?> { items ->
+            cachedHistory = items ?: emptyList()
+            isEnabled = cachedHistory.isNotEmpty()
+            adapter.submitList(cachedHistory)
         }
-        // Global playback history is available across sessions.
-        isEnabled = true
+        historyObserver = historyListObserver
+        playbackCardViewModel.historyList.observe(lifecycleOwner, historyListObserver)
+    }
+
+    override fun onPanelOpened(context: Context, container: View, isPortrait: Boolean) {
+        super.onPanelOpened(context, container, isPortrait)
+        boundRecyclerView?.let { rv ->
+            val animator = (rv.itemAnimator as? SimpleItemAnimator) ?: DefaultItemAnimator()
+            animator.supportsChangeAnimations = false
+            rv.itemAnimator = animator
+            rv.adapter = historyAdapter
+        }
+    }
+
+    override fun onPanelClosed() {
+        boundRecyclerView?.adapter = null
+        super.onPanelClosed()
+    }
+
+    private fun unbind() {
+        val vm = playbackCardViewModel
+        if (vm != null) {
+            historyObserver?.let { vm.historyList.removeObserver(it) }
+        }
+        historyObserver = null
+        playbackCardViewModel = null
     }
 }

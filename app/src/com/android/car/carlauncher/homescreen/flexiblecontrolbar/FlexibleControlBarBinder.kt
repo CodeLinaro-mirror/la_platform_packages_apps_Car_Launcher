@@ -18,9 +18,7 @@ package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.content.Context
 import android.util.Log
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.ui.PlaybackCardViewModel
 
@@ -38,24 +36,14 @@ class FlexibleControlBarBinder(
     private val playbackCardViewModel: PlaybackCardViewModel
 ) {
 
-    private class ControllerLifecycle : LifecycleOwner {
-        private val registry = LifecycleRegistry(this)
-        override val lifecycle: Lifecycle = registry
-
-        fun markCreated() { registry.currentState = Lifecycle.State.CREATED }
-        fun markStarted() { registry.currentState = Lifecycle.State.STARTED }
-        fun markDestroyed() { registry.currentState = Lifecycle.State.DESTROYED }
-    }
-
-    private var controllersLifecycle: ControllerLifecycle? = null
-
     /**
-     * Cleans up resources and unregisters observers.
-     * Should be called from the host fragment's onDestroyView.
+     * No-op lifecycle cleanup method.
+     *
+     * LiveData observers and view subscriptions are automatically scoped to and unbound by
+     * the [androidx.lifecycle.LifecycleOwner] passed during [bind], so no manual unregistration is performed here.
      */
     fun destroy() {
-        controllersLifecycle?.markDestroyed()
-        controllersLifecycle = null
+        // No-op: Observers are tied to fragment's viewLifecycleOwner.
     }
 
     /**
@@ -68,7 +56,7 @@ class FlexibleControlBarBinder(
     }
 
     private fun setupMediaBindings() {
-        // 1. Observe Media UI State and Progress
+        // Observe Media UI State and Progress
         mediaViewModel.mediaUiStateLiveData.observe(lifecycleOwner) { state ->
             if (state != null) {
                 view.mediaView.setMediaUiState(state)
@@ -80,7 +68,7 @@ class FlexibleControlBarBinder(
             }
         }
 
-        // 2. Bind Media interaction callbacks
+        // Bind Media interaction callbacks
         view.mediaView.onPlayPauseClickListener = { mediaViewModel.playPause() }
         view.mediaView.onSkipNextClickListener = { mediaViewModel.skipNext() }
         view.mediaView.onSkipPrevClickListener = { mediaViewModel.skipPrev() }
@@ -134,16 +122,9 @@ class FlexibleControlBarBinder(
     }
 
     private fun bindQueueAndHistoryControllers() {
-        controllersLifecycle?.markDestroyed()
-        val newLifecycle = ControllerLifecycle().apply {
-            markCreated()
-            markStarted()
-        }
-        controllersLifecycle = newLifecycle
-
         val additionalControlsView = view.mediaView.getAdditionalControlsView()
         additionalControlsView?.bindMediaPanels(
-            newLifecycle,
+            lifecycleOwner,
             playbackViewModel,
             playbackCardViewModel
         )
