@@ -187,7 +187,7 @@ public final class WidgetViewHolderTest {
 
         holder.unbind();
 
-        verify(mockHostView, never()).bind(anyInt(), anyInt());
+        verify(mockHostView, never()).bind(anyInt(), anyInt(), anyInt(), anyInt());
     }
 
     @Test
@@ -206,7 +206,7 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget1, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
         holder.bind(appWidget2, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
-        verify(mockHostView1, never()).bind(anyInt(), anyInt());
+        verify(mockHostView1, never()).bind(anyInt(), anyInt(), anyInt(), anyInt());
     }
 
     @Test
@@ -244,32 +244,26 @@ public final class WidgetViewHolderTest {
         // Trigger layout change pass with height = 0
         widgetContainer.layout(0, 0, 300, 0);
 
-        verify(mockHostView).bind(300, 0);
+        verify(mockHostView).bind(300, 0, -1, -1);
         assertEquals(400, widgetContainer.getLayoutParams().height);
     }
 
     @Test
-    public void testBind_whenHostViewHasCalculatedDimensions_doesNotCallBind() {
+    public void testBind_callsBindWithCustomSizes() {
         View itemView = inflateItemView();
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
         ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
-        // Ensure container is laid out to trigger the immediate bind flow
-        // if it weren't for the flag.
         widgetContainer.layout(0, 0, 300, 300);
 
         CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
-        when(mockHostView.hasCalculatedDimensions()).thenReturn(true); // FLAG IS TRUE!
         when(mockHostView.getWidgetHeight()).thenReturn(500);
         when(mockHostView.getWidgetWidth()).thenReturn(300);
 
         WidgetItem.AppWidgetItem appWidget =
-                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView, 400, 350);
         holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
-        // Verify bind was never called
-        verify(mockHostView, never()).bind(anyInt(), anyInt());
-
-        // But dimensions should still be updated
+        verify(mockHostView).bind(300, 300, 400, 350);
         assertEquals(500, widgetContainer.getLayoutParams().height);
     }
 }

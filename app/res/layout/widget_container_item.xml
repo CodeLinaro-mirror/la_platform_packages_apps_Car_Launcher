@@ -18,7 +18,8 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="@style/WidgetListItemAttributes">
+    style="@style/WidgetListItemAttributes"
+    android:clipChildren="false">
 
     <FrameLayout
         android:id="@+id/widget_container"
@@ -32,6 +33,7 @@
         android:id="@+id/widget_overlay"
         android:visibility="gone"
         style="@style/WidgetOverlay"
+        android:clipChildren="false"
         app:layout_constraintTop_toTopOf="@id/widget_container"
         app:layout_constraintBottom_toBottomOf="@id/widget_container"
         app:layout_constraintStart_toStartOf="@id/widget_container"
@@ -51,5 +53,7 @@
                 style="@style/WidgetAddWidgetButton"
                 android:contentDescription="@string/add_widget_text" />
         </LinearLayout>
+
+        <include layout="@layout/widget_resize_handles" />
     </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
