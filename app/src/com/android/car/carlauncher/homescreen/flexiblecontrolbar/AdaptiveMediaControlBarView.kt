@@ -32,6 +32,7 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 import com.android.car.apps.common.imaging.ImageBinder
 import com.android.car.carlauncher.R
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels.ControlBarPanel
 import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
@@ -80,6 +81,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
     private var stableHeight: Int = 0
     private var lastMediaUiState: MediaUiState? = null
     private var lastPlaybackProgress: PlaybackProgress? = null
+    private val customAuxiliaryPanels = LinkedHashSet<ControlBarPanel>()
 
     var onPlayPauseClickListener: (() -> Unit)? = null
     var onSkipNextClickListener: (() -> Unit)? = null
@@ -162,6 +164,23 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
     }
 
     /**
+     * Registers a custom auxiliary panel controller into the active additional controls view
+     * and preserves it across responsive layout reflows (e.g. portrait/landscape switches).
+     */
+    fun registerAuxiliaryPanel(panel: ControlBarPanel) {
+        customAuxiliaryPanels.add(panel)
+        getAdditionalControlsView()?.registerPanelController(panel)
+    }
+
+    /**
+     * Unregisters a custom auxiliary panel controller.
+     */
+    fun unregisterAuxiliaryPanel(panel: ControlBarPanel) {
+        customAuxiliaryPanels.remove(panel)
+        getAdditionalControlsView()?.unregisterPanelController(panel)
+    }
+
+    /**
      * Set the active layout resource dynamically, performing lazy inflation.
      */
     private fun setLayoutResource(layoutResId: Int) {
@@ -197,6 +216,12 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
                 }
             }
             iconView.clipToOutline = true
+        }
+
+        holder.additionalControlsView?.let { additionalControlsView ->
+            for (customPanel in customAuxiliaryPanels) {
+                additionalControlsView.registerPanelController(customPanel)
+            }
         }
 
         executeInteractiveBindings(holder)
