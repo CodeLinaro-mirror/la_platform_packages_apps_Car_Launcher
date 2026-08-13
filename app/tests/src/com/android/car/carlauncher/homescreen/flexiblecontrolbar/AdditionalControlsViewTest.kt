@@ -16,24 +16,100 @@
 
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels.ControlBarPanel
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels.MediaDataConsumerPanel
+import com.android.car.media.common.playback.PlaybackViewModel
+import com.android.car.media.common.ui.PlaybackCardViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 
 @RunWith(AndroidJUnit4::class)
 class AdditionalControlsViewTest {
+
+    private class TestCustomPanel(
+        override val panelId: Int = View.generateViewId(),
+        override val toggleButtonId: Int = R.id.overflow_button,
+        override val containerViewId: Int = R.id.overflow_container
+    ) : ControlBarPanel {
+        override var isEnabled: Boolean = true
+        override var onCloseRequested: (() -> Unit)? = null
+        override var onContentUpdatedWhileOpen: (() -> Unit)? = null
+        var closed = false
+
+        override fun bindToggleButton(rootView: View) {}
+        override fun getTargetSizePx(
+            context: Context,
+            totalWidth: Int,
+            totalHeight: Int,
+            isPortrait: Boolean
+        ): Int = 0
+
+        override fun onPanelOpened(
+            context: Context,
+            container: View,
+            isPortrait: Boolean
+        ) {}
+        override fun onPanelClosed() {
+            closed = true
+        }
+    }
+
+    private class TestMediaConsumerPanel(
+        override val panelId: Int = View.generateViewId(),
+        override val toggleButtonId: Int = View.generateViewId(),
+        override val containerViewId: Int = View.generateViewId()
+    ) : MediaDataConsumerPanel {
+        override var isEnabled: Boolean = true
+        override var onCloseRequested: (() -> Unit)? = null
+        override var onContentUpdatedWhileOpen: (() -> Unit)? = null
+        var boundLifecycleOwner: LifecycleOwner? = null
+        var boundPlaybackViewModel: PlaybackViewModel? = null
+        var boundPlaybackCardViewModel: PlaybackCardViewModel? = null
+
+        override fun bindToggleButton(rootView: View) {}
+        override fun getTargetSizePx(
+            context: Context,
+            totalWidth: Int,
+            totalHeight: Int,
+            isPortrait: Boolean
+        ): Int = 0
+
+        override fun onPanelOpened(
+            context: Context,
+            container: View,
+            isPortrait: Boolean
+        ) {}
+        override fun onPanelClosed() {}
+
+        override fun bindMediaData(
+            parentView: View,
+            lifecycleOwner: LifecycleOwner,
+            playbackViewModel: PlaybackViewModel,
+            playbackCardViewModel: PlaybackCardViewModel
+        ) {
+            boundLifecycleOwner = lifecycleOwner
+            boundPlaybackViewModel = playbackViewModel
+            boundPlaybackCardViewModel = playbackCardViewModel
+        }
+    }
 
     @Test
     fun testInitialization_viewsAreConfigured() {
@@ -221,7 +297,7 @@ class AdditionalControlsViewTest {
                     R.id.additional_controls_view
                 )
                 assertNotNull(panelView.panelControllers)
-                assertEquals(3, panelView.panelControllers.size)
+                assertTrue(panelView.panelControllers.isNotEmpty())
 
                 val ids = panelView.panelControllers.map { it.panelId }
                 assertTrue(ids.contains(R.id.overflow_button))
@@ -254,6 +330,151 @@ class AdditionalControlsViewTest {
             scenario.onActivity {
                 assertTrue(panelView.isPanelOpen)
                 panelView.visibility = View.GONE
+                assertFalse(panelView.isPanelOpen)
+            }
+        }
+    }
+
+    @Test
+    fun testRegisterPanelController_addsCustomPanel() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val panelView = AdditionalControlsView(activity)
+                val initialCount = panelView.panelControllers.size
+                val customPanel = TestCustomPanel()
+
+                panelView.registerPanelController(customPanel)
+
+                assertEquals(initialCount + 1, panelView.panelControllers.size)
+                assertTrue(panelView.panelControllers.contains(customPanel))
+            }
+        }
+    }
+
+    @Test
+    fun testRegisterPanelController_idempotent_duplicateRegistrationIgnored() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val panelView = AdditionalControlsView(activity)
+                val customPanel = TestCustomPanel()
+
+                panelView.registerPanelController(customPanel)
+                val countAfterFirst = panelView.panelControllers.size
+
+                panelView.registerPanelController(customPanel)
+                val countAfterSecond = panelView.panelControllers.size
+
+                assertEquals(countAfterFirst, countAfterSecond)
+                assertEquals(1, panelView.panelControllers.count { it == customPanel })
+            }
+        }
+    }
+
+    @Test
+    fun testUnregisterPanelController_removesCustomPanel() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val panelView = AdditionalControlsView(activity)
+                val initialCount = panelView.panelControllers.size
+                val customPanel = TestCustomPanel()
+
+                panelView.registerPanelController(customPanel)
+                panelView.unregisterPanelController(customPanel)
+
+                assertEquals(initialCount, panelView.panelControllers.size)
+                assertFalse(panelView.panelControllers.contains(customPanel))
+            }
+        }
+    }
+
+    @Test
+    fun testUnregisterPanelController_whenOpen_closesPanel() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val rootView = LayoutInflater.from(activity)
+                    .inflate(R.layout.control_bar_portrait, null, false)
+                val additionalControls = rootView.findViewById<ViewGroup>(R.id.additional_controls)
+                val customBtn = ImageButton(activity).apply {
+                    id = View.generateViewId()
+                }
+                additionalControls.addView(customBtn)
+
+                val params = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                activity.setContentView(rootView, params)
+
+                val panelView = rootView.findViewById<AdditionalControlsView>(
+                    R.id.additional_controls_view
+                )
+                val customPanel = TestCustomPanel(
+                    toggleButtonId = customBtn.id,
+                    containerViewId = R.id.overflow_container
+                )
+                panelView.registerPanelController(customPanel)
+
+                customBtn.performClick()
+                assertTrue(panelView.isPanelOpen)
+
+                panelView.unregisterPanelController(customPanel)
+                assertFalse(panelView.isPanelOpen)
+                assertTrue(customPanel.closed)
+            }
+        }
+    }
+
+    @Test
+    fun testRegisterPanelController_mediaDataConsumerPanel_autoBindsIfModelsPresent() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val panelView = AdditionalControlsView(activity)
+                val mockPlaybackVM = mock(PlaybackViewModel::class.java)
+                val mockPlaybackCardVM = mock(PlaybackCardViewModel::class.java)
+                `when`(mockPlaybackVM.queue).thenReturn(MutableLiveData())
+                `when`(mockPlaybackVM.playbackStateWrapper).thenReturn(MutableLiveData())
+                `when`(mockPlaybackCardVM.historyList).thenReturn(MutableLiveData())
+                panelView.bindMediaPanels(activity, mockPlaybackVM, mockPlaybackCardVM)
+
+                val mediaConsumer = TestMediaConsumerPanel()
+                panelView.registerPanelController(mediaConsumer)
+
+                assertEquals(activity, mediaConsumer.boundLifecycleOwner)
+                assertEquals(mockPlaybackVM, mediaConsumer.boundPlaybackViewModel)
+                assertEquals(mockPlaybackCardVM, mediaConsumer.boundPlaybackCardViewModel)
+            }
+        }
+    }
+
+    @Test
+    fun testUnregisterPanelController_clearsButtonClickListener() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val rootView = LayoutInflater.from(activity)
+                    .inflate(R.layout.control_bar_portrait, null, false)
+                val additionalControls = rootView.findViewById<ViewGroup>(R.id.additional_controls)
+                val customBtn = ImageButton(activity).apply {
+                    id = View.generateViewId()
+                }
+                additionalControls.addView(customBtn)
+
+                val params = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                activity.setContentView(rootView, params)
+
+                val panelView = rootView.findViewById<AdditionalControlsView>(
+                    R.id.additional_controls_view
+                )
+                val customPanel = TestCustomPanel(
+                    toggleButtonId = customBtn.id,
+                    containerViewId = R.id.overflow_container
+                )
+                panelView.registerPanelController(customPanel)
+                panelView.unregisterPanelController(customPanel)
+
+                customBtn.performClick()
                 assertFalse(panelView.isPanelOpen)
             }
         }

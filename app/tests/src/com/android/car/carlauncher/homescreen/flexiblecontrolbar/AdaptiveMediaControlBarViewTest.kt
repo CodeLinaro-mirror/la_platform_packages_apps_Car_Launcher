@@ -25,19 +25,23 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.car.carlauncher.CarLauncherViewModelTest
 import com.android.car.carlauncher.R
+import com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels.ControlBarPanel
 import com.android.car.media.common.MediaItemMetadata
 import com.android.car.media.common.playback.PlaybackProgress
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.source.MediaSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 
 @RunWith(AndroidJUnit4::class)
 class AdaptiveMediaControlBarViewTest {
@@ -593,8 +597,8 @@ class AdaptiveMediaControlBarViewTest {
             }
 
             scenario.onActivity {
-                val progress = org.mockito.Mockito.mock(PlaybackProgress::class.java)
-                org.mockito.Mockito.`when`(progress.hasTime()).thenReturn(false)
+                val progress = mock(PlaybackProgress::class.java)
+                `when`(progress.hasTime()).thenReturn(false)
                 mediaView.setMediaProgress(progress)
             }
 
@@ -668,6 +672,99 @@ class AdaptiveMediaControlBarViewTest {
                     mediaSource = null
                 )
                 mediaView.setMediaUiState(state)
+            }
+        }
+    }
+
+    @Test
+    fun testRegisterAuxiliaryPanel_retainsAcrossLayoutReflow() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+            val customPanel = mock(ControlBarPanel::class.java)
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val ratioThreshold = mediaView.resources.getFloat(
+                    R.dimen.control_bar_aspect_ratio_threshold
+                )
+                val heightPx = 400
+                val portraitWidth = (heightPx * (ratioThreshold * 0.5f)).toInt()
+                val params = FrameLayout.LayoutParams(portraitWidth, heightPx)
+                activity.setContentView(mediaView, params)
+                mediaView.registerAuxiliaryPanel(customPanel)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val additionalControlsView = mediaView.getAdditionalControlsView()
+                assertNotNull(additionalControlsView)
+                assertTrue(additionalControlsView!!.panelControllers.contains(customPanel))
+
+                val heightPx = 400
+                val ratioThreshold = mediaView.resources.getFloat(
+                    R.dimen.control_bar_aspect_ratio_threshold
+                )
+                val landscapeWidth = (heightPx * (ratioThreshold * 2.0f)).toInt()
+                mediaView.measure(
+                    View.MeasureSpec.makeMeasureSpec(landscapeWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
+                )
+                mediaView.layout(0, 0, landscapeWidth, heightPx)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val newAdditionalControlsView = mediaView.getAdditionalControlsView()
+                assertNotNull(newAdditionalControlsView)
+                assertTrue(newAdditionalControlsView!!.panelControllers.contains(customPanel))
+            }
+        }
+    }
+
+    @Test
+    fun testUnregisterAuxiliaryPanel_notReRegisteredAcrossLayoutReflow() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+            val customPanel = mock(ControlBarPanel::class.java)
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val ratioThreshold = mediaView.resources.getFloat(
+                    R.dimen.control_bar_aspect_ratio_threshold
+                )
+                val heightPx = 400
+                val portraitWidth = (heightPx * (ratioThreshold * 0.5f)).toInt()
+                val params = FrameLayout.LayoutParams(portraitWidth, heightPx)
+                activity.setContentView(mediaView, params)
+                mediaView.registerAuxiliaryPanel(customPanel)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val additionalControlsView = mediaView.getAdditionalControlsView()
+                assertNotNull(additionalControlsView)
+                assertTrue(additionalControlsView!!.panelControllers.contains(customPanel))
+
+                mediaView.unregisterAuxiliaryPanel(customPanel)
+                assertFalse(additionalControlsView.panelControllers.contains(customPanel))
+
+                val heightPx = 400
+                val ratioThreshold = mediaView.resources.getFloat(
+                    R.dimen.control_bar_aspect_ratio_threshold
+                )
+                val landscapeWidth = (heightPx * (ratioThreshold * 2.0f)).toInt()
+                mediaView.measure(
+                    View.MeasureSpec.makeMeasureSpec(landscapeWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY)
+                )
+                mediaView.layout(0, 0, landscapeWidth, heightPx)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+            scenario.onActivity {
+                val newAdditionalControlsView = mediaView.getAdditionalControlsView()
+                assertNotNull(newAdditionalControlsView)
+                assertFalse(newAdditionalControlsView!!.panelControllers.contains(customPanel))
             }
         }
     }
