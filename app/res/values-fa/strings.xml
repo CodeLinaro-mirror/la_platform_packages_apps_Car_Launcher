@@ -19,10 +19,8 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_title" msgid="1056886619192068947">"راه‌انداز خودرو"</string>
     <string name="default_media_song_title" msgid="7837564242036091946"></string>
-    <!-- no translation found for flexible_control_bar_default_song_title (8418213456162382595) -->
-    <skip />
-    <!-- no translation found for flexible_control_bar_default_song_subtitle (4224524831042946699) -->
-    <skip />
+    <string name="flexible_control_bar_default_song_title" msgid="8418213456162382595">"آماده برای پخش"</string>
+    <string name="flexible_control_bar_default_song_subtitle" msgid="4224524831042946699">"شروع پخش موسیقی یا پادکست"</string>
     <string name="tap_for_more_info_text" msgid="4240146824238692769">"برای اطلاعات بیشتر، روی کارت تک‌ضرب بزنید"</string>
     <string name="tap_to_launch_text" msgid="7150379866796152196">"برای راه‌اندازی، روی کارت تک‌ضرب بزنید"</string>
     <string name="ongoing_call_duration_text_separator" msgid="2140398350095052096">" • "</string>
@@ -44,8 +42,7 @@
     <string name="map_tos_review_button_text" msgid="5609545803755287215">"‫Maps غیرفعال است. «شرایط خدمات» پذیرفته نشده است."</string>
     <string name="map_tos_review_button_distraction_optimized_text" msgid="2126379934796527013">"‫Maps غیرفعال است. پس‌از توقف مرور کنید."</string>
     <string name="widget_picker_title" msgid="449760790234863837">"ابزاره‌ها"</string>
-    <!-- no translation found for create_widget (521424301255186323) -->
-    <skip />
+    <string name="create_widget" msgid="521424301255186323">"ایجاد کردن"</string>
     <string name="widget_preview_description" msgid="1245141919493692088">"پیش‌نمایش ابزاره"</string>
     <string name="widget_picker_filter_icon_description" msgid="916424504187237034">"نماد فیلتر"</string>
     <string name="control_bar_debug_title" msgid="1983342149631149548">"محیط آزمایشی نوار کنترل واکنش‌گرا"</string>
@@ -58,24 +55,14 @@
     <string name="tap_to_configure_widget" msgid="7732960293631557803">"برای پیکربندی ابزاره، تک‌ضرب بزنید"</string>
     <string name="widget_placeholder_title" msgid="7030843795824473042">"راه‌اندازی ابزاره لازم است"</string>
     <string name="widget_placeholder_icon_desc" msgid="5320842276456659">"نماد نیاز به راه‌اندازی ابزاره"</string>
-    <!-- no translation found for add_widget_text (6861805428911461060) -->
-    <skip />
-    <!-- no translation found for remove_widget (7886903849106228471) -->
-    <skip />
-    <!-- no translation found for dismiss_overlay (2473522464175509842) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_title (7256971582375604707) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_text (7372355677721662170) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_add (750634224951152936) -->
-    <skip />
-    <!-- no translation found for widget_pinning_dialog_cancel (7415777682495171860) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_hang_up_description (2862076586341802125) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_mute_description (4812690125599987437) -->
-    <skip />
-    <!-- no translation found for control_bar_dialer_dialpad_description (6554188486999918028) -->
-    <skip />
+    <string name="add_widget_text" msgid="6861805428911461060">"افزودن ابزاره"</string>
+    <string name="remove_widget" msgid="7886903849106228471">"برداشتن ابزاره"</string>
+    <string name="dismiss_overlay" msgid="2473522464175509842">"بستن رونهاد"</string>
+    <string name="widget_pinning_dialog_title" msgid="7256971582375604707">"ابزاره به «صفحه اصلی» سنجاق شود؟"</string>
+    <string name="widget_pinning_dialog_text" msgid="7372355677721662170">"می‌خواهید %1$s (از %2$s) را به صفحه اصلی اضافه کنید؟"</string>
+    <string name="widget_pinning_dialog_add" msgid="750634224951152936">"افزودن"</string>
+    <string name="widget_pinning_dialog_cancel" msgid="7415777682495171860">"لغو"</string>
+    <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"پایان تماس"</string>
+    <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"صامت کردن"</string>
+    <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"صفحه‌کلید"</string>
 </resources>

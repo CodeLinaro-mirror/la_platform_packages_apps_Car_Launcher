@@ -33,7 +33,10 @@ abstract class ScrollablePanelController(
     override val containerViewId: Int,
     private val recyclerViewId: Int
 ) : ControlBarPanel {
+
+    protected var boundRecyclerView: RecyclerView? = null
     private var toggleButton: View? = null
+
     override var onCloseRequested: (() -> Unit)? = null
     override var onContentUpdatedWhileOpen: (() -> Unit)? = null
 
@@ -45,19 +48,6 @@ abstract class ScrollablePanelController(
                 onCloseRequested?.invoke()
             }
         }
-
-    override fun bindToggleButton(rootView: View) {
-        toggleButton = rootView.findViewById(toggleButtonId)
-        updateButtonState()
-    }
-
-    private fun updateButtonState() {
-        val button = toggleButton ?: return
-        button.isEnabled = isEnabled
-        val enabledAlpha = button.resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
-        val disabledAlpha = button.resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
-        button.alpha = if (isEnabled) enabledAlpha else disabledAlpha
-    }
 
     private val disallowInterceptListener = object : RecyclerView.OnItemTouchListener {
         override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
@@ -71,6 +61,11 @@ abstract class ScrollablePanelController(
         override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
     }
 
+    override fun bindToggleButton(rootView: View) {
+        toggleButton = rootView.findViewById(toggleButtonId)
+        updateButtonState()
+    }
+
     override fun getTargetSizePx(
         context: Context,
         totalWidth: Int,
@@ -80,8 +75,6 @@ abstract class ScrollablePanelController(
         val maxPercentage = context.resources.getFloat(R.dimen.control_bar_panel_max_percentage)
         return (if (isPortrait) totalHeight * maxPercentage else totalWidth * maxPercentage).toInt()
     }
-
-    private var boundRecyclerView: RecyclerView? = null
 
     override fun onPanelOpened(context: Context, container: View, isPortrait: Boolean) {
         val recyclerView = container.findViewById<CarUiRecyclerViewNoScrollbar>(
@@ -96,5 +89,13 @@ abstract class ScrollablePanelController(
     override fun onPanelClosed() {
         boundRecyclerView?.removeOnItemTouchListener(disallowInterceptListener)
         boundRecyclerView = null
+    }
+
+    private fun updateButtonState() {
+        val button = toggleButton ?: return
+        button.isEnabled = isEnabled
+        val enabledAlpha = button.resources.getFloat(R.dimen.control_bar_enabled_button_alpha)
+        val disabledAlpha = button.resources.getFloat(R.dimen.control_bar_disabled_button_alpha)
+        button.alpha = if (isEnabled) enabledAlpha else disabledAlpha
     }
 }

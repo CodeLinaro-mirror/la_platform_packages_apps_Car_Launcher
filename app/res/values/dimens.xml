@@ -138,6 +138,14 @@
     <dimen name="default_widget_height">400dp</dimen>
     <dimen name="max_widget_width">500dp</dimen>
     <dimen name="max_widget_height">500dp</dimen>
+    <dimen name="widget_resize_min_width">380dp</dimen>
+    <dimen name="widget_resize_max_width">800dp</dimen>
+    <dimen name="widget_resize_min_height">280dp</dimen>
+    <dimen name="widget_resize_max_height">800dp</dimen>
+    <dimen name="widget_resize_handle_length">100dp</dimen>
+    <dimen name="widget_resize_handle_thickness">48dp</dimen>
+    <dimen name="widget_resize_handle_margin">-24dp</dimen>
+    <dimen name="widget_resize_handle_icon_size">48dp</dimen>
     <dimen name="widget_divider_size">@dimen/main_screen_widget_margin</dimen>
     <item name="widget_scale_factor" type="dimen" format="float">1.5</item>
     <!-- The fraction of the target widget's dimensions that the dragged widget's shadow
@@ -147,10 +155,6 @@
 
     <dimen name="car_panel_border_width">3dp</dimen>
 
-    <!-- Control Bar Static Configuration -->
-    <dimen name="control_bar_height">411dp</dimen>
-    <dimen name="control_bar_media_card_radius">48dp</dimen>
-    <dimen name="control_bar_media_card_padding">32dp</dimen>
     <!-- ============================================== -->
     <!-- Flexible Media Control Bar dimens              -->
     <!-- ============================================== -->
@@ -163,64 +167,76 @@
     <dimen name="control_bar_landscape_medium_width_threshold">830dp</dimen>
     <dimen name="control_bar_seekbar_timer_width_threshold">400dp</dimen>
 
-    <!-- Static Media Configs -->
+    <!-- Core Media Control Bar Configs -->
+    <dimen name="control_bar_height">411dp</dimen>
     <dimen name="control_bar_core_controls_min_height">108dp</dimen>
+    <dimen name="control_bar_portrait_small_core_controls_height">88dp</dimen>
+    <dimen name="control_bar_edge_margin">16dp</dimen>
+    <dimen name="control_bar_media_card_radius">48dp</dimen>
+    <dimen name="control_bar_media_card_padding">32dp</dimen>
     <dimen name="control_bar_media_card_view_end_margin">48dp</dimen>
-    <dimen name="control_bar_media_card_icon_size">48dp</dimen>
-    <dimen name="control_bar_media_card_custom_action_spacing">72dp</dimen>
-    <dimen name="control_bar_media_card_custom_action_size">40dp</dimen>
-    <dimen name="control_bar_media_card_seek_bar_height">56dp</dimen>
     <dimen name="control_bar_media_card_view_separation_margin">32dp</dimen>
-    <dimen name="control_bar_media_card_half_pill_button_width">120dp</dimen>
-    <dimen name="control_bar_media_card_pill_button_width">160dp</dimen>
+    <dimen name="control_bar_media_card_icon_size">48dp</dimen>
     <dimen name="control_bar_media_card_app_icon_size">26dp</dimen>
     <dimen name="control_bar_app_icon_size">36dp</dimen>
-    <dimen name="control_bar_edge_margin">16dp</dimen>
     <item name="control_bar_enabled_button_alpha" format="float" type="dimen">1.0</item>
     <item name="control_bar_disabled_button_alpha" format="float" type="dimen">0.2</item>
-    <item name="control_bar_panel_max_percentage" format="float" type="dimen">0.8</item>
-    <item name="control_bar_panel_drag_close_threshold_percentage" format="float" type="dimen">0.2</item>
-    <dimen name="control_bar_action_placeholder_size">22dp</dimen>
-    <dimen name="control_bar_action_placeholder_stroke_width">3dp</dimen>
+    <!-- Album Art -->
     <dimen name="control_bar_media_card_album_art_size">200dp</dimen>
+    <dimen name="control_bar_album_art_max_height">264dp</dimen>
+    <dimen name="control_bar_album_art_min_height">36dp</dimen>
+    <!-- Seek Bar and Playback Controls -->
+    <dimen name="control_bar_media_card_seek_bar_height">56dp</dimen>
+    <dimen name="control_bar_seekbar_track_thickness">8dp</dimen>
+    <dimen name="control_bar_play_pause_min_width">156dp</dimen>
+    <dimen name="control_bar_play_pause_max_width">240dp</dimen>
+    <dimen name="control_bar_media_card_playback_button_icon_padding">20dp</dimen>
+    <dimen name="control_bar_media_card_half_pill_button_width">120dp</dimen>
+    <dimen name="control_bar_media_card_pill_button_width">160dp</dimen>
+    <!-- Secondary and Custom Action Buttons -->
+    <dimen name="control_bar_secondary_action_button_size">56dp</dimen>
+    <dimen name="control_bar_secondary_action_button_padding">10dp</dimen>
+    <dimen name="control_bar_media_card_custom_action_spacing">72dp</dimen>
+    <dimen name="control_bar_media_card_custom_action_size">40dp</dimen>
     <dimen name="control_bar_media_card_custom_action_layout_horizontal_padding">38dp</dimen>
-    <dimen name="control_bar_media_card_queue_item_thumbnail_size">112dp</dimen>
-    <dimen name="control_bar_media_card_queue_margin">24dp</dimen>
-    <dimen name="control_bar_media_card_queue_item_card_width">320dp</dimen>
+    <!-- Typography and Titles -->
     <dimen name="control_bar_media_card_title_height">56dp</dimen>
     <dimen name="control_bar_media_card_title_default_text_size">44sp</dimen>
     <dimen name="control_bar_media_card_title_animation_height">40dp</dimen>
+    <dimen name="control_bar_media_card_subtitle_top_margin">8dp</dimen>
+
+    <!-- Control Bar Panel Configs -->
+    <dimen name="control_bar_additional_panel_size">88dp</dimen>
+    <dimen name="control_bar_additional_button_size">56dp</dimen>
+    <dimen name="control_bar_panel_drag_handle_size">56dp</dimen>
+    <dimen name="control_bar_drag_handle_length">72dp</dimen>
+    <dimen name="control_bar_drag_handle_thickness">8dp</dimen>
+    <item name="control_bar_panel_max_percentage" format="float" type="dimen">0.8</item>
+    <item name="control_bar_panel_drag_close_threshold_percentage" format="float" type="dimen">0.2</item>
+
+    <!-- Action Panel Configs -->
+    <dimen name="control_bar_action_panel_item_spacing">8dp</dimen>
+    <dimen name="control_bar_action_placeholder_size">22dp</dimen>
+    <dimen name="control_bar_action_placeholder_stroke_width">3dp</dimen>
+
+    <!-- Queue Panel Configs -->
+    <dimen name="control_bar_queue_item_height_portrait">96dp</dimen>
+    <dimen name="control_bar_queue_item_width_landscape">480dp</dimen>
+    <dimen name="control_bar_media_card_queue_margin">24dp</dimen>
+    <dimen name="control_bar_media_card_queue_item_card_width">320dp</dimen>
+    <dimen name="control_bar_media_card_queue_item_thumbnail_size">112dp</dimen>
+
+    <!-- History Panel Configs -->
+    <dimen name="control_bar_history_item_height_portrait">96dp</dimen>
+    <dimen name="control_bar_history_item_width_landscape">480dp</dimen>
     <dimen name="control_bar_media_card_history_main_icon_size">112dp</dimen>
     <dimen name="control_bar_media_card_history_title_size">145dp</dimen>
     <dimen name="control_bar_media_card_history_subtitle_size">128dp</dimen>
     <dimen name="control_bar_media_card_history_thumbnail_size">30dp</dimen>
     <dimen name="control_bar_media_card_history_item_margin_small">12dp</dimen>
     <dimen name="control_bar_media_card_history_item_margin_large">24dp</dimen>
-    <dimen name="control_bar_action_panel_item_spacing">8dp</dimen>
     <dimen name="control_bar_media_card_history_item_width_active">316dp</dimen>
     <dimen name="control_bar_media_card_history_item_width_inactive">220dp</dimen>
-    <dimen name="control_bar_media_card_subtitle_top_margin">8dp</dimen>
-    <dimen name="control_bar_media_card_playback_button_icon_padding">20dp</dimen>
-    <dimen name="control_bar_additional_panel_size">88dp</dimen>
-    <dimen name="control_bar_additional_button_size">56dp</dimen>
-    <dimen name="control_bar_panel_drag_handle_size">56dp</dimen>
-    <dimen name="control_bar_secondary_action_button_size">56dp</dimen>
-    <dimen name="control_bar_secondary_action_button_padding">10dp</dimen>
-    <dimen name="control_bar_play_pause_min_width">156dp</dimen>
-    <dimen name="control_bar_play_pause_max_width">240dp</dimen>
-    <dimen name="control_bar_seekbar_track_thickness">8dp</dimen>
-    <dimen name="control_bar_album_art_max_height">264dp</dimen>
-    <dimen name="control_bar_album_art_min_height">36dp</dimen>
-    <dimen name="control_bar_drag_handle_length">72dp</dimen>
-    <dimen name="control_bar_drag_handle_thickness">8dp</dimen>
-
-    <!-- Portrait-Specific Media Configs -->
-    <dimen name="control_bar_portrait_small_core_controls_height">88dp</dimen>
-
-    <!-- Landscape-Specific Media Configs -->
-    <dimen name="control_bar_queue_item_height">96dp</dimen>
-    <dimen name="control_bar_queue_item_width_landscape">480dp</dimen>
-    <dimen name="control_bar_history_item_width_landscape">480dp</dimen>
 
     <!-- ============================================== -->
     <!-- Flexible Dialer Control Bar dimens             -->

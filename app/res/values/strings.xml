@@ -103,4 +103,9 @@
     <string name="control_bar_dialer_hang_up_description">End Call</string>
     <string name="control_bar_dialer_mute_description">Mute</string>
     <string name="control_bar_dialer_dialpad_description">Keypad</string>
+
+    <string name="resize_handle_top_description">Resize widget top</string>
+    <string name="resize_handle_bottom_description">Resize widget bottom</string>
+    <string name="resize_handle_left_description">Resize widget left</string>
+    <string name="resize_handle_right_description">Resize widget right</string>
 </resources>

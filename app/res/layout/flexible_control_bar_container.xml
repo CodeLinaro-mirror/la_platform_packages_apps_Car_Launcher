@@ -18,7 +18,8 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/control_bar_area"
-    style="@style/MediaCardListItemAttributes">
+    style="@style/MediaCardListItemAttributes"
+    android:clipChildren="false">
 
     <com.android.car.carlauncher.homescreen.flexiblecontrolbar.AdaptiveControlBar
         android:id="@+id/adaptive_control_bar"
