@@ -323,6 +323,9 @@ public final class WidgetHostAdapterTest {
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.control_bar_container, null, false);
+        itemView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
 
         mAdapter.onBindViewHolder(holder, 0);
@@ -339,6 +342,9 @@ public final class WidgetHostAdapterTest {
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.control_bar_container, null, false);
+        itemView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
 
         mAdapter.onBindViewHolder(holder, 0);
@@ -364,6 +370,9 @@ public final class WidgetHostAdapterTest {
 
         View itemView = LayoutInflater.from(mContext)
                 .inflate(R.layout.control_bar_container, null, false);
+        itemView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
 
         mAdapter.onBindViewHolder(holder, 0);
@@ -443,5 +452,164 @@ public final class WidgetHostAdapterTest {
         mAdapter.onViewRecycled(mockHolder);
 
         verify(mockHolder).unbind();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnBindViewHolder_payloadResize_homeCardViewHolder_callsUpdateSize() {
+        HomeCardViewHolder mockHolder = mock(HomeCardViewHolder.class);
+        WidgetItem.HomeCardItem homeCard = new WidgetItem.HomeCardItem(false, 400, 300);
+        mAdapter.setItems(Collections.singletonList(homeCard));
+
+        mAdapter.onBindViewHolder(mockHolder, 0,
+                Collections.singletonList(WidgetHostAdapter.PAYLOAD_RESIZE));
+
+        verify(mockHolder).updateSize(homeCard);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnBindViewHolder_payloadListWithResize_homeCard_updates() {
+        HomeCardViewHolder mockHolder = mock(HomeCardViewHolder.class);
+        WidgetItem.HomeCardItem homeCard = new WidgetItem.HomeCardItem(true, 400, 300);
+        mAdapter.setItems(Collections.singletonList(homeCard));
+
+        List<Object> payloads = List.of(
+                List.of(WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY,
+                        WidgetHostAdapter.PAYLOAD_RESIZE));
+        mAdapter.onBindViewHolder(mockHolder, 0, payloads);
+
+        verify(mockHolder).updateOverlayState(eq(true), any());
+        verify(mockHolder).updateSize(homeCard);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnBindViewHolder_payloadResize_widgetViewHolder_callsUpdateSize() {
+        WidgetViewHolder mockHolder = mock(WidgetViewHolder.class);
+        View widgetView = new View(mContext);
+        WidgetItem.AppWidgetItem appWidget = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, false, 400, 300);
+        mAdapter.setItems(Collections.singletonList(appWidget));
+
+        mAdapter.onBindViewHolder(mockHolder, 0,
+                Collections.singletonList(WidgetHostAdapter.PAYLOAD_RESIZE));
+
+        verify(mockHolder).updateSize(appWidget);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnBindViewHolder_payloadListWithResize_widget_updates() {
+        WidgetViewHolder mockHolder = mock(WidgetViewHolder.class);
+        View widgetView = new View(mContext);
+        WidgetItem.AppWidgetItem appWidget = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, true, 400, 300);
+        mAdapter.setItems(Collections.singletonList(appWidget));
+
+        List<Object> payloads = List.of(
+                List.of(WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY,
+                        WidgetHostAdapter.PAYLOAD_RESIZE));
+        mAdapter.onBindViewHolder(mockHolder, 0, payloads);
+
+        verify(mockHolder).updateOverlayState(eq(true), eq(appWidget), any());
+        verify(mockHolder).updateSize(appWidget);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSetItems_appWidgetItem_sizeChange_producesResizePayload() {
+        View widgetView = new View(mContext);
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, false, 300, 200);
+        mAdapter.setItems(Collections.singletonList(widget1));
+
+        RecyclerView.AdapterDataObserver mockObserver =
+                mock(RecyclerView.AdapterDataObserver.class);
+        mAdapter.registerAdapterDataObserver(mockObserver);
+
+        WidgetItem widget1Resized = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, false, 400, 200);
+        mAdapter.setItems(Collections.singletonList(widget1Resized));
+
+        verify(mockObserver).onItemRangeChanged(
+                eq(0), eq(1), eq(WidgetHostAdapter.PAYLOAD_RESIZE));
+        mAdapter.unregisterAdapterDataObserver(mockObserver);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSetItems_appWidgetItem_sizeAndOverlayChange_producesListPayload() {
+        View widgetView = new View(mContext);
+        WidgetItem widget1 = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, false, 300, 200);
+        mAdapter.setItems(Collections.singletonList(widget1));
+
+        RecyclerView.AdapterDataObserver mockObserver =
+                mock(RecyclerView.AdapterDataObserver.class);
+        mAdapter.registerAdapterDataObserver(mockObserver);
+
+        WidgetItem widget1Updated = new WidgetItem.AppWidgetItem(
+                "config_1", 12, widgetView, true, 400, 200);
+        mAdapter.setItems(Collections.singletonList(widget1Updated));
+
+        verify(mockObserver).onItemRangeChanged(
+                eq(0), eq(1), eq(List.of(WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY,
+                        WidgetHostAdapter.PAYLOAD_RESIZE)));
+        mAdapter.unregisterAdapterDataObserver(mockObserver);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSetItems_homeCardItem_sizeChange_producesResizePayload() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(false, 300, 200);
+        mAdapter.setItems(Collections.singletonList(homeCard));
+
+        RecyclerView.AdapterDataObserver mockObserver =
+                mock(RecyclerView.AdapterDataObserver.class);
+        mAdapter.registerAdapterDataObserver(mockObserver);
+
+        WidgetItem homeCardResized = new WidgetItem.HomeCardItem(false, 400, 200);
+        mAdapter.setItems(Collections.singletonList(homeCardResized));
+
+        verify(mockObserver).onItemRangeChanged(
+                eq(0), eq(1), eq(WidgetHostAdapter.PAYLOAD_RESIZE));
+        mAdapter.unregisterAdapterDataObserver(mockObserver);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testSetItems_homeCardItem_sizeAndOverlayChange_producesListPayload() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(false, 300, 200);
+        mAdapter.setItems(Collections.singletonList(homeCard));
+
+        RecyclerView.AdapterDataObserver mockObserver =
+                mock(RecyclerView.AdapterDataObserver.class);
+        mAdapter.registerAdapterDataObserver(mockObserver);
+
+        WidgetItem homeCardUpdated = new WidgetItem.HomeCardItem(true, 400, 200);
+        mAdapter.setItems(Collections.singletonList(homeCardUpdated));
+
+        verify(mockObserver).onItemRangeChanged(
+                eq(0), eq(1), eq(List.of(WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY,
+                        WidgetHostAdapter.PAYLOAD_RESIZE)));
+        mAdapter.unregisterAdapterDataObserver(mockObserver);
+    }
+
+    @Test
+    public void testSetItems_homeCardItem_overlayChange_producesToggleOverlayPayload() {
+        WidgetItem homeCard = new WidgetItem.HomeCardItem(false, 300, 200);
+        mAdapter.setItems(Collections.singletonList(homeCard));
+
+        RecyclerView.AdapterDataObserver mockObserver =
+                mock(RecyclerView.AdapterDataObserver.class);
+        mAdapter.registerAdapterDataObserver(mockObserver);
+
+        WidgetItem homeCardUpdated = new WidgetItem.HomeCardItem(true, 300, 200);
+        mAdapter.setItems(Collections.singletonList(homeCardUpdated));
+
+        verify(mockObserver).onItemRangeChanged(
+                eq(0), eq(1), eq(WidgetHostAdapter.PAYLOAD_TOGGLE_OVERLAY));
+        mAdapter.unregisterAdapterDataObserver(mockObserver);
     }
 }
