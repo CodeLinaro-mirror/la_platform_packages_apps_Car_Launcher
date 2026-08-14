@@ -24,12 +24,14 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -60,7 +62,16 @@ public final class HomeCardViewHolderTest {
     }
 
     private View inflateItemView() {
-        return LayoutInflater.from(mContext).inflate(R.layout.control_bar_container, null, false);
+        return inflateItemView(mContext);
+    }
+
+    private View inflateItemView(Context context) {
+        View view = LayoutInflater.from(context)
+                .inflate(R.layout.control_bar_container, null, false);
+        view.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return view;
     }
 
     @Test
@@ -107,7 +118,111 @@ public final class HomeCardViewHolderTest {
         assertEquals(View.VISIBLE, overlayCard.getVisibility());
 
         assertNull(itemView.findViewById(R.id.widget_remove_button));
+    }
 
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_resizingEnabled_landscape_showsHorizontalHandles() {
+        Configuration config = new Configuration(mContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        Context landscapeContext = new ContextThemeWrapper(
+                mContext.createConfigurationContext(config),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(landscapeContext);
 
+        View itemView = inflateItemView(landscapeContext);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false, -1, -1);
+
+        holder.bind(homeCardItem, /* showOverlay= */ true, null,
+                mock(OverlayViewHolder.OverlayStateListener.class));
+
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
+        assertEquals(View.VISIBLE,
+                itemView.findViewById(R.id.resize_handle_right).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_resizingEnabled_portrait_showsVerticalHandles() {
+        Configuration config = new Configuration(mContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_PORTRAIT;
+        Context portraitContext = new ContextThemeWrapper(
+                mContext.createConfigurationContext(config),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(portraitContext);
+
+        View itemView = inflateItemView(portraitContext);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false, -1, -1);
+
+        holder.bind(homeCardItem, /* showOverlay= */ true, null,
+                mock(OverlayViewHolder.OverlayStateListener.class));
+
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_right).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
+        assertEquals(View.VISIBLE,
+                itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_resizingDisabled_hidesAllHandles() {
+        View itemView = inflateItemView();
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false, -1, -1);
+
+        holder.bind(homeCardItem, /* showOverlay= */ true, null,
+                mock(OverlayViewHolder.OverlayStateListener.class));
+
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_right).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_appliesCustomWidth_inLandscape() {
+        Configuration config = new Configuration(mContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        Context landscapeContext = new ContextThemeWrapper(
+                mContext.createConfigurationContext(config),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(landscapeContext);
+
+        View itemView = inflateItemView(landscapeContext);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false, 500, -1);
+
+        holder.bind(homeCardItem, /* showOverlay= */ false, null,
+                mock(OverlayViewHolder.OverlayStateListener.class));
+
+        assertEquals(500, itemView.getLayoutParams().width);
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, itemView.getLayoutParams().height);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_appliesCustomHeight_inPortrait() {
+        Configuration config = new Configuration(mContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_PORTRAIT;
+        Context portraitContext = new ContextThemeWrapper(
+                mContext.createConfigurationContext(config),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(portraitContext);
+
+        View itemView = inflateItemView(portraitContext);
+        HomeCardViewHolder holder = new HomeCardViewHolder(itemView);
+        WidgetItem.HomeCardItem homeCardItem = new WidgetItem.HomeCardItem(false, -1, 400);
+
+        holder.bind(homeCardItem, /* showOverlay= */ false, null,
+                mock(OverlayViewHolder.OverlayStateListener.class));
+
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, itemView.getLayoutParams().width);
+        assertEquals(400, itemView.getLayoutParams().height);
     }
 }

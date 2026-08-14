@@ -17,6 +17,7 @@
 package com.android.car.carlauncher;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +33,8 @@ import android.car.media.CarMediaManager;
 import android.car.test.mocks.AbstractExtendedMockitoTestCase;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.View;
 import android.view.ViewGroup;
@@ -52,6 +55,7 @@ import com.android.car.carlauncher.widgets.host.WidgetFlowController;
 import com.android.car.carlauncher.widgets.host.WidgetHostAdapter;
 import com.android.car.carlauncher.widgets.host.WidgetHostViewModel;
 import com.android.car.carlauncher.widgets.host.WidgetItem;
+import com.android.car.carlauncher.widgets.host.WidgetResizeItemTouchListener;
 import com.android.car.oem.tokens.Token;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 
@@ -168,6 +172,53 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
 
             // Assert
             verify(sMockViewModel, atLeastOnce()).getActiveWidgets();
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testWidgetResizingFlagEnabled_addsResizeItemTouchListener() {
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+            scenario.onActivity(activity -> {
+                RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
+                assertNotNull(rv);
+                try {
+                    java.lang.reflect.Field field =
+                            RecyclerView.class.getDeclaredField("mOnItemTouchListeners");
+                    field.setAccessible(true);
+                    List<?> listeners = (List<?>) field.get(rv);
+                    boolean hasResizeListener = listeners != null && listeners.stream()
+                            .anyMatch(l -> l instanceof WidgetResizeItemTouchListener);
+                    assertTrue("WidgetResizeItemTouchListener should be added", hasResizeListener);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testWidgetResizingFlagDisabled_doesNotAddResizeItemTouchListener() {
+        try (ActivityScenario<TestWidgetHostActivity> scenario =
+                     ActivityScenario.launch(TestWidgetHostActivity.class)) {
+            scenario.onActivity(activity -> {
+                RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
+                assertNotNull(rv);
+                try {
+                    java.lang.reflect.Field field =
+                            RecyclerView.class.getDeclaredField("mOnItemTouchListeners");
+                    field.setAccessible(true);
+                    List<?> listeners = (List<?>) field.get(rv);
+                    boolean hasResizeListener = listeners != null && listeners.stream()
+                            .anyMatch(l -> l instanceof WidgetResizeItemTouchListener);
+                    assertFalse("WidgetResizeItemTouchListener should not be added",
+                            hasResizeListener);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
         }
     }
 

@@ -25,7 +25,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.content.res.Configuration;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -35,11 +40,13 @@ import android.widget.FrameLayout;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.CarAppWidgetHostView;
 import com.android.car.oem.tokens.Token;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -48,6 +55,9 @@ import org.junit.runner.RunWith;
  */
 @RunWith(AndroidJUnit4.class)
 public final class WidgetViewHolderTest {
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private Context mContext;
 
@@ -60,7 +70,11 @@ public final class WidgetViewHolderTest {
     }
 
     private View inflateItemView() {
-        return LayoutInflater.from(mContext).inflate(R.layout.widget_container_item, null, false);
+        return inflateItemView(mContext);
+    }
+
+    private View inflateItemView(Context context) {
+        return LayoutInflater.from(context).inflate(R.layout.widget_container_item, null, false);
     }
 
     @Test
@@ -265,5 +279,91 @@ public final class WidgetViewHolderTest {
 
         verify(mockHostView).bind(300, 300, 400, 350);
         assertEquals(500, widgetContainer.getLayoutParams().height);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_resizingEnabled_landscape_showsHorizontalHandles() {
+        Configuration config = new Configuration(mContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        Context landscapeContext = new ContextThemeWrapper(
+                mContext.createConfigurationContext(config),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(landscapeContext);
+
+        View itemView = inflateItemView(landscapeContext);
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
+
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.minWidth = 200;
+        info.minHeight = 200;
+        when(mockHostView.getAppWidgetInfo()).thenReturn(info);
+
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+
+        holder.bind(appWidget, /* showOverlay= */ true, null,
+                mock(WidgetViewHolder.OverlayStateListener.class));
+
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
+        assertEquals(View.VISIBLE,
+                itemView.findViewById(R.id.resize_handle_right).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_resizingEnabled_portrait_showsVerticalHandles() {
+        Configuration config = new Configuration(mContext.getResources().getConfiguration());
+        config.orientation = Configuration.ORIENTATION_PORTRAIT;
+        Context portraitContext = new ContextThemeWrapper(
+                mContext.createConfigurationContext(config),
+                com.android.car.carlauncher.test.R.style.TestActivityTheme);
+        Token.applyOemTokenStyle(portraitContext);
+
+        View itemView = inflateItemView(portraitContext);
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
+
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.minWidth = 200;
+        info.minHeight = 200;
+        when(mockHostView.getAppWidgetInfo()).thenReturn(info);
+
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+
+        holder.bind(appWidget, /* showOverlay= */ true, null,
+                mock(WidgetViewHolder.OverlayStateListener.class));
+
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_right).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
+        assertEquals(View.VISIBLE,
+                itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testBind_resizingDisabled_hidesAllHandles() {
+        View itemView = inflateItemView();
+        WidgetViewHolder holder = new WidgetViewHolder(itemView);
+        CarAppWidgetHostView mockHostView = mock(CarAppWidgetHostView.class);
+
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        when(mockHostView.getAppWidgetInfo()).thenReturn(info);
+
+        WidgetItem.AppWidgetItem appWidget =
+                new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
+
+        holder.bind(appWidget, /* showOverlay= */ true, null,
+                mock(WidgetViewHolder.OverlayStateListener.class));
+
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_right).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
+        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
     }
 }

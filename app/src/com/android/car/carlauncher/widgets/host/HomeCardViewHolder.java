@@ -18,8 +18,10 @@ package com.android.car.carlauncher.widgets.host;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.res.Configuration;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -39,9 +41,11 @@ public class HomeCardViewHolder extends OverlayViewHolder {
     private static final String TAG = "HomeCardViewHolder";
     private boolean mInitialized = false;
     private FlexibleControlBarController mController;
+    private final WidgetResizeHelper mResizeHelper;
 
     public HomeCardViewHolder(@NonNull View itemView) {
         super(itemView);
+        mResizeHelper = new WidgetResizeHelper(itemView, itemView);
         // TODO(b/535671012): Remove legacy control bar flag checks and legacy support soon.
         if (!Flags.flexibleControlBar()) {
             setIsRecyclable(false);
@@ -92,6 +96,38 @@ public class HomeCardViewHolder extends OverlayViewHolder {
             @Nullable WidgetInteractionListener interactionListener,
             @NonNull OverlayStateListener overlayListener) {
         bindOverlay(showOverlay, overlayListener, /* onRemove= */ null);
+
+        Context context = itemView.getContext();
+        boolean isLandscape = context.getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+
+        if (Flags.widgetResizing()) {
+            updateSize(homeCard);
+        }
+
+        setupResizeHandles(showOverlay, isLandscape, interactionListener);
+    }
+
+    /** Updates the size of the home card view based on the item dimensions. */
+    public void updateSize(WidgetItem.HomeCardItem homeCard) {
+        if (!Flags.widgetResizing()) {
+            return;
+        }
+        Context context = itemView.getContext();
+        boolean isLandscape = context.getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        ViewGroup.LayoutParams lp = itemView.getLayoutParams();
+        int defaultMediaCardSize = context.getResources().getDimensionPixelSize(
+                R.dimen.widget_media_card_size);
+
+        if (isLandscape) {
+            lp.width = (homeCard.width() > 0) ? homeCard.width() : defaultMediaCardSize;
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        } else {
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            lp.height = (homeCard.height() > 0) ? homeCard.height() : defaultMediaCardSize;
+        }
+        itemView.setLayoutParams(lp);
     }
 
     private void initializeFlexibleControlBar() {
@@ -138,5 +174,83 @@ public class HomeCardViewHolder extends OverlayViewHolder {
         if (mController != null) {
             mController.unbind();
         }
+    }
+
+    void updateOverlayState(
+            boolean showOverlay, @Nullable WidgetInteractionListener interactionListener) {
+        setShowOverlay(showOverlay);
+        Context context = itemView.getContext();
+        boolean isLandscape = context.getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        setupResizeHandles(showOverlay, isLandscape, interactionListener);
+    }
+
+    private void setupResizeHandles(
+            boolean showOverlay,
+            boolean isLandscape,
+            @Nullable WidgetInteractionListener interactionListener) {
+        if (!Flags.widgetResizing()) {
+            return;
+        }
+        Context context = itemView.getContext();
+        int minResId = isLandscape ? R.dimen.widget_resize_min_width
+                : R.dimen.widget_resize_min_height;
+        int maxResId = isLandscape ? R.dimen.widget_resize_max_width
+                : R.dimen.widget_resize_max_height;
+        int minSize = context.getResources().getDimensionPixelSize(minResId);
+        int maxSize = context.getResources().getDimensionPixelSize(maxResId);
+
+        mResizeHelper.setupResizeHandles(
+                showOverlay,
+                isLandscape,
+                minSize,
+                maxSize,
+                createResizeListener(isLandscape, interactionListener)
+        );
+    }
+
+    private void updateWidth(int width) {
+        ViewGroup.LayoutParams lp = itemView.getLayoutParams();
+        lp.width = width;
+        itemView.setLayoutParams(lp);
+    }
+
+    private void updateHeight(int height) {
+        ViewGroup.LayoutParams lp = itemView.getLayoutParams();
+        lp.height = height;
+        itemView.setLayoutParams(lp);
+    }
+
+    private WidgetResizeTouchListener.OnResizeListener createResizeListener(
+            boolean isWidth, WidgetInteractionListener listener) {
+        return new WidgetResizeTouchListener.OnResizeListener() {
+            @Override
+            public void onResizeStart() {
+                if (listener != null) {
+                    listener.onResizeStart();
+                }
+            }
+
+            @Override
+            public void onResize(int newSize) {
+                if (isWidth) {
+                    updateWidth(newSize);
+                } else {
+                    updateHeight(newSize);
+                }
+            }
+
+            @Override
+            public void onResizeComplete(int finalSize) {
+                if (listener == null) {
+                    return;
+                }
+                if (isWidth) {
+                    listener.onHomeCardResize(finalSize, -1);
+                } else {
+                    listener.onHomeCardResize(-1, finalSize);
+                }
+            }
+        };
     }
 }

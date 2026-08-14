@@ -440,13 +440,29 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     }
 
     @Override
+    public void onResizeStart() {
+        if (Flags.widgetResizing()) {
+            if (DEBUG) {
+                Log.d(TAG, "onResizeStart: cancelling auto-dismiss");
+            }
+            mAdapter.cancelScheduledDismiss();
+        }
+    }
+
+    @Override
     public void onWidgetResize(String widgetConfigId, int width, int height) {
         mWidgetRepository.updateWidgetSize(widgetConfigId, width, height);
+        if (Flags.widgetResizing()) {
+            mAdapter.scheduleDismissAllOverlays();
+        }
     }
 
     @Override
     public void onHomeCardResize(int width, int height) {
         mWidgetRepository.setHomeCardSize(width, height);
+        if (Flags.widgetResizing()) {
+            mAdapter.scheduleDismissAllOverlays();
+        }
     }
 
     @Override

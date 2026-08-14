@@ -33,6 +33,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 
@@ -604,14 +605,48 @@ public final class WidgetFlowControllerTest {
     }
 
     @Test
-    public void testOnWidgetResize_delegatesToRepository() {
-        mController.onWidgetResize("config_1", 300, 250);
-        verify(mMockWidgetRepository).updateWidgetSize("config_1", 300, 250);
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnResizeStart_withFlagEnabled_cancelsScheduledDismiss() {
+        mController.onResizeStart();
+        verify(mMockAdapter).cancelScheduledDismiss();
     }
 
     @Test
-    public void testOnHomeCardResize_delegatesToRepository() {
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnResizeStart_withFlagDisabled_doesNothing() {
+        mController.onResizeStart();
+        verify(mMockAdapter, never()).cancelScheduledDismiss();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnWidgetResize_withFlagEnabled_updatesRepositoryAndDismissesOverlays() {
+        mController.onWidgetResize("config_1", 300, 250);
+        verify(mMockWidgetRepository).updateWidgetSize("config_1", 300, 250);
+        verify(mMockAdapter).scheduleDismissAllOverlays();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnWidgetResize_withFlagDisabled_updatesRepositoryOnly() {
+        mController.onWidgetResize("config_1", 300, 250);
+        verify(mMockWidgetRepository).updateWidgetSize("config_1", 300, 250);
+        verify(mMockAdapter, never()).scheduleDismissAllOverlays();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnHomeCardResize_withFlagEnabled_updatesRepositoryAndDismissesOverlays() {
         mController.onHomeCardResize(400, 350);
         verify(mMockWidgetRepository).setHomeCardSize(400, 350);
+        verify(mMockAdapter).scheduleDismissAllOverlays();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_WIDGET_RESIZING)
+    public void testOnHomeCardResize_withFlagDisabled_updatesRepositoryOnly() {
+        mController.onHomeCardResize(400, 350);
+        verify(mMockWidgetRepository).setHomeCardSize(400, 350);
+        verify(mMockAdapter, never()).scheduleDismissAllOverlays();
     }
 }

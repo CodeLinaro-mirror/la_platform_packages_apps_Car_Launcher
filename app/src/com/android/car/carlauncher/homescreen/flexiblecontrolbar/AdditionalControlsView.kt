@@ -28,7 +28,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
@@ -41,11 +40,13 @@ import com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels.Overflow
 import com.android.car.carlauncher.homescreen.flexiblecontrolbar.panels.QueuePanelController
 import com.android.car.media.common.playback.PlaybackViewModel
 import com.android.car.media.common.ui.PlaybackCardViewModel
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 
 /**
  * Custom view that encapsulates the sliding action panel, scrim, and action buttons.
- * Handles touch gestures, visibility toggling, and button selection states.
+ * Handles touch gestures, visibility toggling, button selection states, and dynamic
+ * auxiliary panel registrations.
  */
 class AdditionalControlsView @JvmOverloads constructor(
     context: Context,
@@ -58,9 +59,6 @@ class AdditionalControlsView @JvmOverloads constructor(
     private var slidingPanel: View? = null
     private var dragHandle: View? = null
     private var scrim: View? = null
-    private var overflowBtn: ImageButton? = null
-    private var queueBtn: ImageButton? = null
-    private var historyBtn: ImageButton? = null
     private var additionalControls: View? = null
 
     private var _isPanelOpen = false
@@ -87,17 +85,20 @@ class AdditionalControlsView @JvmOverloads constructor(
     val queuePanelController = QueuePanelController()
     val historyPanelController = HistoryPanelController()
 
-    val panelControllers: List<ControlBarPanel> = listOf(
-        overflowPanelController,
-        queuePanelController,
-        historyPanelController
-    )
+    private val _panelControllers = CopyOnWriteArrayList<ControlBarPanel>()
+
+    val panelControllers: List<ControlBarPanel>
+        get() = _panelControllers
 
     var onCustomActionClicked: ((PlaybackViewModel.RawCustomPlaybackAction) -> Unit)?
         get() = overflowPanelController.onCustomActionClicked
         set(value) {
             overflowPanelController.onCustomActionClicked = value
         }
+
+    private var activeLifecycleOwner: LifecycleOwner? = null
+    private var activePlaybackViewModel: PlaybackViewModel? = null
+    private var activePlaybackCardViewModel: PlaybackCardViewModel? = null
 
     init {
         val typedArray = context.theme.obtainStyledAttributes(
@@ -111,6 +112,10 @@ class AdditionalControlsView @JvmOverloads constructor(
         } finally {
             typedArray.recycle()
         }
+
+        _panelControllers.addAll(
+            listOf(overflowPanelController, queuePanelController, historyPanelController)
+        )
     }
 
     override fun onFinishInflate() {
@@ -155,11 +160,68 @@ class AdditionalControlsView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Registers an auxiliary panel controller into the sliding drawer.
+     * Automatically wires callbacks, binds toggle button if attached, and forwards media models.
+     */
+    fun registerPanelController(panel: ControlBarPanel) {
+        if (_panelControllers.contains(panel)) return
+        _panelControllers.add(panel)
+
+        wirePanelCallbacks(panel)
+
+        (parent as? View)?.let { parentView ->
+            panel.bindToggleButton(parentView)
+            setupPanelButtonListener(parentView, panel)
+        }
+
+        if (panel is MediaDataConsumerPanel) {
+            val lifecycleOwner = activeLifecycleOwner
+            val playbackViewModel = activePlaybackViewModel
+            val playbackCardViewModel = activePlaybackCardViewModel
+            if (lifecycleOwner != null &&
+                playbackViewModel != null &&
+                playbackCardViewModel != null
+            ) {
+                panel.bindMediaData(
+                    this,
+                    lifecycleOwner,
+                    playbackViewModel,
+                    playbackCardViewModel
+                )
+            }
+        }
+    }
+
+    /**
+     * Unregisters an auxiliary panel controller from the sliding drawer.
+     * Closes the drawer if the unregistered panel is currently open.
+     */
+    fun unregisterPanelController(panel: ControlBarPanel) {
+        if (!_panelControllers.contains(panel)) return
+
+        if (activeButtonId == panel.toggleButtonId) {
+            if (_isPanelOpen) {
+                closePanel()
+            }
+            clearButtonSelection()
+        }
+
+        findViewInContainerOrSelf(panel.toggleButtonId)?.setOnClickListener(null)
+        panel.onCloseRequested = null
+        panel.onContentUpdatedWhileOpen = null
+        _panelControllers.remove(panel)
+    }
+
     fun bindMediaPanels(
         lifecycleOwner: LifecycleOwner,
         playbackViewModel: PlaybackViewModel,
         playbackCardViewModel: PlaybackCardViewModel
     ) {
+        activeLifecycleOwner = lifecycleOwner
+        activePlaybackViewModel = playbackViewModel
+        activePlaybackCardViewModel = playbackCardViewModel
+
         panelControllers.filterIsInstance<MediaDataConsumerPanel>().forEach {
             it.bindMediaData(this, lifecycleOwner, playbackViewModel, playbackCardViewModel)
         }
@@ -235,9 +297,9 @@ class AdditionalControlsView @JvmOverloads constructor(
             ?.setListener(null)
             ?.start()
 
-        overflowBtn?.isSelected = false
-        queueBtn?.isSelected = false
-        historyBtn?.isSelected = false
+        for (registered in _panelControllers) {
+            setButtonSelected(registered.toggleButtonId, false)
+        }
 
         val listener = object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {
@@ -265,41 +327,48 @@ class AdditionalControlsView @JvmOverloads constructor(
     }
 
     private fun bindControls(container: View) {
-        val newOverflow =
-            container.findViewById<ImageButton>(R.id.overflow_button) ?: overflowBtn
-        val newQueue =
-            container.findViewById<ImageButton>(R.id.queue_button) ?: queueBtn
-        val newHistory =
-            container.findViewById<ImageButton>(R.id.history_button) ?: historyBtn
         val newAdditional =
             container.findViewById<View>(R.id.additional_controls) ?: additionalControls
 
-        if (newOverflow == overflowBtn && newQueue == queueBtn &&
-            newHistory == historyBtn && newAdditional == additionalControls) {
-            return
-        }
-
-        overflowBtn = newOverflow
-        queueBtn = newQueue
-        historyBtn = newHistory
         additionalControls = newAdditional
         additionalControls?.visibility = this.visibility
 
-        panelControllers.forEach { panel ->
+        _panelControllers.forEach { panel ->
             panel.bindToggleButton(container)
-            panel.onCloseRequested = {
-                if (activeButtonId == panel.toggleButtonId && _isPanelOpen) {
-                    closePanel()
+            wirePanelCallbacks(panel)
+            setupPanelButtonListener(container, panel)
+        }
+    }
+
+    private fun wirePanelCallbacks(panel: ControlBarPanel) {
+        panel.onCloseRequested = {
+            if (activeButtonId == panel.toggleButtonId && _isPanelOpen) {
+                closePanel()
+            }
+        }
+        panel.onContentUpdatedWhileOpen = {
+            if (activeButtonId == panel.toggleButtonId && _isPanelOpen) {
+                updatePanelBounds(animate = true)
+                val contentContainer = findViewById<View>(panel.containerViewId)
+                if (contentContainer != null) {
+                    panel.onPanelOpened(context, contentContainer, isPortrait)
                 }
             }
-            panel.onContentUpdatedWhileOpen = {
-                if (activeButtonId == panel.toggleButtonId && _isPanelOpen) {
-                    updatePanelBounds(animate = true)
-                    val contentContainer = findViewById<View>(panel.containerViewId)
-                    if (contentContainer != null) {
-                        panel.onPanelOpened(context, contentContainer, isPortrait)
-                    }
-                }
+        }
+    }
+
+    private fun setupPanelButtonListener(container: View, panel: ControlBarPanel) {
+        val button = container.findViewById<View>(panel.toggleButtonId)
+            ?: findViewInContainerOrSelf(panel.toggleButtonId)
+            ?: return
+
+        button.setOnClickListener {
+            logDebug("Panel button clicked: ID = ${panel.toggleButtonId}")
+            if (_isPanelOpen && activeButtonId == panel.toggleButtonId) {
+                closePanel()
+            } else {
+                selectButton(panel.toggleButtonId)
+                openPanel()
             }
         }
     }
@@ -327,20 +396,6 @@ class AdditionalControlsView @JvmOverloads constructor(
             logDebug("Scrim clicked, closing panel")
             closePanel()
         }
-
-        val buttonClickListener = View.OnClickListener { button ->
-            logDebug("Button clicked: ID = ${button.id}")
-            if (_isPanelOpen && activeButtonId == button.id) {
-                closePanel()
-            } else {
-                selectButton(button.id)
-                openPanel()
-            }
-        }
-
-        overflowBtn?.setOnClickListener(buttonClickListener)
-        queueBtn?.setOnClickListener(buttonClickListener)
-        historyBtn?.setOnClickListener(buttonClickListener)
 
         dragHandle?.setOnTouchListener { v, event ->
             handlePanelTouchEvent(v, event)
@@ -451,19 +506,28 @@ class AdditionalControlsView @JvmOverloads constructor(
         }
     }
 
+    private fun findViewInContainerOrSelf(id: Int): View? {
+        return (parent as? View)?.findViewById(id) ?: findViewById(id)
+    }
+
+    private fun setButtonSelected(buttonId: Int, isSelected: Boolean) {
+        findViewInContainerOrSelf(buttonId)?.isSelected = isSelected
+    }
+
     private fun selectButton(buttonId: Int) {
         if (_isPanelOpen && activeButtonId != buttonId && activeButtonId != View.NO_ID) {
-            val oldPanel = panelControllers.find { it.toggleButtonId == activeButtonId }
+            val oldPanel = _panelControllers.find { it.toggleButtonId == activeButtonId }
             oldPanel?.onPanelClosed()
         }
         activeButtonId = buttonId
-        overflowBtn?.isSelected = (buttonId == R.id.overflow_button)
-        queueBtn?.isSelected = (buttonId == R.id.queue_button)
-        historyBtn?.isSelected = (buttonId == R.id.history_button)
+
+        for (panel in _panelControllers) {
+            setButtonSelected(panel.toggleButtonId, panel.toggleButtonId == buttonId)
+        }
         updateContainersVisibility()
         updatePanelBounds(animate = _isPanelOpen)
 
-        val activePanel = panelControllers.find { it.toggleButtonId == buttonId }
+        val activePanel = _panelControllers.find { it.toggleButtonId == buttonId }
         if (activePanel != null && _isPanelOpen) {
             val container = findViewById<View>(activePanel.containerViewId)
             if (container != null) {
@@ -473,12 +537,12 @@ class AdditionalControlsView @JvmOverloads constructor(
     }
 
     private fun clearButtonSelection() {
-        val activePanel = panelControllers.find { it.toggleButtonId == activeButtonId }
+        val activePanel = _panelControllers.find { it.toggleButtonId == activeButtonId }
         activePanel?.onPanelClosed()
         activeButtonId = View.NO_ID
-        overflowBtn?.isSelected = false
-        queueBtn?.isSelected = false
-        historyBtn?.isSelected = false
+        for (panel in _panelControllers) {
+            setButtonSelected(panel.toggleButtonId, false)
+        }
         updateContainersVisibility()
     }
 
@@ -502,7 +566,7 @@ class AdditionalControlsView @JvmOverloads constructor(
         val targetWidthPx: Int
         val targetHeightPx: Int
 
-        val activePanel = panelControllers.find { it.toggleButtonId == activeButtonId }
+        val activePanel = _panelControllers.find { it.toggleButtonId == activeButtonId }
         val defaultSize = ((if (portrait) totalHeight else totalWidth) * maxPercentage).toInt()
         val calculatedPx = activePanel?.getTargetSizePx(context, totalWidth, totalHeight, portrait)
             ?: defaultSize
@@ -583,16 +647,11 @@ class AdditionalControlsView @JvmOverloads constructor(
     }
 
     private fun updateContainersVisibility() {
-        val overflowContainer = findViewById<View>(R.id.overflow_container)
-        val queueContainer = findViewById<View>(R.id.queue_container)
-        val historyContainer = findViewById<View>(R.id.history_container)
-
-        overflowContainer?.visibility =
-            if (activeButtonId == R.id.overflow_button) View.VISIBLE else View.GONE
-        queueContainer?.visibility =
-            if (activeButtonId == R.id.queue_button) View.VISIBLE else View.GONE
-        historyContainer?.visibility =
-            if (activeButtonId == R.id.history_button) View.VISIBLE else View.GONE
+        for (panel in _panelControllers) {
+            val container = findViewById<View>(panel.containerViewId)
+            container?.visibility =
+                if (activeButtonId == panel.toggleButtonId) View.VISIBLE else View.GONE
+        }
     }
 
     private fun getAnimationDurationMs(): Long =

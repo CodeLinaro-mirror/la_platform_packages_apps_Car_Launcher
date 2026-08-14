@@ -54,6 +54,7 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     @VisibleForTesting
     static final int TYPE_ADD_WIDGET_BUTTON = 2;
     public static final String PAYLOAD_TOGGLE_OVERLAY = "PAYLOAD_TOGGLE_OVERLAY";
+    public static final String PAYLOAD_RESIZE = "PAYLOAD_RESIZE";
 
     private final HomeCardManager mHomeCardManager;
     private final List<WidgetItem> mList = new ArrayList<>();
@@ -256,15 +257,36 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         boolean payloadChangeApplied = false;
         WidgetItem item = mList.get(position);
         for (Object payload : payloads) {
-            if (payload.equals(PAYLOAD_TOGGLE_OVERLAY)) {
+            boolean isToggleOverlay = payload.equals(PAYLOAD_TOGGLE_OVERLAY)
+                    || (Flags.widgetResizing()
+                            && payload instanceof List
+                            && ((List<?>) payload).contains(PAYLOAD_TOGGLE_OVERLAY));
+            boolean isResize = Flags.widgetResizing()
+                    && (payload.equals(PAYLOAD_RESIZE)
+                            || (payload instanceof List
+                                    && ((List<?>) payload).contains(PAYLOAD_RESIZE)));
+
+            if (isToggleOverlay) {
                 if (holder instanceof HomeCardViewHolder homeCardHolder
                         && item instanceof WidgetItem.HomeCardItem homeItem) {
                     payloadChangeApplied = true;
-                    homeCardHolder.setShowOverlay(homeItem.showOverlay());
+                    homeCardHolder.updateOverlayState(homeItem.showOverlay(), mInteractionListener);
                 } else if (holder instanceof WidgetViewHolder widgetHolder
                         && item instanceof WidgetItem.AppWidgetItem appWidget) {
                     payloadChangeApplied = true;
-                    widgetHolder.setShowOverlay(appWidget.showOverlay());
+                    widgetHolder.updateOverlayState(appWidget.showOverlay(), appWidget,
+                            mInteractionListener);
+                }
+            }
+            if (isResize && Flags.widgetResizing()) {
+                if (holder instanceof WidgetViewHolder widgetHolder
+                        && item instanceof WidgetItem.AppWidgetItem appWidget) {
+                    payloadChangeApplied = true;
+                    widgetHolder.updateSize(appWidget);
+                } else if (holder instanceof HomeCardViewHolder homeCardHolder
+                        && item instanceof WidgetItem.HomeCardItem homeItem) {
+                    payloadChangeApplied = true;
+                    homeCardHolder.updateSize(homeItem);
                 }
             }
         }
@@ -390,7 +412,12 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                         @NonNull WidgetItem newItem) {
                     if (oldItem instanceof WidgetItem.HomeCardItem oldHome
                             && newItem instanceof WidgetItem.HomeCardItem newHome) {
-                        return oldHome.showOverlay() == newHome.showOverlay();
+                        boolean same = oldHome.showOverlay() == newHome.showOverlay();
+                        if (Flags.widgetResizing()) {
+                            same = same && oldHome.width() == newHome.width()
+                                    && oldHome.height() == newHome.height();
+                        }
+                        return same;
                     }
                     if (oldItem instanceof WidgetItem.AddWidgetButtonItem
                             && newItem instanceof WidgetItem.AddWidgetButtonItem) {
@@ -398,8 +425,14 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                     }
                     if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
                             && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
-                        return Objects.equals(oldWidget.widgetView(), newWidget.widgetView())
+                        boolean same = Objects.equals(oldWidget.widgetView(),
+                                newWidget.widgetView())
                                 && oldWidget.showOverlay() == newWidget.showOverlay();
+                        if (Flags.widgetResizing()) {
+                            same = same && oldWidget.width() == newWidget.width()
+                                    && oldWidget.height() == newWidget.height();
+                        }
+                        return same;
                     }
                     return false;
                 }
@@ -409,21 +442,37 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                         @NonNull WidgetItem newItem) {
                     if (oldItem instanceof WidgetItem.AppWidgetItem oldWidget
                             && newItem instanceof WidgetItem.AppWidgetItem newWidget) {
-                        boolean overlayChanged =
-                                oldWidget.showOverlay() != newWidget.showOverlay();
+                        boolean overlayChanged = oldWidget.showOverlay() != newWidget.showOverlay();
+                        boolean sizeChanged = Flags.widgetResizing()
+                                && (oldWidget.width() != newWidget.width()
+                                    || oldWidget.height() != newWidget.height());
                         boolean sameWidgetView =
                                 Objects.equals(oldWidget.widgetView(), newWidget.widgetView());
-                        if (overlayChanged && sameWidgetView) {
-                            return PAYLOAD_TOGGLE_OVERLAY;
+                        if (sameWidgetView) {
+                            if (overlayChanged && sizeChanged) {
+                                return List.of(PAYLOAD_TOGGLE_OVERLAY, PAYLOAD_RESIZE);
+                            } else if (overlayChanged) {
+                                return PAYLOAD_TOGGLE_OVERLAY;
+                            } else if (sizeChanged) {
+                                return PAYLOAD_RESIZE;
+                            }
                         }
                     }
                     if (oldItem instanceof WidgetItem.HomeCardItem oldHome
                             && newItem instanceof WidgetItem.HomeCardItem newHome) {
-                        if (oldHome.showOverlay() != newHome.showOverlay()) {
+                        boolean sizeChanged = Flags.widgetResizing()
+                                && (oldHome.width() != newHome.width()
+                                    || oldHome.height() != newHome.height());
+                        boolean overlayChanged = oldHome.showOverlay() != newHome.showOverlay();
+                        if (sizeChanged && overlayChanged) {
+                            return List.of(PAYLOAD_TOGGLE_OVERLAY, PAYLOAD_RESIZE);
+                        } else if (sizeChanged) {
+                            return PAYLOAD_RESIZE;
+                        } else if (overlayChanged) {
                             return PAYLOAD_TOGGLE_OVERLAY;
                         }
                     }
-                    return super.getChangePayload(oldItem, newItem);
+                    return null;
                 }
             };
 
@@ -433,5 +482,15 @@ public class WidgetHostAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
     public void scheduleDismissAllOverlays() {
         mHandler.removeCallbacks(mDismissRunnable);
         mHandler.postDelayed(mDismissRunnable, OVERLAY_AUTO_DISMISS_TIMEOUT_MS);
+    }
+
+    /**
+     * Cancels any scheduled auto-dismissal of overlays.
+     */
+    public void cancelScheduledDismiss() {
+        if (DEBUG) {
+            Log.d(TAG, "cancelScheduledDismiss");
+        }
+        mHandler.removeCallbacks(mDismissRunnable);
     }
 }
