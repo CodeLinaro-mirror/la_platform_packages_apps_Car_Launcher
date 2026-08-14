@@ -57,6 +57,9 @@
         <uses-library android:name="com.android.oem.tokens" android:required="false"/>
         <provider android:name="com.android.car.carlauncher.calmmode.CalmModeQCProvider"
                  tools:node="remove"/>
+        <receiver android:name="com.android.car.carlauncher.widgets.system.tirepressure.TirePressureWidgetProvider"
+                 android:featureFlag="com.android.car.carlauncher.system_widgets"
+                 tools:node="remove"/>
     </application>
 
     <instrumentation

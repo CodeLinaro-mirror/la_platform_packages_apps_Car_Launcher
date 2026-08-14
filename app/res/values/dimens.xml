@@ -266,4 +266,16 @@
     <dimen name="config_min_drag_scroll_velocity">2dp</dimen>
     <!-- Maximum scroll velocity when dragging a widget to the edge of the recycler view. -->
     <dimen name="config_max_drag_scroll_velocity">15dp</dimen>
+
+    <!-- Tire Pressure Widget dimensions -->
+    <dimen name="widget_car_width">408dp</dimen>
+    <dimen name="widget_car_height">260dp</dimen>
+    <dimen name="widget_left_text_x_offset">16dp</dimen>
+    <dimen name="widget_right_text_x_offset">16dp</dimen>
+    <dimen name="widget_front_text_y_offset">0dp</dimen>
+    <dimen name="widget_rear_text_y_offset">0dp</dimen>
+    <dimen name="widget_tire_y_distance">28dp</dimen>
+
+    <!-- Conversion factor from kPa (VHAL standard unit) to the target display pressure unit (e.g. 0.1450377 for PSI, 0.01 for Bar) -->
+    <item name="config_tire_pressure_conversion_factor" format="float" type="dimen">0.1450377</item>
 </resources>

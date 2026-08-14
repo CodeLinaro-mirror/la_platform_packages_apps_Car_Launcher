@@ -94,9 +94,13 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
         when(mMockContext.getResources()).thenReturn(mMockResources);
         when(mMockResources.getFloat(R.dimen.widget_scale_factor)).thenReturn(1.0f);
 
+        when(mMockContext.getPackageName()).thenReturn("com.android.car.carlauncher");
+        when(mMockRemoteContext.getPackageName()).thenReturn("com.test");
         when(mMockContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE))
                 .thenReturn(mMockLayoutInflater);
         when(mMockRemoteContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE))
+                .thenReturn(mMockLayoutInflater);
+        when(mMockLayoutInflater.cloneInContext(any()))
                 .thenReturn(mMockLayoutInflater);
 
         mViewHolder = new WidgetPreviewViewHolder(mMockItemView);
@@ -125,6 +129,25 @@ public class WidgetPreviewViewHolderTest extends AbstractExtendedMockitoTestCase
                 .thenReturn(mMockInflatedLayout);
 
         ComponentName componentName = new ComponentName("com.test", "cls");
+        AppWidgetProviderInfo info = new AppWidgetProviderInfo();
+        info.previewLayout = 123;
+        info.provider = componentName;
+        WidgetPreviewItem item = new WidgetPreviewItem("Test", info);
+        mViewHolder.bind(item, mMockListener, 0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+        verify(mMockPreviewContainer).removeAllViews();
+        verify(mMockPreviewContainer).addView(mMockInflatedLayout);
+        verify(mMockPreviewContainer).setVisibility(View.VISIBLE);
+    }
+
+    @Test
+    public void testBind_validLayoutId_whenHostPackage_inflatesWithHostTheme() throws Exception {
+        when(mMockContext.createPackageContext(any(), anyInt()))
+                .thenReturn(mMockContext);
+        when(mMockLayoutInflater.inflate(anyInt(), any(ViewGroup.class), anyBoolean()))
+                .thenReturn(mMockInflatedLayout);
+
+        ComponentName componentName = new ComponentName("com.android.car.carlauncher", "cls");
         AppWidgetProviderInfo info = new AppWidgetProviderInfo();
         info.previewLayout = 123;
         info.provider = componentName;

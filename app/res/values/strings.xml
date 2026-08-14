@@ -108,4 +108,16 @@
     <string name="resize_handle_bottom_description">Resize widget bottom</string>
     <string name="resize_handle_left_description">Resize widget left</string>
     <string name="resize_handle_right_description">Resize widget right</string>
+
+    <!-- Label for the "Vehicle" category in the widget picker [CHAR_LIMIT=30] -->
+    <string name="widget_category_vehicle">Vehicle</string>
+
+    <!-- Unit label for tire pressure measurements in the tire pressure widget [CHAR_LIMIT=10] -->
+    <string name="widget_tire_pressure_unit">PSI</string>
+
+    <!-- Sample value shown in tire pressure widget preview -->
+    <string name="widget_tire_pressure_preview_sample_value" translatable="false">32</string>
+
+    <!-- Error message shown in the tire pressure widget when communication with the car fails [CHAR_LIMIT=40] -->
+    <string name="widget_tire_pressure_error">Unable to communicate with Car</string>
 </resources>
