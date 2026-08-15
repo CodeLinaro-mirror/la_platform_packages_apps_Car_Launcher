@@ -69,7 +69,6 @@ android_library {
     flags_packages: [
         "car_launcher_flags",
     ],
-    system_ext_specific: true,
 }
 
 android_app {
@@ -80,7 +79,6 @@ android_app {
     srcs: carlauncher_srcs,
 
     platform_apis: true,
-    system_ext_specific: true,
 
     required: [
         "allowed_privapp_com.android.car.carlauncher",
