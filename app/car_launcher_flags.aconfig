@@ -42,3 +42,10 @@ flag {
   description: "Controls whether resizing widgets is enabled"
   bug: "542301234"
 }
+
+flag {
+  name: "system_widgets"
+  namespace: "car_sys_exp"
+  description: "Controls whether the system widgets are enabled"
+  bug: "545692859"
+}
