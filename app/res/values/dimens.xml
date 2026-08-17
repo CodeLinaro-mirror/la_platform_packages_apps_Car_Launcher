@@ -172,8 +172,6 @@
     <dimen name="control_bar_seekbar_progress_amplitude">3dp</dimen>
     <dimen name="control_bar_seekbar_progress_phase">12dp</dimen>
     <dimen name="control_bar_seekbar_progress_stroke_width">8dp</dimen>
-    <dimen name="control_bar_seekbar_thumb_width">6dp</dimen>
-    <dimen name="control_bar_seekbar_thumb_height">32dp</dimen>
     <dimen name="control_bar_seekbar_padding_vertical">24dp</dimen>
     <dimen name="control_bar_seekbar_padding_horizontal">8dp</dimen>
 

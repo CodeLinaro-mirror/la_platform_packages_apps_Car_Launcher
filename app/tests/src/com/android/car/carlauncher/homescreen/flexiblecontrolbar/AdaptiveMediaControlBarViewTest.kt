@@ -561,6 +561,7 @@ class AdaptiveMediaControlBarViewTest {
                 val params = FrameLayout.LayoutParams(600, 300)
                 activity.setContentView(mediaView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
             scenario.onActivity {
                 val state = MediaUiState(
@@ -575,12 +576,11 @@ class AdaptiveMediaControlBarViewTest {
                     isSeekable = false
                 )
                 mediaView.setMediaUiState(state)
-            }
 
-            scenario.onActivity {
                 val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
                 assertEquals(View.VISIBLE, seekbar.visibility)
                 assertEquals(false, seekbar.isInteractive)
+                seekbar.isPlaying = false
             }
         }
     }
