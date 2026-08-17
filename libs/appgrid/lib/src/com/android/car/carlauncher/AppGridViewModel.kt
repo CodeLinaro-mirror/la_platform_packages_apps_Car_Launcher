@@ -101,7 +101,7 @@ class AppGridViewModel(
             return appGridRepository.getAppList(selectedCategory, searchQuery)
         }
         return appMode.transformLatest {
-            val sourceList = if (it.appTypes and APP_TYPE_LAUNCHABLES == 1) {
+            val sourceList = if ((it.appTypes and APP_TYPE_LAUNCHABLES) != 0) {
                 allAppsItemList
             } else {
                 mediaOnlyList
@@ -210,6 +210,14 @@ class AppGridViewModel(
      */
     fun updateMode(mode: Mode) {
         appMode.value = mode
+        if (Flags.enablePrismAppgridFeatures()) {
+            selectedCategory.value =
+                if ((mode.appTypes and APP_TYPE_LAUNCHABLES) != 0) {
+                    Category.All
+                } else {
+                    Category.Media
+                }
+        }
     }
 
     companion object {
