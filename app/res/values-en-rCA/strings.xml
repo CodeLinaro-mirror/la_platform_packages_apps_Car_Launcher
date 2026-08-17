@@ -65,4 +65,8 @@
     <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"End Call"</string>
     <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"Mute"</string>
     <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"Keypad"</string>
+    <string name="resize_handle_top_description" msgid="878715141608159610">"Resize widget top"</string>
+    <string name="resize_handle_bottom_description" msgid="1655017142848000808">"Resize widget bottom"</string>
+    <string name="resize_handle_left_description" msgid="5467548843959068861">"Resize widget left"</string>
+    <string name="resize_handle_right_description" msgid="7063193051094484674">"Resize widget right"</string>
 </resources>

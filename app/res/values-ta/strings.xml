@@ -62,7 +62,15 @@
     <string name="widget_pinning_dialog_text" msgid="7372355677721662170">"உங்கள் முகப்புத் திரையில் %1$s (%2$s ஆப்ஸில் இருந்து) சேர்க்க விரும்புகிறீர்களா?"</string>
     <string name="widget_pinning_dialog_add" msgid="750634224951152936">"சேர்"</string>
     <string name="widget_pinning_dialog_cancel" msgid="7415777682495171860">"ரத்துசெய்"</string>
-    <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"அழைப்பை நிறுத்தும்"</string>
+    <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"அழைப்பை முடிக்கும்"</string>
     <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"ஒலியடக்கும்"</string>
     <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"கீபேட்"</string>
+    <!-- no translation found for resize_handle_top_description (878715141608159610) -->
+    <skip />
+    <!-- no translation found for resize_handle_bottom_description (1655017142848000808) -->
+    <skip />
+    <!-- no translation found for resize_handle_left_description (5467548843959068861) -->
+    <skip />
+    <!-- no translation found for resize_handle_right_description (7063193051094484674) -->
+    <skip />
 </resources>
