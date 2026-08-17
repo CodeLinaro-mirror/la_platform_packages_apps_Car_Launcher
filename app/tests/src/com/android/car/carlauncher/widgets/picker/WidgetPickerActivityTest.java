@@ -16,6 +16,8 @@
 
 package com.android.car.carlauncher.widgets.picker;
 
+import static androidx.test.espresso.intent.Intents.intending;
+
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -25,6 +27,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.app.Instrumentation;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
@@ -52,6 +55,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.WidgetConstants;
+import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 
 import org.junit.After;
 import org.junit.Before;
@@ -217,6 +221,83 @@ public class WidgetPickerActivityTest extends AbstractExtendedMockitoTestCase {
             } finally {
                 Intents.release();
             }
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGETS)
+    public void createWidget_resultOk_addsWidgetAndFinishesWithResultOk() throws Exception {
+        ComponentName createComponent = new ComponentName("com.android.car.carlauncher.test",
+                TestCreateWidgetActivity.class.getName());
+        mCreateActivityComponent.postValue(createComponent);
+
+        Intents.init();
+        try {
+            intending(IntentMatchers.hasAction(WidgetConstants.ACTION_CREATE))
+                    .respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,
+                            new Intent()));
+
+            try (ActivityScenario<WidgetPickerActivity> scenario =
+                    ActivityScenario.launchActivityForResult(mWidgetPickerActivityIntent)) {
+                scenario.onActivity(activity -> {
+                    View createButton = activity.findViewById(R.id.create_button);
+                    assertThat(createButton.getVisibility()).isEqualTo(View.VISIBLE);
+                    createButton.performClick();
+                });
+
+                assertThat(scenario.getResult().getResultCode()).isEqualTo(Activity.RESULT_OK);
+                Mockito.verify(mMockViewModel).addWidget(
+                        new ComponentName("com.android.car.carlauncher.test",
+                                "com.android.car.carlauncher.test.Provider"),
+                        100);
+            }
+        } finally {
+            Intents.release();
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGETS)
+    public void widgetSelected_withConfigureActivity_setsCloseAppGridFalse() throws Exception {
+        AppWidgetProviderInfo configureInfo = new AppWidgetProviderInfo();
+        configureInfo.provider = new ComponentName("com.pkg", "com.pkg.Provider");
+        configureInfo.configure = new ComponentName("com.pkg", "com.pkg.ConfigureActivity");
+        WidgetPreviewItem item = new WidgetPreviewItem("Title", configureInfo);
+
+        try (ActivityScenario<WidgetPickerActivity> scenario =
+                ActivityScenario.launchActivityForResult(mWidgetPickerActivityIntent)) {
+            scenario.onActivity(activity -> {
+                activity.handleWidgetSelected(item);
+                assertThat(activity.isFinishing()).isTrue();
+            });
+            assertThat(scenario.getResult().getResultCode()).isEqualTo(Activity.RESULT_OK);
+            Intent resultData = scenario.getResult().getResultData();
+            assertThat(resultData).isNotNull();
+            assertThat(resultData.getBooleanExtra(
+                    WidgetTrampolineActivity.EXTRA_CLOSE_APP_GRID, true)).isFalse();
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_WIDGETS)
+    public void widgetSelected_withoutConfigureActivity_doesNotSetCloseAppGridFalse()
+            throws Exception {
+        AppWidgetProviderInfo staticInfo = new AppWidgetProviderInfo();
+        staticInfo.provider = new ComponentName("com.pkg", "com.pkg.Provider");
+        staticInfo.configure = null;
+        WidgetPreviewItem item = new WidgetPreviewItem("Title", staticInfo);
+
+        try (ActivityScenario<WidgetPickerActivity> scenario =
+                ActivityScenario.launchActivityForResult(mWidgetPickerActivityIntent)) {
+            scenario.onActivity(activity -> {
+                activity.handleWidgetSelected(item);
+                assertThat(activity.isFinishing()).isTrue();
+            });
+            assertThat(scenario.getResult().getResultCode()).isEqualTo(Activity.RESULT_OK);
+            Intent resultData = scenario.getResult().getResultData();
+            assertThat(resultData).isNotNull();
+            assertThat(resultData.hasExtra(
+                    WidgetTrampolineActivity.EXTRA_CLOSE_APP_GRID)).isFalse();
         }
     }
 }

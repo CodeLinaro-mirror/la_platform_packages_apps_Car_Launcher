@@ -17,16 +17,19 @@
 package com.android.car.carlauncher.widgets.host;
 
 
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.util.Log;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
@@ -426,12 +429,29 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         );
         Intent trampolineIntent = WidgetTrampolineActivity.createIntent(
                 mContext, pickerIntent, pendingIntent);
+        Activity activity = findActivity(mContext);
+        if (activity != null) {
+            trampolineIntent.putExtra(WidgetTrampolineActivity.EXTRA_LAUNCHER_TASK_ID,
+                    activity.getTaskId());
+        }
         // Launch in a new task to ensure the configuration/picker activity runs in its own
         // task stack, preventing it from overtaking the launcher's task space in multi-panel
         // displays.
         trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         mContext.startActivity(trampolineIntent);
+    }
+
+    @Nullable
+    @VisibleForTesting
+    static Activity findActivity(@Nullable Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) {
+                return (Activity) context;
+            }
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return null;
     }
 
     @Override
