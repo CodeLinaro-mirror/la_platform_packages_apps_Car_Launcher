@@ -32,7 +32,19 @@
         <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeSuccessTargetActivity"
             android:theme="@style/TestActivityTheme">
         </activity>
+        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeSuccessTargetWithCloseAppGridFalseActivity"
+            android:theme="@style/TestActivityTheme">
+        </activity>
+        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeSuccessTargetWithCloseAppGridTrueActivity"
+            android:theme="@style/TestActivityTheme">
+        </activity>
         <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$FakeCanceledTargetActivity"
+            android:theme="@style/TestActivityTheme">
+        </activity>
+        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$PortraitWidgetTrampolineActivity"
+            android:theme="@style/TestActivityTheme">
+        </activity>
+        <activity android:name="com.android.car.carlauncher.widgets.host.WidgetTrampolineActivityTest$LargeLandWidgetTrampolineActivity"
             android:theme="@style/TestActivityTheme">
         </activity>
         <activity android:name="com.android.car.carlauncher.widgets.picker.WidgetPickerActivityTest$TestCreateWidgetActivity"

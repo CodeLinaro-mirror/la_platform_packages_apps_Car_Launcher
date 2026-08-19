@@ -16,6 +16,8 @@
 
 package com.android.car.carlauncher.widgets.host;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -28,14 +30,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.pm.ActivityInfo;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
+import android.view.ContextThemeWrapper;
 
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
@@ -648,5 +653,44 @@ public final class WidgetFlowControllerTest {
         mController.onHomeCardResize(400, 350);
         verify(mMockWidgetRepository).setHomeCardSize(400, 350);
         verify(mMockAdapter, never()).scheduleDismissAllOverlays();
+    }
+
+    @Test
+    public void findActivity_withDirectActivity_returnsActivity() throws Exception {
+        Activity mockActivity = org.mockito.Mockito.mock(Activity.class);
+
+        Activity result = WidgetFlowController.findActivity(mockActivity);
+
+        assertThat(result).isSameInstanceAs(mockActivity);
+    }
+
+    @Test
+    public void findActivity_withNestedContextWrappers_returnsUnderlyingActivity()
+            throws Exception {
+        Activity mockActivity = org.mockito.Mockito.mock(Activity.class);
+        Context wrapper1 = new ContextWrapper(mockActivity);
+        Context wrapper2 = new ContextWrapper(wrapper1);
+        Context themeWrapper = new ContextThemeWrapper(wrapper2, 0);
+
+        Activity result = WidgetFlowController.findActivity(themeWrapper);
+
+        assertThat(result).isSameInstanceAs(mockActivity);
+    }
+
+    @Test
+    public void findActivity_withNonActivityContext_returnsNull() throws Exception {
+        Context appContext = ApplicationProvider.getApplicationContext();
+        Context wrapper = new ContextWrapper(appContext);
+
+        Activity result = WidgetFlowController.findActivity(wrapper);
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    public void findActivity_withNullContext_returnsNull() throws Exception {
+        Activity result = WidgetFlowController.findActivity(null);
+
+        assertThat(result).isNull();
     }
 }

@@ -28,10 +28,12 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.os.BadParcelableException;
 import android.os.Bundle;
 import android.os.ResultReceiver;
 import android.os.UserHandle;
 import android.util.Log;
+import android.view.Display;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResult;
@@ -41,6 +43,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.IntentSanitizer;
 
+import com.android.car.carlauncher.AppGridActivity;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.WidgetConstants;
 
@@ -60,6 +63,12 @@ public class WidgetTrampolineActivity extends ComponentActivity {
     public static final String EXTRA_APPWIDGET_ID = "extra_appwidget_id";
     public static final String EXTRA_RESULT_CODE = "extra_result_code";
     public static final String EXTRA_LAUNCHER_TASK_ID = "extra_launcher_task_id";
+    /**
+     * Optional boolean extra allowing callers to override whether successful widget configuration
+     * should send a broadcast to close the AppGrid. If omitted, defaults to the layout's
+     * {@code R.bool.config_widget_save_closes_app_grid} configuration resource.
+     */
+    public static final String EXTRA_CLOSE_APP_GRID = "extra_close_app_grid";
 
     private static final int REQUEST_CONFIGURE = 1;
 
@@ -229,7 +238,6 @@ public class WidgetTrampolineActivity extends ComponentActivity {
                                     targetIntent.getAction())) {
                                 return isSystemPackage(componentName.getPackageName());
                             }
-
                             return false;
                         })
                         .allowAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
@@ -302,6 +310,34 @@ public class WidgetTrampolineActivity extends ComponentActivity {
                 Log.e(TAG, "PendingIntent cancelled", e);
             }
         }
+
+        boolean defaultCloseAppGrid = getResources()
+                .getBoolean(R.bool.config_widget_save_closes_app_grid);
+        boolean closeAppGrid = defaultCloseAppGrid;
+        try {
+            if (data != null && data.hasExtra(EXTRA_CLOSE_APP_GRID)) {
+                closeAppGrid = data.getBooleanExtra(EXTRA_CLOSE_APP_GRID, defaultCloseAppGrid);
+            } else if (getIntent().hasExtra(EXTRA_CLOSE_APP_GRID)) {
+                closeAppGrid = getIntent().getBooleanExtra(
+                        EXTRA_CLOSE_APP_GRID, defaultCloseAppGrid);
+            }
+        } catch (BadParcelableException e) {
+            Log.e(TAG, "Failed to parse close app grid extra", e);
+            closeAppGrid = defaultCloseAppGrid;
+        }
+
+        if (resultCode == RESULT_OK && closeAppGrid) {
+            if (DEBUG) {
+                Log.d(TAG, "Widget configuration successful; sending close AppGrid broadcast");
+            }
+            Intent closeAppGridIntent = new Intent(AppGridActivity.ACTION_CLOSE_APP_GRID);
+            closeAppGridIntent.setPackage(getPackageName());
+            int displayId = getDisplay() != null
+                    ? getDisplay().getDisplayId() : Display.DEFAULT_DISPLAY;
+            closeAppGridIntent.putExtra(AppGridActivity.EXTRA_DISPLAY_ID, displayId);
+            sendBroadcast(closeAppGridIntent);
+        }
+
         int launcherTaskId = getIntent().getIntExtra(EXTRA_LAUNCHER_TASK_ID, -1);
         if (launcherTaskId != -1 && isOwnTask(launcherTaskId)) {
             if (DEBUG) {
