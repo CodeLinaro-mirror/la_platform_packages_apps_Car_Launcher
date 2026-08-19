@@ -167,6 +167,16 @@
     <dimen name="control_bar_landscape_medium_width_threshold">830dp</dimen>
     <dimen name="control_bar_seekbar_timer_width_threshold">400dp</dimen>
 
+    <!-- Wavy Seekbar dimensions -->
+    <dimen name="control_bar_seekbar_progress_wavelength">32dp</dimen>
+    <dimen name="control_bar_seekbar_progress_amplitude">3dp</dimen>
+    <dimen name="control_bar_seekbar_progress_phase">12dp</dimen>
+    <dimen name="control_bar_seekbar_progress_stroke_width">8dp</dimen>
+    <dimen name="control_bar_seekbar_thumb_width">6dp</dimen>
+    <dimen name="control_bar_seekbar_thumb_height">32dp</dimen>
+    <dimen name="control_bar_seekbar_padding_vertical">24dp</dimen>
+    <dimen name="control_bar_seekbar_padding_horizontal">8dp</dimen>
+
     <!-- Core Media Control Bar Configs -->
     <dimen name="control_bar_height">411dp</dimen>
     <dimen name="control_bar_core_controls_min_height">108dp</dimen>

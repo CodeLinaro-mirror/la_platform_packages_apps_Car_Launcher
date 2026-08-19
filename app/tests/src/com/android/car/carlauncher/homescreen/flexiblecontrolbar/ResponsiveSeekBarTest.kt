@@ -150,4 +150,61 @@ class ResponsiveSeekBarTest {
             }
         }
     }
+
+    @Test
+    fun testInitialization_hasWavyProgressDrawable() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val responsiveSeekBar = ResponsiveSeekBar(activity)
+                assertNotNull(responsiveSeekBar.wavyProgressDrawable)
+                assertEquals(
+                    responsiveSeekBar.wavyProgressDrawable,
+                    responsiveSeekBar.seekBar.progressDrawable
+                )
+            }
+        }
+    }
+
+    @Test
+    fun testSetIsPlaying_true_enablesWaveAnimation() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val responsiveSeekBar = ResponsiveSeekBar(activity)
+                responsiveSeekBar.isInteractive = true
+                responsiveSeekBar.isPlaying = true
+
+                assertTrue(responsiveSeekBar.isPlaying)
+                assertTrue(responsiveSeekBar.wavyProgressDrawable.animate)
+            }
+        }
+    }
+
+    @Test
+    fun testSetIsPlaying_false_disablesWaveAnimation() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val responsiveSeekBar = ResponsiveSeekBar(activity)
+                responsiveSeekBar.isInteractive = true
+                responsiveSeekBar.isPlaying = true
+                responsiveSeekBar.isPlaying = false
+
+                assertFalse(responsiveSeekBar.isPlaying)
+                assertFalse(responsiveSeekBar.wavyProgressDrawable.animate)
+            }
+        }
+    }
+
+    @Test
+    fun testSetIsInteractive_false_disablesWaveAnimationEvenIfPlaying() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val responsiveSeekBar = ResponsiveSeekBar(activity)
+                responsiveSeekBar.isPlaying = true
+                responsiveSeekBar.isInteractive = false
+
+                assertFalse(responsiveSeekBar.isInteractive)
+                assertFalse(responsiveSeekBar.wavyProgressDrawable.animate)
+            }
+        }
+    }
 }
