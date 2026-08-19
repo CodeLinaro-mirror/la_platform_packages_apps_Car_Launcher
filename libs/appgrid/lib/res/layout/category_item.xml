@@ -28,7 +28,6 @@
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
         android:background="@drawable/chip_background"
-        android:foreground="?android:attr/selectableItemBackground"
         android:clipToOutline="true"
         android:orientation="horizontal"
         android:gravity="center_vertical"
@@ -44,6 +43,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:layout_gravity="center_vertical"
+            android:duplicateParentState="true"
             android:tint="@color/chip_text_color"
             android:contentDescription="@null" />
 
@@ -53,6 +53,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_vertical"
             android:layout_marginStart="12dp"
+            android:duplicateParentState="true"
             android:textColor="@color/chip_text_color"
             android:textAppearance="?attr/oemTextAppearanceTitleMedium"
             android:fontFamily="sans-serif-medium"
