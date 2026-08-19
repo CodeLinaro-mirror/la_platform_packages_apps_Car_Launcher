@@ -386,11 +386,11 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
     private WidgetItem.AppWidgetItem mockAppWidgetItem(String configId) {
         WidgetItem.AppWidgetItem item = mock(WidgetItem.AppWidgetItem.class);
         when(item.widgetConfigId()).thenReturn(configId);
-        View mockView = mock(View.class);
+        View realView = new View(ApplicationProvider.getApplicationContext());
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        when(mockView.getLayoutParams()).thenReturn(lp);
-        when(item.widgetView()).thenReturn(mockView);
+        realView.setLayoutParams(lp);
+        when(item.widgetView()).thenReturn(realView);
         return item;
     }
 
