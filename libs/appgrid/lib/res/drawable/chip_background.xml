@@ -19,8 +19,7 @@
     <item android:state_selected="true">
         <shape android:shape="rectangle">
             <corners android:radius="?oemShapeCornerFull"/>
-            <!-- TODO(b/544983740): Update back to ?attr/oemColorPrimaryContainer once OEM token mapping is fixed -->
-            <solid android:color="?attr/oemColorPrimary"/>
+            <solid android:color="?attr/oemColorPrimaryContainer"/>
         </shape>
     </item>
     <!-- Default state styling -->

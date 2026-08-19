@@ -15,7 +15,6 @@
     limitations under the License.
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- TODO(b/544983740): Update back to ?attr/oemColorOnPrimaryContainer once OEM token mapping is fixed -->
-    <item android:state_selected="true" android:color="?attr/oemColorOnPrimary"/>
+    <item android:state_selected="true" android:color="?attr/oemColorOnPrimaryContainer"/>
     <item android:color="?oemColorOnSurfaceVariant"/>
 </selector>
