@@ -16,10 +16,7 @@
 
 package com.android.car.carlauncher.widgets.host;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -90,7 +87,7 @@ public final class WidgetHostAdapterTest {
     public void testSetItems_updatesCurrentList() {
         List<WidgetItem> list = List.of(new WidgetItem.HomeCardItem());
         mAdapter.setItems(list);
-        assertEquals(list, mAdapter.getCurrentList());
+        assertThat(mAdapter.getCurrentList()).isEqualTo(list);
     }
 
     @Test
@@ -102,10 +99,10 @@ public final class WidgetHostAdapterTest {
         List<WidgetItem> list = Arrays.asList(homeCard, widget1, widget2);
         mAdapter.setItems(list);
 
-        assertEquals(3, mAdapter.getItemCount());
-        assertEquals(0, mAdapter.getItemViewType(0)); // TYPE_HOME_CARD
-        assertEquals(1, mAdapter.getItemViewType(1)); // TYPE_WIDGET
-        assertEquals(1, mAdapter.getItemViewType(2)); // TYPE_WIDGET
+        assertThat(mAdapter.getItemCount()).isEqualTo(3);
+        assertThat(mAdapter.getItemViewType(0)).isEqualTo(0); // TYPE_HOME_CARD
+        assertThat(mAdapter.getItemViewType(1)).isEqualTo(1); // TYPE_WIDGET
+        assertThat(mAdapter.getItemViewType(2)).isEqualTo(1); // TYPE_WIDGET
     }
 
     @Test
@@ -114,14 +111,15 @@ public final class WidgetHostAdapterTest {
 
         // Verify Home Card ViewHolder inflation
         RecyclerView.ViewHolder homeHolder = mAdapter.onCreateViewHolder(parent, 0);
-        assertTrue(homeHolder instanceof HomeCardViewHolder);
-        assertNotNull(homeHolder.itemView.findViewById(R.id.control_bar_area));
+        assertThat(homeHolder).isInstanceOf(HomeCardViewHolder.class);
+        View controlBarArea = homeHolder.itemView.findViewById(R.id.control_bar_area);
+        assertThat(controlBarArea).isNotNull();
 
         // Verify Widget ViewHolder inflation
         RecyclerView.ViewHolder widgetHolder = mAdapter.onCreateViewHolder(parent, 1);
-        assertTrue(widgetHolder instanceof WidgetViewHolder);
-        assertTrue(
-                widgetHolder.itemView instanceof androidx.constraintlayout.widget.ConstraintLayout);
+        assertThat(widgetHolder).isInstanceOf(WidgetViewHolder.class);
+        assertThat(widgetHolder.itemView)
+                .isInstanceOf(androidx.constraintlayout.widget.ConstraintLayout.class);
     }
 
     @Test
@@ -138,8 +136,8 @@ public final class WidgetHostAdapterTest {
         mAdapter.onBindViewHolder(holder, 0);
 
         ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
-        assertEquals(1, widgetContainer.getChildCount());
-        assertEquals(widgetView, widgetContainer.getChildAt(0));
+        assertThat(widgetContainer.getChildCount()).isEqualTo(1);
+        assertThat(widgetContainer.getChildAt(0)).isEqualTo(widgetView);
     }
 
     @Test
@@ -150,11 +148,11 @@ public final class WidgetHostAdapterTest {
         ViewGroup container = itemView.findViewById(R.id.control_bar_area);
 
         HomeCardViewHolder holder = new HomeCardViewHolder(container);
-        assertFalse(holder.isInitialized());
+        assertThat(holder.isInitialized()).isFalse();
 
         mAdapter.onViewAttachedToWindow(holder);
 
-        assertTrue(holder.isInitialized());
+        assertThat(holder.isInitialized()).isTrue();
         verify(mMockHomeCardManager).bindContainer(container);
     }
 
@@ -181,7 +179,7 @@ public final class WidgetHostAdapterTest {
 
         mAdapter.onViewDetachedFromWindow(holder);
 
-        assertFalse(holder.isInitialized());
+        assertThat(holder.isInitialized()).isFalse();
         verify(mMockHomeCardManager).unbindContainer();
     }
 
@@ -201,7 +199,7 @@ public final class WidgetHostAdapterTest {
         WidgetItem addButton = new WidgetItem.AddWidgetButtonItem();
         mAdapter.setItems(Collections.singletonList(addButton));
 
-        assertEquals(2, mAdapter.getItemViewType(0)); // TYPE_ADD_WIDGET_BUTTON
+        assertThat(mAdapter.getItemViewType(0)).isEqualTo(2); // TYPE_ADD_WIDGET_BUTTON
     }
 
     @Test
@@ -210,7 +208,7 @@ public final class WidgetHostAdapterTest {
 
         RecyclerView.ViewHolder holder = mAdapter.onCreateViewHolder(parent, 2);
         // TYPE_ADD_WIDGET_BUTTON
-        assertTrue(holder instanceof AddWidgetViewHolder);
+        assertThat(holder).isInstanceOf(AddWidgetViewHolder.class);
     }
 
     @Test
@@ -241,9 +239,9 @@ public final class WidgetHostAdapterTest {
         mAdapter.activateOverlay(0);
 
         List<WidgetItem> currentList = mAdapter.getCurrentList();
-        assertEquals(1, currentList.size());
-        assertTrue(currentList.get(0) instanceof WidgetItem.AppWidgetItem);
-        assertTrue(((WidgetItem.AppWidgetItem) currentList.get(0)).showOverlay());
+        assertThat(currentList).hasSize(1);
+        assertThat(currentList.get(0)).isInstanceOf(WidgetItem.AppWidgetItem.class);
+        assertThat(((WidgetItem.AppWidgetItem) currentList.get(0)).showOverlay()).isTrue();
     }
 
     @Test
@@ -258,15 +256,15 @@ public final class WidgetHostAdapterTest {
         mAdapter.activateOverlay(1);
 
         List<WidgetItem> currentList = mAdapter.getCurrentList();
-        assertEquals(2, currentList.size());
+        assertThat(currentList).hasSize(2);
 
         // Widget1 should be inactive
-        assertTrue(currentList.get(0) instanceof WidgetItem.AppWidgetItem);
-        assertFalse(((WidgetItem.AppWidgetItem) currentList.get(0)).showOverlay());
+        assertThat(currentList.get(0)).isInstanceOf(WidgetItem.AppWidgetItem.class);
+        assertThat(((WidgetItem.AppWidgetItem) currentList.get(0)).showOverlay()).isFalse();
 
         // Widget2 should be active
-        assertTrue(currentList.get(1) instanceof WidgetItem.AppWidgetItem);
-        assertTrue(((WidgetItem.AppWidgetItem) currentList.get(1)).showOverlay());
+        assertThat(currentList.get(1)).isInstanceOf(WidgetItem.AppWidgetItem.class);
+        assertThat(((WidgetItem.AppWidgetItem) currentList.get(1)).showOverlay()).isTrue();
     }
 
     @Test
@@ -309,11 +307,11 @@ public final class WidgetHostAdapterTest {
 
         // Verify that the list has HomeCard overlay active
         List<WidgetItem> currentList = mAdapter.getCurrentList();
-        assertEquals(2, currentList.size());
-        assertTrue(currentList.get(0) instanceof WidgetItem.HomeCardItem);
-        assertTrue(((WidgetItem.HomeCardItem) currentList.get(0)).showOverlay());
-        assertTrue(currentList.get(1) instanceof WidgetItem.AppWidgetItem);
-        assertFalse(((WidgetItem.AppWidgetItem) currentList.get(1)).showOverlay());
+        assertThat(currentList).hasSize(2);
+        assertThat(currentList.get(0)).isInstanceOf(WidgetItem.HomeCardItem.class);
+        assertThat(((WidgetItem.HomeCardItem) currentList.get(0)).showOverlay()).isTrue();
+        assertThat(currentList.get(1)).isInstanceOf(WidgetItem.AppWidgetItem.class);
+        assertThat(((WidgetItem.AppWidgetItem) currentList.get(1)).showOverlay()).isFalse();
     }
 
     @Test
@@ -332,7 +330,7 @@ public final class WidgetHostAdapterTest {
 
         // Verify overlay is visible
         View overlay = itemView.findViewById(R.id.widget_overlay);
-        assertEquals(View.VISIBLE, overlay.getVisibility());
+        assertThat(overlay.getVisibility()).isEqualTo(View.VISIBLE);
     }
 
     @Test
@@ -350,17 +348,17 @@ public final class WidgetHostAdapterTest {
         mAdapter.onBindViewHolder(holder, 0);
 
         View overlay = itemView.findViewById(R.id.widget_overlay);
-        assertNotNull(overlay);
-        assertEquals(View.VISIBLE, overlay.getVisibility());
+        assertThat(overlay).isNotNull();
+        assertThat(overlay.getVisibility()).isEqualTo(View.VISIBLE);
 
         // Click on overlay to dismiss
         overlay.performClick();
 
         // Verify updated list (with showOverlay=false)
         List<WidgetItem> currentList = mAdapter.getCurrentList();
-        assertEquals(1, currentList.size());
-        assertTrue(currentList.get(0) instanceof WidgetItem.HomeCardItem);
-        assertFalse(((WidgetItem.HomeCardItem) currentList.get(0)).showOverlay());
+        assertThat(currentList).hasSize(1);
+        assertThat(currentList.get(0)).isInstanceOf(WidgetItem.HomeCardItem.class);
+        assertThat(((WidgetItem.HomeCardItem) currentList.get(0)).showOverlay()).isFalse();
     }
 
     @Test
@@ -383,10 +381,10 @@ public final class WidgetHostAdapterTest {
         itemView.layout(0, 0, 1000, 1000);
 
         View overlay = itemView.findViewById(R.id.widget_overlay);
-        assertNotNull(overlay);
-        assertEquals(View.VISIBLE, overlay.getVisibility());
-        assertEquals(1000, overlay.getWidth());
-        assertEquals(1000, overlay.getHeight());
+        assertThat(overlay).isNotNull();
+        assertThat(overlay.getVisibility()).isEqualTo(View.VISIBLE);
+        assertThat(overlay.getWidth()).isEqualTo(1000);
+        assertThat(overlay.getHeight()).isEqualTo(1000);
     }
 
     @Test
@@ -401,7 +399,7 @@ public final class WidgetHostAdapterTest {
         mAdapter.onItemMoved(0, 2);
 
         // Expected list: item1, item2, item0
-        assertEquals(Arrays.asList(item1, item2, item0), mAdapter.getCurrentList());
+        assertThat(mAdapter.getCurrentList()).containsExactly(item1, item2, item0).inOrder();
     }
 
     @Test
@@ -416,7 +414,7 @@ public final class WidgetHostAdapterTest {
         mAdapter.onItemMoved(2, 0);
 
         // Expected list: item2, item0, item1
-        assertEquals(Arrays.asList(item2, item0, item1), mAdapter.getCurrentList());
+        assertThat(mAdapter.getCurrentList()).containsExactly(item2, item0, item1).inOrder();
     }
 
     @Test

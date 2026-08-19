@@ -16,9 +16,7 @@
 
 package com.android.car.carlauncher.widgets.host;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
+import static com.google.common.truth.Truth.assertThat;
 
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
@@ -64,10 +62,10 @@ public final class PendingWidgetViewTest {
 
         PendingWidgetView view = new PendingWidgetView(mContext, widgetId, configId, mInfo, state);
 
-        assertEquals(widgetId, view.getWidgetId());
-        assertEquals(configId, view.getWidgetConfigId());
-        assertSame(mInfo, view.getProviderInfo());
-        assertEquals(state, view.getState());
+        assertThat(view.getWidgetId()).isEqualTo(widgetId);
+        assertThat(view.getWidgetConfigId()).isEqualTo(configId);
+        assertThat(view.getProviderInfo()).isSameInstanceAs(mInfo);
+        assertThat(view.getState()).isEqualTo(state);
     }
 
     @Test
@@ -77,7 +75,7 @@ public final class PendingWidgetViewTest {
                 PendingWidgetView.State.NEEDS_BIND);
 
         TextView title = view.findViewById(R.id.placeholder_title);
-        assertEquals("My Test Widget", title.getText().toString());
+        assertThat(title.getText().toString()).isEqualTo("My Test Widget");
     }
 
     @Test
@@ -87,7 +85,7 @@ public final class PendingWidgetViewTest {
                 PendingWidgetView.State.NEEDS_BIND);
 
         TextView title = view.findViewById(R.id.placeholder_title);
-        assertEquals(mProvider.getPackageName(), title.getText().toString());
+        assertThat(title.getText().toString()).isEqualTo(mProvider.getPackageName());
     }
 
     @Test
@@ -96,8 +94,8 @@ public final class PendingWidgetViewTest {
                 PendingWidgetView.State.NEEDS_BIND);
 
         TextView subtitle = view.findViewById(R.id.placeholder_subtitle);
-        assertEquals(mContext.getString(R.string.tap_to_bind_widget),
-                subtitle.getText().toString());
+        assertThat(subtitle.getText().toString())
+                .isEqualTo(mContext.getString(R.string.tap_to_bind_widget));
     }
 
     @Test
@@ -106,8 +104,8 @@ public final class PendingWidgetViewTest {
                 PendingWidgetView.State.NEEDS_CONFIG);
 
         TextView subtitle = view.findViewById(R.id.placeholder_subtitle);
-        assertEquals(mContext.getString(R.string.tap_to_configure_widget),
-                subtitle.getText().toString());
+        assertThat(subtitle.getText().toString())
+                .isEqualTo(mContext.getString(R.string.tap_to_configure_widget));
     }
 
     @Test
@@ -118,7 +116,7 @@ public final class PendingWidgetViewTest {
                 PendingWidgetView.State.NEEDS_BIND);
 
         ImageView icon = view.findViewById(R.id.placeholder_icon);
-        assertNotNull(icon.getDrawable());
+        assertThat(icon.getDrawable()).isNotNull();
     }
 
     @Test
@@ -129,6 +127,6 @@ public final class PendingWidgetViewTest {
                 PendingWidgetView.State.NEEDS_BIND);
 
         ImageView icon = view.findViewById(R.id.placeholder_icon);
-        assertNotNull(icon.getDrawable());
+        assertThat(icon.getDrawable()).isNotNull();
     }
 }
