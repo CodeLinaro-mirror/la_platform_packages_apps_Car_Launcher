@@ -40,6 +40,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.android.car.carlauncher.Flags;
 import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.WidgetConstants;
+import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 
 import java.util.ArrayList;
 
@@ -118,6 +119,7 @@ public class WidgetPickerActivity extends AppCompatActivity {
                         if (mSelectedProvider != null
                                 && mAllocatedAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                             mViewModel.addWidget(mSelectedProvider, mAllocatedAppWidgetId);
+                            setResult(RESULT_OK);
                             finish();
                         } else {
                             Log.e(TAG, "Invalid state on activity result: provider="
@@ -208,9 +210,14 @@ public class WidgetPickerActivity extends AppCompatActivity {
         setupPackageReceiver();
     }
 
-    private void handleWidgetSelected(WidgetPreviewItem item) {
+    @VisibleForTesting
+    void handleWidgetSelected(WidgetPreviewItem item) {
         Intent result = new Intent();
         result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, item.getComponentName());
+        boolean hasConfigure = item.getInfo() != null && item.getInfo().configure != null;
+        if (hasConfigure) {
+            result.putExtra(WidgetTrampolineActivity.EXTRA_CLOSE_APP_GRID, false);
+        }
         setResult(RESULT_OK, result);
         finish();
     }
