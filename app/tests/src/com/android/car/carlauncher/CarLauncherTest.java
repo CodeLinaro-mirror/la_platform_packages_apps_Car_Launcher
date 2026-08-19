@@ -30,10 +30,6 @@ import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assume.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -203,8 +199,9 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
             // If TOS is not accepted, and the default map is disabled by TOS, or
             // package name maybe null when resolving intent from package manager.
             // We replace the map intent with TOS map activity
-            assertEquals(createIntentFromString(TOS_MAP_INTENT).getComponent().getClassName(),
-                    mapIntent.getComponent().getClassName());
+            assertThat(mapIntent.getComponent().getClassName())
+                    .isEqualTo(
+                            createIntentFromString(TOS_MAP_INTENT).getComponent().getClassName());
         });
     }
 
@@ -232,9 +229,9 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
             // these can be some other navigation app set as default,
             // package name will not be null.
             // We will not replace the map intent with TOS map activity
-            assertNotEquals(
-                    createIntentFromString(TOS_MAP_INTENT).getComponent().getClassName(),
-                    mapIntent.getComponent().getClassName());
+            assertThat(mapIntent.getComponent().getClassName())
+                    .isNotEqualTo(
+                            createIntentFromString(TOS_MAP_INTENT).getComponent().getClassName());
         });
 
     }
@@ -258,9 +255,9 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario.onActivity(activity -> {
             Intent mapIntent = activity.getMapsIntent();
             // If TOS is accepted, map intent is not replaced
-            assertNotEquals(
-                    createIntentFromString(TOS_MAP_INTENT).getComponent().getClassName(),
-                    mapIntent.getComponent().getClassName());
+            assertThat(mapIntent.getComponent().getClassName())
+                    .isNotEqualTo(
+                            createIntentFromString(TOS_MAP_INTENT).getComponent().getClassName());
         });
 
     }
@@ -277,7 +274,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
 
         mActivityScenario.onActivity(activity -> {
             // Content observer not setup because tos is accepted
-            assertNull(activity.mTosContentObserver);
+            assertThat(activity.mTosContentObserver).isNull();
         });
     }
 
@@ -293,7 +290,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
 
         mActivityScenario.onActivity(activity -> {
             // Content observer is setup because tos is not accepted
-            assertNotNull(activity.mTosContentObserver);
+            assertThat(activity.mTosContentObserver).isNotNull();
         });
     }
 
@@ -310,7 +307,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario.onActivity(activity -> {
             // Content observer is not setup because maps card is not initialized for headless
             // system user
-            assertNull(activity.mTosContentObserver);
+            assertThat(activity.mTosContentObserver).isNull();
         });
     }
 
@@ -327,7 +324,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario.onActivity(activity -> {
             // Content observer is setup because maps card is initialized for non-headless
             // system user and TOS is not accepted
-            assertNotNull(activity.mTosContentObserver);
+            assertThat(activity.mTosContentObserver).isNotNull();
         });
     }
 
@@ -343,7 +340,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
 
         mActivityScenario.onActivity(activity -> {
             // Content observer is setup because tos is not initialized
-            assertNotNull(activity.mTosContentObserver);
+            assertThat(activity.mTosContentObserver).isNotNull();
         });
     }
 
@@ -357,7 +354,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
 
         mActivityScenario.onActivity(activity -> {
-            assertNotNull(activity.mTosContentObserver); // Content observer is setup
+            assertThat(activity.mTosContentObserver).isNotNull(); // Content observer is setup
 
             // Accept TOS
             Settings.Secure.putInt(
@@ -368,7 +365,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         });
 
         // Content observer is null after recreate
-        mActivityScenario.onActivity(activity -> assertNull(activity.mTosContentObserver));
+        mActivityScenario.onActivity(activity -> assertThat(activity.mTosContentObserver).isNull());
     }
 
     @Test
@@ -377,7 +374,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
 
         // Content observer is not null after activity is created
-        mActivityScenario.onActivity(activity -> assertNotNull(activity.mTosContentObserver));
+        mActivityScenario.onActivity(
+                activity -> assertThat(activity.mTosContentObserver).isNotNull());
     }
 
     @Test
@@ -391,7 +389,7 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
 
         mActivityScenario.onActivity(activity -> {
-            assertNotNull(activity.mTosContentObserver); // Content observer is setup
+            assertThat(activity.mTosContentObserver).isNotNull(); // Content observer is setup
 
             // Initialize TOS
             Settings.Secure.putInt(
@@ -402,7 +400,8 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         });
 
         // Content observer is not null after recreate
-        mActivityScenario.onActivity(activity -> assertNotNull(activity.mTosContentObserver));
+        mActivityScenario.onActivity(
+                activity -> assertThat(activity.mTosContentObserver).isNotNull());
     }
 
     @Test
@@ -416,10 +415,10 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
 
         mActivityScenario.onActivity(activity -> {
-            assertNotNull(activity.mCarLauncherViewModel); // CarLauncherViewModel is setup
+            assertThat(activity.mCarLauncherViewModel).isNotNull(); // CarLauncherViewModel is setup
 
             Intent oldMapsIntent = activity.mCarLauncherViewModel.getMapsIntent();
-            assertNotNull(oldMapsIntent);
+            assertThat(oldMapsIntent).isNotNull();
 
             // Initialize TOS
             Settings.Secure.putInt(
@@ -446,10 +445,10 @@ public class CarLauncherTest extends AbstractExtendedMockitoTestCase {
         mActivityScenario = ActivityScenario.launch(new Intent(mContext, CarLauncher.class));
 
         mActivityScenario.onActivity(activity -> {
-            assertNotNull(activity.mCarLauncherViewModel); // CarLauncherViewModel is setup
+            assertThat(activity.mCarLauncherViewModel).isNotNull(); // CarLauncherViewModel is setup
 
             Intent oldMapsIntent = activity.mCarLauncherViewModel.getMapsIntent();
-            assertNotNull(oldMapsIntent);
+            assertThat(oldMapsIntent).isNotNull();
 
             // Accept TOS
             Settings.Secure.putInt(
