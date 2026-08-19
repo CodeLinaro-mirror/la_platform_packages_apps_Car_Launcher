@@ -37,11 +37,17 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
+import com.android.car.carlauncher.Flags;
+import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 
 import com.google.common.util.concurrent.MoreExecutors;
@@ -62,6 +68,8 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
 
     @Rule
     public final InstantTaskExecutorRule mInstantTaskExecutorRule = new InstantTaskExecutorRule();
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Mock
     private AppWidgetManager mAppWidgetManager;
@@ -71,6 +79,8 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
     private WidgetRepository mWidgetRepository;
     @Mock
     private Application mMockApplication;
+    @Mock
+    private Resources mMockResources;
 
     private WidgetPickerViewModel mViewModel;
 
@@ -92,6 +102,15 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
 
         when(mMockApplication.getPackageManager()).thenReturn(mPackageManager);
         when(mMockApplication.getApplicationContext()).thenReturn(mMockApplication);
+        when(mMockApplication.getResources()).thenReturn(mMockResources);
+        when(mMockResources.getStringArray(R.array.config_vehicle_widget_providers)).thenReturn(
+                new String[]{
+                        "com.android.car.carlauncher"
+                                + "/com.android.car.carlauncher.widgets.system.tirepressure"
+                                + ".TirePressureWidgetProvider"
+                });
+        when(mMockApplication.getString(R.string.widget_category_vehicle)).thenReturn("Vehicle");
+        when(mMockApplication.getDrawable(R.drawable.ic_car)).thenReturn(mock(Drawable.class));
 
         mViewModel = new WidgetPickerViewModel(mMockApplication);
     }
@@ -273,6 +292,94 @@ public class WidgetPickerViewModelTest extends AbstractExtendedMockitoTestCase {
         AppWidgetProviderInfo found = mViewModel.getProviderForConfig(provider1.configure);
         assertThat(found).isNotNull();
         assertThat(found.provider).isEqualTo(provider1.provider);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_SYSTEM_WIDGETS)
+    public void refresh_vehicleWidget_flagEnabled_groupsUnderVehicleCategory() {
+        AppWidgetProviderInfo vehicleProvider = new AppWidgetProviderInfo();
+        vehicleProvider.provider = new ComponentName(
+                "com.android.car.carlauncher",
+                "com.android.car.carlauncher.widgets.system.tirepressure.TirePressureWidgetProvider"
+        );
+        vehicleProvider.providerInfo = new ActivityInfo();
+        vehicleProvider.providerInfo.applicationInfo = new ApplicationInfo();
+
+        when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
+                .thenReturn(new ArrayList<>());
+        when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(vehicleProvider));
+
+        mViewModel.refresh();
+
+        List<WidgetFilterItem> filterItems = mViewModel.getFilterItems().getValue();
+        assertThat(filterItems).isNotNull();
+        assertThat(filterItems).hasSize(1);
+        assertThat(filterItems.get(0).getPackageName())
+                .isEqualTo("com.android.car.carlauncher.category.VEHICLE");
+        assertThat(filterItems.get(0).getLabel()).isEqualTo("Vehicle");
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_SYSTEM_WIDGETS)
+    public void refresh_vehicleWidget_flagDisabled_groupsUnderPackageName() {
+        AppWidgetProviderInfo vehicleProvider = new AppWidgetProviderInfo();
+        vehicleProvider.provider = new ComponentName(
+                "com.android.car.carlauncher",
+                "com.android.car.carlauncher.widgets.system.tirepressure.TirePressureWidgetProvider"
+        );
+        vehicleProvider.providerInfo = new ActivityInfo();
+        vehicleProvider.providerInfo.applicationInfo = new ApplicationInfo();
+
+        when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
+                .thenReturn(new ArrayList<>());
+        when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(vehicleProvider));
+        stubAppInfo("com.android.car.carlauncher", "CarLauncher");
+
+        mViewModel.refresh();
+
+        List<WidgetFilterItem> filterItems = mViewModel.getFilterItems().getValue();
+        assertThat(filterItems).isNotNull();
+        assertThat(filterItems).hasSize(1);
+        assertThat(filterItems.get(0).getPackageName()).isEqualTo("com.android.car.carlauncher");
+        assertThat(filterItems.get(0).getLabel()).isEqualTo("CarLauncher");
+    }
+
+    @Test
+    public void refresh_providerWithNullProvider_isSkipped() {
+        AppWidgetProviderInfo nullProviderInfo = new AppWidgetProviderInfo();
+        nullProviderInfo.provider = null;
+
+        when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
+                .thenReturn(new ArrayList<>());
+        when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(nullProviderInfo));
+
+        mViewModel.refresh();
+
+        assertThat(mViewModel.getFilterItems().getValue()).isEmpty();
+    }
+
+    @Test
+    public void refresh_appInfoNotFound_usesDefaultActivityIconAndKey() throws Exception {
+        AppWidgetProviderInfo provider1 = new AppWidgetProviderInfo();
+        provider1.provider = new ComponentName("com.pkg.unknown", "com.pkg.unknown.Provider");
+        provider1.providerInfo = new ActivityInfo();
+        provider1.providerInfo.applicationInfo = new ApplicationInfo();
+
+        when(mPackageManager.queryIntentActivities(any(Intent.class), anyInt()))
+                .thenReturn(new ArrayList<>());
+        when(mAppWidgetManager.getInstalledProviders()).thenReturn(List.of(provider1));
+        when(mPackageManager.getApplicationInfo(eq("com.pkg.unknown"), anyInt()))
+                .thenThrow(new PackageManager.NameNotFoundException());
+        Drawable defaultIcon = mock(Drawable.class);
+        when(mPackageManager.getDefaultActivityIcon()).thenReturn(defaultIcon);
+
+        mViewModel.refresh();
+
+        List<WidgetFilterItem> filterItems = mViewModel.getFilterItems().getValue();
+        assertThat(filterItems).hasSize(1);
+        assertThat(filterItems.get(0).getPackageName()).isEqualTo("com.pkg.unknown");
+        assertThat(filterItems.get(0).getLabel()).isEqualTo("com.pkg.unknown");
+        assertThat(filterItems.get(0).getIcon()).isEqualTo(defaultIcon);
     }
 
     private void stubAppInfo(String packageName, String label) {

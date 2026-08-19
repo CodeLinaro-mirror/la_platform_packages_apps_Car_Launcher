@@ -20,6 +20,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -163,7 +164,13 @@ public class WidgetPreviewViewHolder extends RecyclerView.ViewHolder {
 
         try {
             // TODO: b/514463818 - load preview layout on background thread
-            previewLayoutView = LayoutInflater.from(remoteContext).inflate(
+            String remotePackage = remoteContext.getPackageName();
+            String hostPackage = itemView.getContext().getPackageName();
+            boolean isHostPackage = remotePackage != null && remotePackage.equals(hostPackage);
+            Context contextToUse = isHostPackage
+                    ? new ContextThemeWrapper(remoteContext, itemView.getContext().getTheme())
+                    : remoteContext;
+            previewLayoutView = LayoutInflater.from(contextToUse).inflate(
                     layoutId, mPreviewContainer, false);
 
         } catch (Exception e) {

@@ -283,5 +283,18 @@
             </intent-filter>
         </service>
 
+        <!-- System Tire Pressure Monitoring Widget -->
+        <receiver
+            android:name=".widgets.system.tirepressure.TirePressureWidgetProvider"
+            android:featureFlag="com.android.car.carlauncher.system_widgets"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tire_pressure_widget_info" />
+        </receiver>
+
     </application>
 </manifest>
