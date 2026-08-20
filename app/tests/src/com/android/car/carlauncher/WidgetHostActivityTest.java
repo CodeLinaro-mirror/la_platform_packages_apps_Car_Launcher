@@ -16,10 +16,8 @@
 
 package com.android.car.carlauncher;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
@@ -117,8 +115,8 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         try (ActivityScenario<TestWidgetHostActivity> scenario =
                      ActivityScenario.launch(TestWidgetHostActivity.class)) {
 
-            assertNotNull(sMockController);
-            assertNotNull(sMockViewModel);
+            assertThat(sMockController).isNotNull();
+            assertThat(sMockViewModel).isNotNull();
 
             // Simulate an update from the ViewModel's active widgets LiveData
             List<WidgetConfiguration> widgets = Collections.emptyList();
@@ -134,7 +132,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         try (ActivityScenario<TestWidgetHostActivity> scenario =
                      ActivityScenario.launch(TestWidgetHostActivity.class)) {
 
-            assertNotNull(sMockViewModel);
+            assertThat(sMockViewModel).isNotNull();
 
             // Trigger a global layout pass on the RecyclerView
             scenario.onActivity(activity -> {
@@ -182,7 +180,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                      ActivityScenario.launch(TestWidgetHostActivity.class)) {
             scenario.onActivity(activity -> {
                 RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
-                assertNotNull(rv);
+                assertThat(rv).isNotNull();
                 try {
                     java.lang.reflect.Field field =
                             RecyclerView.class.getDeclaredField("mOnItemTouchListeners");
@@ -190,7 +188,9 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                     List<?> listeners = (List<?>) field.get(rv);
                     boolean hasResizeListener = listeners != null && listeners.stream()
                             .anyMatch(l -> l instanceof WidgetResizeItemTouchListener);
-                    assertTrue("WidgetResizeItemTouchListener should be added", hasResizeListener);
+                    assertWithMessage("WidgetResizeItemTouchListener should be added")
+                            .that(hasResizeListener)
+                            .isTrue();
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
@@ -205,7 +205,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                      ActivityScenario.launch(TestWidgetHostActivity.class)) {
             scenario.onActivity(activity -> {
                 RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
-                assertNotNull(rv);
+                assertThat(rv).isNotNull();
                 try {
                     java.lang.reflect.Field field =
                             RecyclerView.class.getDeclaredField("mOnItemTouchListeners");
@@ -213,8 +213,9 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                     List<?> listeners = (List<?>) field.get(rv);
                     boolean hasResizeListener = listeners != null && listeners.stream()
                             .anyMatch(l -> l instanceof WidgetResizeItemTouchListener);
-                    assertFalse("WidgetResizeItemTouchListener should not be added",
-                            hasResizeListener);
+                    assertWithMessage("WidgetResizeItemTouchListener should not be added")
+                            .that(hasResizeListener)
+                            .isFalse();
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
@@ -242,7 +243,9 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         }
 
         // Assert
-        assertTrue("Adapter should contain the fallback home card", itemCount[0] > 0);
+        assertWithMessage("Adapter should contain the fallback home card")
+                .that(itemCount[0])
+                .isGreaterThan(0);
     }
 
 
@@ -289,7 +292,7 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
             // Expected target position: adapter.getItemCount() - 2.
             // Items: [HomeCard, Widget1, Widget2, AddButton] -> size 4.
             // Expected position: 4 - 2 = 2 (Widget2).
-            assertEquals(2, scrolledPosition[0]);
+            assertThat(scrolledPosition[0]).isEqualTo(2);
         }
     }
 
@@ -300,12 +303,12 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         try (ActivityScenario<TestWidgetHostActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
                 RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
-                assertNotNull(rv);
+                assertThat(rv).isNotNull();
                 WidgetHostAdapter initialAdapter = (WidgetHostAdapter) rv.getAdapter();
-                assertNotNull(initialAdapter);
+                assertThat(initialAdapter).isNotNull();
 
                 LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
-                assertNotNull(lm);
+                assertThat(lm).isNotNull();
                 int initialOrientation = lm.getOrientation();
 
                 Configuration newConfig = new Configuration(
@@ -320,9 +323,9 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
 
                 // Assert: RecyclerView adapter, layout orientation, and background are preserved
                 verify(sMockController).onConfigurationChanged();
-                assertNotNull(rv.getBackground());
-                assertEquals(initialAdapter, rv.getAdapter());
-                assertEquals(initialOrientation, lm.getOrientation());
+                assertThat(rv.getBackground()).isNotNull();
+                assertThat(rv.getAdapter()).isEqualTo(initialAdapter);
+                assertThat(lm.getOrientation()).isEqualTo(initialOrientation);
             });
         }
     }
@@ -334,9 +337,9 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         try (ActivityScenario<TestWidgetHostActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
                 RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
-                assertNotNull(rv);
+                assertThat(rv).isNotNull();
                 LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
-                assertNotNull(lm);
+                assertThat(lm).isNotNull();
 
                 Configuration newConfig = new Configuration(
                         activity.getResources().getConfiguration());
@@ -346,8 +349,8 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                 activity.onConfigurationChanged(newConfig);
 
                 // Assert: Verify layout manager is still valid and not disrupted
-                assertNotNull(rv.getAdapter());
-                assertEquals(lm, rv.getLayoutManager());
+                assertThat(rv.getAdapter()).isNotNull();
+                assertThat(rv.getLayoutManager()).isEqualTo(lm);
             });
         }
     }
@@ -359,9 +362,9 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
         try (ActivityScenario<TestWidgetHostActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
                 RecyclerView rv = activity.findViewById(R.id.widget_recycler_view);
-                assertNotNull(rv);
+                assertThat(rv).isNotNull();
                 LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
-                assertNotNull(lm);
+                assertThat(lm).isNotNull();
 
                 Configuration newConfig = new Configuration(
                         activity.getResources().getConfiguration());
@@ -371,8 +374,8 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
                 activity.onConfigurationChanged(newConfig);
 
                 // Assert: Verify layout manager and adapter remain valid in RTL
-                assertNotNull(rv.getAdapter());
-                assertEquals(lm, rv.getLayoutManager());
+                assertThat(rv.getAdapter()).isNotNull();
+                assertThat(rv.getLayoutManager()).isEqualTo(lm);
             });
         }
     }
@@ -386,11 +389,11 @@ public final class WidgetHostActivityTest extends AbstractExtendedMockitoTestCas
     private WidgetItem.AppWidgetItem mockAppWidgetItem(String configId) {
         WidgetItem.AppWidgetItem item = mock(WidgetItem.AppWidgetItem.class);
         when(item.widgetConfigId()).thenReturn(configId);
-        View mockView = mock(View.class);
+        View realView = new View(ApplicationProvider.getApplicationContext());
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        when(mockView.getLayoutParams()).thenReturn(lp);
-        when(item.widgetView()).thenReturn(mockView);
+        realView.setLayoutParams(lp);
+        when(item.widgetView()).thenReturn(realView);
         return item;
     }
 

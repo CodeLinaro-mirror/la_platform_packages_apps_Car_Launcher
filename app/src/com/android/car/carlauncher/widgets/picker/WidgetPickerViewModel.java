@@ -33,13 +33,18 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.android.car.carlauncher.Flags;
+import com.android.car.carlauncher.R;
 import com.android.car.carlauncher.widgets.WidgetConstants;
 import com.android.car.carlauncher.widgets.WidgetRepository;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -52,12 +57,13 @@ import java.util.stream.Collectors;
 public class WidgetPickerViewModel extends AndroidViewModel {
     private static final String TAG = "WidgetPickerViewModel";
     private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+    private static final String VEHICLE_CATEGORY_KEY =
+            "com.android.car.carlauncher.category.VEHICLE";
 
     private final AppWidgetManager mAppWidgetManager;
     private final PackageManager mPackageManager;
     private final WidgetRepository mRepository;
     private final ExecutorService mBackgroundExecutor = Executors.newSingleThreadExecutor();
-
     private final MutableLiveData<List<WidgetFilterItem>> mFilterItems =
             new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<List<WidgetPreviewItem>> mPreviewItems =
@@ -100,6 +106,20 @@ public class WidgetPickerViewModel extends AndroidViewModel {
                 Log.d(TAG, "Started background thread widgets load");
             }
 
+            Set<ComponentName> vehicleWidgetComponents = Collections.emptySet();
+            String vehicleCategoryLabel = null;
+            Drawable vehicleCategoryIcon = null;
+            if (Flags.systemWidgets()) {
+                String[] vehicleWidgetsArray = getApplication().getResources()
+                        .getStringArray(R.array.config_vehicle_widget_providers);
+                vehicleWidgetComponents = Arrays.stream(vehicleWidgetsArray)
+                        .map(ComponentName::unflattenFromString)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
+                vehicleCategoryLabel = getApplication().getString(R.string.widget_category_vehicle);
+                vehicleCategoryIcon = getApplication().getDrawable(R.drawable.ic_car);
+            }
+
             // Query activities handling ACTION_CREATE
             Intent createIntent = new Intent(WidgetConstants.ACTION_CREATE);
             List<ResolveInfo> createActivitiesInfo = mPackageManager.queryIntentActivities(
@@ -134,33 +154,47 @@ public class WidgetPickerViewModel extends AndroidViewModel {
                 if (provider.configure != null && createActivities.contains(provider.configure)) {
                     if (DEBUG) {
                         Log.d(TAG, "Filtering out provider with ACTION_CREATE config: "
-                                + provider.provider);
+                                 + provider.provider);
                     }
                     continue;
                 }
-                String pkg = provider.provider.getPackageName();
-                if (!widgetMap.containsKey(pkg)) {
-                    widgetMap.put(pkg, new ArrayList<>());
-                    previewMap.put(pkg, new ArrayList<>());
+
+                ComponentName componentName = provider.provider;
+                if (componentName == null) {
+                    continue;
                 }
-                widgetMap.get(pkg).add(provider);
+                boolean isVehicleWidget = Flags.systemWidgets()
+                        && vehicleWidgetComponents.contains(componentName);
+                String categoryKey = isVehicleWidget ? VEHICLE_CATEGORY_KEY
+                        : componentName.getPackageName();
+
+                if (!widgetMap.containsKey(categoryKey)) {
+                    widgetMap.put(categoryKey, new ArrayList<>());
+                    previewMap.put(categoryKey, new ArrayList<>());
+                }
+                widgetMap.get(categoryKey).add(provider);
 
                 String label = provider.loadLabel(mPackageManager);
                 WidgetPreviewItem previewItem = new WidgetPreviewItem(label, provider);
-                previewMap.get(pkg).add(previewItem);
+                previewMap.get(categoryKey).add(previewItem);
             }
 
-            // Load application labels and icons
-            for (String pkg : widgetMap.keySet()) {
-                try {
-                    ApplicationInfo appInfo = mPackageManager.getApplicationInfo(pkg, 0);
-                    String label = mPackageManager.getApplicationLabel(appInfo).toString();
-                    Drawable icon = mPackageManager.getApplicationIcon(appInfo);
-                    widgetFilterItems.add(new WidgetFilterItem(label, icon, pkg));
-                } catch (PackageManager.NameNotFoundException e) {
-                    Log.w(TAG, "Failed to load app assets for key: " + pkg, e);
-                    Drawable defaultIcon = mPackageManager.getDefaultActivityIcon();
-                    widgetFilterItems.add(new WidgetFilterItem(pkg, defaultIcon, pkg));
+            // Load application labels and icons / special categories
+            for (String key : widgetMap.keySet()) {
+                if (Flags.systemWidgets() && VEHICLE_CATEGORY_KEY.equals(key)) {
+                    widgetFilterItems.add(new WidgetFilterItem(
+                            vehicleCategoryLabel, vehicleCategoryIcon, key));
+                } else {
+                    try {
+                        ApplicationInfo appInfo = mPackageManager.getApplicationInfo(key, 0);
+                        String label = mPackageManager.getApplicationLabel(appInfo).toString();
+                        Drawable icon = mPackageManager.getApplicationIcon(appInfo);
+                        widgetFilterItems.add(new WidgetFilterItem(label, icon, key));
+                    } catch (PackageManager.NameNotFoundException e) {
+                        Log.w(TAG, "Failed to load app assets for key: " + key, e);
+                        Drawable defaultIcon = mPackageManager.getDefaultActivityIcon();
+                        widgetFilterItems.add(new WidgetFilterItem(key, defaultIcon, key));
+                    }
                 }
             }
 

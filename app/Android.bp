@@ -54,6 +54,8 @@ android_library {
         "android.car.cluster.navigation",
         "oem-token-lib",
         "statslog-carlauncher",
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.remote_remote-creation-compose",
     ],
 
     libs: [
