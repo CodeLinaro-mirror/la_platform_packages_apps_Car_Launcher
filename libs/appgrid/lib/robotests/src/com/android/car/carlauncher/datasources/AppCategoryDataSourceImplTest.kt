@@ -26,7 +26,7 @@ import android.provider.ContactsContract
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
+import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.anyInt
@@ -69,12 +69,13 @@ class AppCategoryDataSourceImplTest {
         val dataSource = AppCategoryDataSourceImpl(pm, bgDispatcher)
         val categories = dataSource.getAvailableCategories()
 
-        assertEquals(5, categories.size)
-        assertEquals(Category.All, categories[0])
-        assertEquals(Category.Media, categories[1])
-        assertEquals(Category.Navigation, categories[2])
-        assertEquals(Category.Communication, categories[3])
-        assertEquals(Category.Games, categories[4])
+        assertThat(categories).containsExactly(
+            Category.All,
+            Category.Media,
+            Category.Navigation,
+            Category.Communication,
+            Category.Games
+        ).inOrder()
     }
 
     @Test
@@ -87,7 +88,7 @@ class AppCategoryDataSourceImplTest {
         val dataSource = AppCategoryDataSourceImpl(pm, bgDispatcher)
         val mapping = dataSource.getAppCategoryMapping(listOf("com.example.music"))
 
-        assertEquals(Category.Media, mapping["com.example.music"])
+        assertThat(mapping["com.example.music"]).isEqualTo(Category.Media)
     }
 
     @Test
@@ -127,8 +128,8 @@ class AppCategoryDataSourceImplTest {
         val dataSource = AppCategoryDataSourceImpl(pm, bgDispatcher)
         val mapping = dataSource.getAppCategoryMapping(emptyList())
 
-        assertEquals(Category.Navigation, mapping["com.example.nav.service"])
-        assertEquals(Category.Navigation, mapping["com.example.nav.activity"])
+        assertThat(mapping["com.example.nav.service"]).isEqualTo(Category.Navigation)
+        assertThat(mapping["com.example.nav.activity"]).isEqualTo(Category.Navigation)
     }
 
     @Test
@@ -154,8 +155,8 @@ class AppCategoryDataSourceImplTest {
         val dataSource = AppCategoryDataSourceImpl(pm, bgDispatcher)
         val mapping = dataSource.getAppCategoryMapping(emptyList())
 
-        assertEquals(Category.Communication, mapping["com.example.dialer"])
-        assertEquals(Category.Communication, mapping["com.example.contacts"])
+        assertThat(mapping["com.example.dialer"]).isEqualTo(Category.Communication)
+        assertThat(mapping["com.example.contacts"]).isEqualTo(Category.Communication)
     }
 
     @Test
@@ -172,9 +173,9 @@ class AppCategoryDataSourceImplTest {
         val dataSource = AppCategoryDataSourceImpl(pm, bgDispatcher)
         val mapping = dataSource.getAppCategoryMapping(emptyList())
 
-        assertEquals(Category.Navigation, mapping["com.maps"])
-        assertEquals(Category.Media, mapping["com.audio"])
-        assertEquals(Category.Games, mapping["com.game"])
-        assertEquals(Category.Communication, mapping["com.social"])
+        assertThat(mapping["com.maps"]).isEqualTo(Category.Navigation)
+        assertThat(mapping["com.audio"]).isEqualTo(Category.Media)
+        assertThat(mapping["com.game"]).isEqualTo(Category.Games)
+        assertThat(mapping["com.social"]).isEqualTo(Category.Communication)
     }
 }
