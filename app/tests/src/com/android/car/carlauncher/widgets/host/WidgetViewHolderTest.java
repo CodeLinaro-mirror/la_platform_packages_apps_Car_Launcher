@@ -16,9 +16,7 @@
 
 package com.android.car.carlauncher.widgets.host;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
+import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -81,7 +79,7 @@ public final class WidgetViewHolderTest {
     public void testConstructor_succeeds() {
         View itemView = inflateItemView();
         WidgetViewHolder holder = new WidgetViewHolder(itemView);
-        assertSame(itemView, holder.itemView);
+        assertThat(holder.itemView).isSameInstanceAs(itemView);
     }
 
     @Test
@@ -94,9 +92,9 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
         ViewGroup widgetContainer = itemView.findViewById(R.id.widget_container);
-        assertEquals(1, widgetContainer.getChildCount());
-        assertSame(widgetView, widgetContainer.getChildAt(0));
-        assertSame(widgetContainer, widgetView.getParent());
+        assertThat(widgetContainer.getChildCount()).isEqualTo(1);
+        assertThat(widgetContainer.getChildAt(0)).isSameInstanceAs(widgetView);
+        assertThat(widgetView.getParent()).isSameInstanceAs(widgetContainer);
     }
 
     @Test
@@ -115,9 +113,9 @@ public final class WidgetViewHolderTest {
                 new WidgetItem.AppWidgetItem("config2", 2, newWidget);
         holder.bind(newAppWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(1, widgetContainer.getChildCount());
-        assertSame(newWidget, widgetContainer.getChildAt(0));
-        assertNull(oldWidget.getParent());
+        assertThat(widgetContainer.getChildCount()).isEqualTo(1);
+        assertThat(widgetContainer.getChildAt(0)).isSameInstanceAs(newWidget);
+        assertThat(oldWidget.getParent()).isNull();
     }
 
     @Test
@@ -134,11 +132,11 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
         // Verify it was detached from previous parent
-        assertEquals(0, previousParent.getChildCount());
+        assertThat(previousParent.getChildCount()).isEqualTo(0);
 
         // Verify it was attached to the widget container
-        assertEquals(1, widgetContainer.getChildCount());
-        assertSame(widgetView, widgetContainer.getChildAt(0));
+        assertThat(widgetContainer.getChildCount()).isEqualTo(1);
+        assertThat(widgetContainer.getChildAt(0)).isSameInstanceAs(widgetView);
     }
 
     @Test
@@ -156,7 +154,7 @@ public final class WidgetViewHolderTest {
 
         // Overlay should be visible
         View overlayContainer = itemView.findViewById(R.id.widget_overlay);
-        assertEquals(View.VISIBLE, overlayContainer.getVisibility());
+        assertThat(overlayContainer.getVisibility()).isEqualTo(View.VISIBLE);
 
         // Click on remove button -> onRemoveWidgetClicked
         View removeButton = itemView.findViewById(R.id.widget_remove_button);
@@ -237,7 +235,7 @@ public final class WidgetViewHolderTest {
                 new WidgetItem.AppWidgetItem("config_123", 1, mockHostView);
         holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(500, widgetContainer.getLayoutParams().height);
+        assertThat(widgetContainer.getLayoutParams().height).isEqualTo(500);
     }
 
     @Test
@@ -259,7 +257,7 @@ public final class WidgetViewHolderTest {
         widgetContainer.layout(0, 0, 300, 0);
 
         verify(mockHostView).bind(300, 0, -1, -1);
-        assertEquals(400, widgetContainer.getLayoutParams().height);
+        assertThat(widgetContainer.getLayoutParams().height).isEqualTo(400);
     }
 
     @Test
@@ -278,7 +276,7 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget, false, null, mock(WidgetViewHolder.OverlayStateListener.class));
 
         verify(mockHostView).bind(300, 300, 400, 350);
-        assertEquals(500, widgetContainer.getLayoutParams().height);
+        assertThat(widgetContainer.getLayoutParams().height).isEqualTo(500);
     }
 
     @Test
@@ -306,11 +304,14 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget, /* showOverlay= */ true, null,
                 mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
-        assertEquals(View.VISIBLE,
-                itemView.findViewById(R.id.resize_handle_right).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+        assertThat(itemView.findViewById(R.id.resize_handle_left).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_right).getVisibility())
+                .isEqualTo(View.VISIBLE);
+        assertThat(itemView.findViewById(R.id.resize_handle_top).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_bottom).getVisibility())
+                .isEqualTo(View.GONE);
     }
 
     @Test
@@ -338,11 +339,14 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget, /* showOverlay= */ true, null,
                 mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_right).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
-        assertEquals(View.VISIBLE,
-                itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+        assertThat(itemView.findViewById(R.id.resize_handle_left).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_right).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_top).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_bottom).getVisibility())
+                .isEqualTo(View.VISIBLE);
     }
 
     @Test
@@ -361,9 +365,13 @@ public final class WidgetViewHolderTest {
         holder.bind(appWidget, /* showOverlay= */ true, null,
                 mock(WidgetViewHolder.OverlayStateListener.class));
 
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_left).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_right).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_top).getVisibility());
-        assertEquals(View.GONE, itemView.findViewById(R.id.resize_handle_bottom).getVisibility());
+        assertThat(itemView.findViewById(R.id.resize_handle_left).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_right).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_top).getVisibility())
+                .isEqualTo(View.GONE);
+        assertThat(itemView.findViewById(R.id.resize_handle_bottom).getVisibility())
+                .isEqualTo(View.GONE);
     }
 }
