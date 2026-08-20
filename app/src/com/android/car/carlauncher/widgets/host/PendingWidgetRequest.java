@@ -25,16 +25,22 @@ import java.util.Objects;
 /**
  * Data class representing an active widget host request.
  */
-class PendingWidgetRequest {
+final class PendingWidgetRequest {
     @NonNull final String mConfigId;
     final int mWidgetId;
     @NonNull final AppWidgetProviderInfo mInfo;
-    int mTaskId = BaseWidgetManager.INVALID_TASK_ID;
+    final long mRequestTimestamp;
 
     PendingWidgetRequest(@NonNull String configId, int widgetId,
             @NonNull AppWidgetProviderInfo info) {
+        this(configId, widgetId, info, 0L);
+    }
+
+    PendingWidgetRequest(@NonNull String configId, int widgetId,
+            @NonNull AppWidgetProviderInfo info, long requestTimestamp) {
         mConfigId = Objects.requireNonNull(configId, "configId cannot be null");
         mWidgetId = widgetId;
         mInfo = Objects.requireNonNull(info, "info cannot be null");
+        mRequestTimestamp = requestTimestamp;
     }
 }
