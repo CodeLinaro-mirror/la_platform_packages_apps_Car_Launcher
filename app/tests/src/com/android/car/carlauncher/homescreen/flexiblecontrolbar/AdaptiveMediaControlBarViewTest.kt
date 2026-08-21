@@ -79,7 +79,7 @@ class AdaptiveMediaControlBarViewTest {
             }
 
             scenario.onActivity {
-                assertNotNull(mediaView.findViewById<View>(R.id.buttons_container))
+                assertNotNull(mediaView.findViewById<View>(R.id.play_pause_button))
                 assertNotNull(mediaView.findViewById<View>(R.id.title))
                 assertNull(mediaView.findViewById<View>(R.id.left_column))
             }
@@ -765,6 +765,37 @@ class AdaptiveMediaControlBarViewTest {
                 val newAdditionalControlsView = mediaView.getAdditionalControlsView()
                 assertNotNull(newAdditionalControlsView)
                 assertFalse(newAdditionalControlsView!!.panelControllers.contains(customPanel))
+            }
+        }
+    }
+
+    @Test
+    fun testSetMediaUiState_isPlaying_updatesSeekBarIsPlaying() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                val params = FrameLayout.LayoutParams(600, 300)
+                activity.setContentView(mediaView, params)
+            }
+
+            scenario.onActivity {
+                val state = MediaUiState(
+                    title = "Title",
+                    subtitle = "Artist",
+                    isPlaying = true,
+                    canSkipNext = true,
+                    canSkipPrev = true,
+                    hasError = false,
+                    artworkRef = null,
+                    appIcon = null
+                )
+                mediaView.setMediaUiState(state)
+
+                val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
+                assertEquals(true, seekbar.isPlaying)
+                seekbar.isPlaying = false
             }
         }
     }

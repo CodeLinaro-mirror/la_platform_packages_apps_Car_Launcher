@@ -310,6 +310,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
 
         if (!hasTime) {
             seekBar.visibility = View.INVISIBLE
+            seekBar.isPlaying = false
             return
         }
 
@@ -319,6 +320,7 @@ class AdaptiveMediaControlBarView @JvmOverloads constructor(
         )
         val isHeightSufficient = stableHeight.toFloat() >= smallHeightThreshold
         seekBar.isInteractive = isSeekable && isHeightSufficient
+        seekBar.isPlaying = lastMediaUiState?.isPlaying ?: false
     }
 
     /**

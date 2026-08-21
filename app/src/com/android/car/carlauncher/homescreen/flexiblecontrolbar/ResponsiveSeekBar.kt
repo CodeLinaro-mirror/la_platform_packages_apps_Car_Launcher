@@ -45,21 +45,32 @@ class ResponsiveSeekBar @JvmOverloads constructor(
 
     val seekBar: SeekBar
     val timerText: TextView
+    val wavyProgressDrawable: WavyProgressDrawable
 
     private val originalThumb: Drawable?
     private var onSeekBarChangeListener: SeekBar.OnSeekBarChangeListener? = null
+
+    var isPlaying: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            wavyProgressDrawable.animate = value && isInteractive
+        }
 
     var isInteractive: Boolean = true
         set(value) {
             field = value
             seekBar.isEnabled = value
             seekBar.thumb = if (value) originalThumb else null
+            wavyProgressDrawable.animate = isPlaying && value
         }
 
     init {
         LayoutInflater.from(context).inflate(R.layout.responsive_seek_bar, this, true)
         seekBar = findViewById(R.id.playback_seek_bar_child)
         timerText = findViewById(R.id.playback_timer)
+        wavyProgressDrawable = WavyProgressDrawable(context)
+        seekBar.progressDrawable = wavyProgressDrawable
         originalThumb = seekBar.thumb
 
         // Disallow parent views from intercepting touch events during drag
