@@ -17,7 +17,6 @@
 package com.android.car.carlauncher.widgets.host;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
@@ -26,11 +25,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ResultReceiver;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import java.util.Objects;
 
@@ -46,7 +47,7 @@ public abstract class BaseWidgetManager {
 
     public static final int STATUS_STARTED = 100;
     public static final String EXTRA_TASK_ID = "extra_task_id";
-    public static final int INVALID_TASK_ID = -1;
+    private static final long DEBOUNCE_INTERVAL_MS = 500L;
 
     /**
      * Callback interface for the results of the widget operation.
@@ -63,20 +64,33 @@ public abstract class BaseWidgetManager {
         void onFailure(int widgetId, @NonNull String configId);
     }
 
+    @VisibleForTesting
+    interface Clock {
+        long uptimeMillis();
+    }
+
     private final Context mContext;
     private final Callback mCallback;
+    private final Clock mClock;
 
     @Nullable
     private PendingWidgetRequest mActiveRequest;
 
     protected BaseWidgetManager(@NonNull Context context, @NonNull Callback callback) {
+        this(context, callback, SystemClock::uptimeMillis);
+    }
+
+    @VisibleForTesting
+    BaseWidgetManager(@NonNull Context context, @NonNull Callback callback, @NonNull Clock clock) {
         mContext = Objects.requireNonNull(context, "context cannot be null")
                 .getApplicationContext();
         mCallback = Objects.requireNonNull(callback, "callback cannot be null");
+        mClock = Objects.requireNonNull(clock, "clock cannot be null");
     }
 
     /**
-     * Starts the widget operation. Resumes or cancels any active request as appropriate.
+     * Starts the widget operation. Cancels any active request for a different widget first,
+     * or replaces the active request if retrying for the same widget.
      */
     public final void start(@NonNull String configId, int widgetId,
             @NonNull AppWidgetProviderInfo info) {
@@ -86,11 +100,26 @@ public abstract class BaseWidgetManager {
         Objects.requireNonNull(configId, "configId cannot be null");
         Objects.requireNonNull(info, "info cannot be null");
 
-        if (!shouldProceedOnActiveRequest(configId)) {
-            return;
+        if (mActiveRequest != null) {
+            if (!mActiveRequest.mConfigId.equals(configId)
+                    || mActiveRequest.mWidgetId != widgetId) {
+                if (DEBUG) {
+                    Log.d(TAG, "New request for diff widget (configId: " + configId
+                            + ", widgetId: " + widgetId + "). Canceling active widgetId: "
+                            + mActiveRequest.mWidgetId);
+                }
+                cancelActiveRequest();
+            } else if (mClock.uptimeMillis() - mActiveRequest.mRequestTimestamp
+                    < DEBOUNCE_INTERVAL_MS) {
+                if (DEBUG) {
+                    Log.d(TAG, "Request debounced for configId: " + configId);
+                }
+                return;
+            }
         }
 
-        PendingWidgetRequest request = new PendingWidgetRequest(configId, widgetId, info);
+        PendingWidgetRequest request = new PendingWidgetRequest(configId, widgetId, info,
+                mClock.uptimeMillis());
         mActiveRequest = request;
 
         if (DEBUG) {
@@ -102,12 +131,10 @@ public abstract class BaseWidgetManager {
         ResultReceiver resultReceiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
             @Override
             protected void onReceiveResult(int resultCode, Bundle resultData) {
-                if (resultCode == STATUS_STARTED && resultData != null) {
-                    int taskId = resultData.getInt(EXTRA_TASK_ID, INVALID_TASK_ID);
+                if (resultCode == STATUS_STARTED) {
                     if (DEBUG) {
-                        Log.d(TAG, "Trampoline started in task: " + taskId);
+                        Log.d(TAG, "Trampoline started for widgetId: " + request.mWidgetId);
                     }
-                    request.mTaskId = taskId;
                 } else {
                     handleTrampolineResult(request, resultCode, resultData);
                 }
@@ -127,44 +154,6 @@ public abstract class BaseWidgetManager {
             mActiveRequest = null;
             mCallback.onFailure(abandoned.mWidgetId, abandoned.mConfigId);
         }
-    }
-
-    private boolean shouldProceedOnActiveRequest(@NonNull String configId) {
-        if (mActiveRequest == null) {
-            return true;
-        }
-
-        if (mActiveRequest.mConfigId.equals(configId)) {
-            if (mActiveRequest.mTaskId != INVALID_TASK_ID) {
-                if (DEBUG) {
-                    Log.d(TAG, "Bringing existing task to front for configId: " + configId
-                            + ", taskId: " + mActiveRequest.mTaskId);
-                }
-                try {
-                    ActivityManager am = mContext.getSystemService(ActivityManager.class);
-                    if (am != null) {
-                        am.moveTaskToFront(mActiveRequest.mTaskId, 0);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "Failed to bring task to front", e);
-                    return true;
-                }
-            } else {
-                if (DEBUG) {
-                    Log.d(TAG, "Request for same configId is already starting. "
-                            + "Ignoring click.");
-                }
-            }
-            return false;
-        }
-
-        if (DEBUG) {
-            Log.d(TAG, "New request received for different configId: " + configId
-                    + ". Canceling active request for widgetId: "
-                    + mActiveRequest.mWidgetId);
-        }
-        cancelActiveRequest();
-        return true;
     }
 
     /**
