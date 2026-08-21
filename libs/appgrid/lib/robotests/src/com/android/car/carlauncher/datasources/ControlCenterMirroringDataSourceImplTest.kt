@@ -29,8 +29,7 @@ import android.os.Messenger
 import com.android.car.carlauncher.R
 import com.android.car.carlauncher.datasources.ControlCenterMirroringDataSource.MirroringPackageData
 import com.android.car.carlauncher.datasources.ControlCenterMirroringDataSourceImpl.MirroringServiceConnection
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertNotNull
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.collect
@@ -97,17 +96,17 @@ class ControlCenterMirroringDataSourceImplTest {
 
         val intentCaptor = ArgumentCaptor.forClass(Intent::class.java)
         verify(packageManager).resolveService(intentCaptor.capture(), anyInt())
-        assertEquals(
-            ComponentName(
-                resources.getString(R.string.config_msg_mirroring_service_pkg_name),
-                resources.getString(R.string.config_msg_mirroring_service_class_name)
-            ),
-            intentCaptor.value.component
-        )
-        assertEquals(bindServiceIntent, intentCaptor.value)
-        assertNotNull(bindServiceConnection)
-        assertNotNull(bindServiceConnection?.mClientMessenger)
-        assertEquals(expectedBindServiceFlags, bindServiceFlags)
+        assertThat(intentCaptor.value.component)
+            .isEqualTo(
+                ComponentName(
+                    resources.getString(R.string.config_msg_mirroring_service_pkg_name),
+                    resources.getString(R.string.config_msg_mirroring_service_class_name)
+                )
+            )
+        assertThat(bindServiceIntent).isEqualTo(intentCaptor.value)
+        assertThat(bindServiceConnection).isNotNull()
+        assertThat(bindServiceConnection?.mClientMessenger).isNotNull()
+        assertThat(bindServiceFlags).isEqualTo(expectedBindServiceFlags)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -129,8 +128,8 @@ class ControlCenterMirroringDataSourceImplTest {
         advanceUntilIdle()
         coroutineContext.cancelChildren()
 
-        assertEquals(1, flows.size)
-        assertEquals(MirroringPackageData.NO_MIRRORING, flows[0])
+        assertThat(flows).hasSize(1)
+        assertThat(flows[0]).isEqualTo(MirroringPackageData.NO_MIRRORING)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -158,13 +157,12 @@ class ControlCenterMirroringDataSourceImplTest {
         advanceUntilIdle()
         coroutineContext.cancelChildren()
 
-        assertEquals(2, flows.size)
-        assertEquals(MirroringPackageData.NO_MIRRORING, flows[0]) // Initial no mirroring packet
-        assertEquals(mirroringPackageName, flows[1].packageName)
-        assert(
-            Intent.parseUri(mirroringRedirectUri, Intent.URI_INTENT_SCHEME)
-                .filterEquals(flows[1].launchIntent)
-        )
+        assertThat(flows).hasSize(2)
+        assertThat(flows[0]).isEqualTo(MirroringPackageData.NO_MIRRORING) // Initial no mirroring packet
+        assertThat(flows[1].packageName).isEqualTo(mirroringPackageName)
+        val expectedIntent = Intent.parseUri(mirroringRedirectUri, Intent.URI_INTENT_SCHEME)
+            .setPackage(resources.getString(R.string.config_msg_mirroring_service_pkg_name))
+        assertThat(expectedIntent.filterEquals(flows[1].launchIntent)).isTrue()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -193,9 +191,9 @@ class ControlCenterMirroringDataSourceImplTest {
         advanceUntilIdle()
         coroutineContext.cancelChildren()
 
-        assertEquals(2, flows.size)
-        assertEquals(MirroringPackageData.NO_MIRRORING, flows[0]) // Initial no mirroring packet
-        assertEquals(MirroringPackageData.NO_MIRRORING, flows[1]) // Service no mirroring packet
+        assertThat(flows).hasSize(2)
+        assertThat(flows[0]).isEqualTo(MirroringPackageData.NO_MIRRORING) // Initial no mirroring packet
+        assertThat(flows[1]).isEqualTo(MirroringPackageData.NO_MIRRORING) // Service no mirroring packet
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -231,9 +229,9 @@ class ControlCenterMirroringDataSourceImplTest {
         advanceUntilIdle()
         ShadowLooper.runUiThreadTasks()
 
-        assertNotNull(actualUnRegisterMsg)
-        assertEquals(expectedUnRegisterMsg.what, actualUnRegisterMsg!!.what)
-        assertNotNull(bindServiceConnection)
+        assertThat(actualUnRegisterMsg).isNotNull()
+        assertThat(actualUnRegisterMsg!!.what).isEqualTo(expectedUnRegisterMsg.what)
+        assertThat(bindServiceConnection).isNotNull()
         verify(unbindService).invoke(bindServiceConnection!!)
     }
 
@@ -261,7 +259,7 @@ class ControlCenterMirroringDataSourceImplTest {
         coroutineContext.cancelChildren()
 
         // bindService should NOT have been called (bindServiceIntent remains null)
-        assertEquals(null, bindServiceIntent)
+        assertThat(bindServiceIntent).isNull()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -291,8 +289,8 @@ class ControlCenterMirroringDataSourceImplTest {
         coroutineContext.cancelChildren()
 
         // With the fix, the malicious intent should be blocked.
-        assertEquals(1, flows.size)
-        assertEquals(MirroringPackageData.NO_MIRRORING, flows[0])
+        assertThat(flows).hasSize(1)
+        assertThat(flows[0]).isEqualTo(MirroringPackageData.NO_MIRRORING)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -325,11 +323,11 @@ class ControlCenterMirroringDataSourceImplTest {
         advanceUntilIdle()
         coroutineContext.cancelChildren()
 
-        assertEquals(2, flows.size)
+        assertThat(flows).hasSize(2)
         val receivedIntent = flows[1].launchIntent
-        assertEquals(mirroringServicePkgName, receivedIntent.`package`)
-        assertEquals(mirroringServicePkgName, receivedIntent.component?.packageName)
-        assertEquals("val", receivedIntent.getStringExtra("extra"))
+        assertThat(receivedIntent.`package`).isEqualTo(mirroringServicePkgName)
+        assertThat(receivedIntent.component?.packageName).isEqualTo(mirroringServicePkgName)
+        assertThat(receivedIntent.getStringExtra("extra")).isEqualTo("val")
     }
 
     /**

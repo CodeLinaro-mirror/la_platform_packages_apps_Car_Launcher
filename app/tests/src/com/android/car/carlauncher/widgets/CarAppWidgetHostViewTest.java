@@ -18,11 +18,7 @@ package com.android.car.carlauncher.widgets;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.verify;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -86,22 +82,19 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
 
     @Test
     public void testUpdateAppWidget_withNullLayoutParams_setsExpectedParams() {
-        assertNull(mCarAppWidgetHostView.getLayoutParams());
-        int defaultWidth =
-                mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_width);
-        int defaultHeight =
-                mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height);
+        assertThat(mCarAppWidgetHostView.getLayoutParams()).isNull();
+        int defaultWidth = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_width);
+        int defaultHeight = mContext.getResources().getDimensionPixelSize(
+                R.dimen.default_widget_height);
         bindWidget(/* width= */ 0, /* height= */ 0);
         RemoteViews mockRemoteViews = createMockRemoteViews();
 
         mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
-        verifyLayoutParams(
-                (FrameLayout.LayoutParams) lp,
-                defaultWidth,
-                defaultHeight);
+        assertThat(lp).isNotNull();
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, defaultWidth, defaultHeight);
     }
 
     @Test
@@ -118,11 +111,8 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(mockRemoteViews);
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
-        verifyLayoutParams(
-                (FrameLayout.LayoutParams) lp,
-                defaultWidth,
-                defaultHeight);
+        assertThat(lp).isNotNull();
+        verifyLayoutParams((FrameLayout.LayoutParams) lp, defaultWidth, defaultHeight);
     }
 
     @Test
@@ -152,7 +142,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         verifyLayoutParams(
                 (FrameLayout.LayoutParams) lp,
                 /* unscaledWidth= */ 80,
@@ -179,7 +169,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         verifyLayoutParams(
                 (FrameLayout.LayoutParams) lp,
                 /* unscaledWidth= */ targetMinWidth,
@@ -206,7 +196,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         verifyLayoutParams(
                 (FrameLayout.LayoutParams) lp,
                 /* unscaledWidth= */ defaultWidth,
@@ -228,7 +218,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int maxSystemWidth =
                 mContext.getResources().getDimensionPixelSize(R.dimen.max_widget_width);
         verifyLayoutParams(
@@ -252,7 +242,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int maxSystemHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.max_widget_height);
         verifyLayoutParams(
@@ -274,7 +264,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         verifyLayoutParams(
                 (FrameLayout.LayoutParams) lp,
                 /* unscaledWidth= */ defaultWidth,
@@ -292,8 +282,8 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
 
         bindWidget(/* width= */ 0, /* height= */ 0);
 
-        assertEquals(defaultWidth, mCarAppWidgetHostView.getWidgetWidth());
-        assertEquals(defaultHeight, mCarAppWidgetHostView.getWidgetHeight());
+        assertThat(mCarAppWidgetHostView.getWidgetWidth()).isEqualTo(defaultWidth);
+        assertThat(mCarAppWidgetHostView.getWidgetHeight()).isEqualTo(defaultHeight);
     }
 
     @Test
@@ -304,8 +294,8 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
 
         mCarAppWidgetHostView.reinflateRemoteViews();
 
-        assertEquals(expectedWidth, mCarAppWidgetHostView.getWidgetWidth());
-        assertEquals(expectedHeight, mCarAppWidgetHostView.getWidgetHeight());
+        assertThat(mCarAppWidgetHostView.getWidgetWidth()).isEqualTo(expectedWidth);
+        assertThat(mCarAppWidgetHostView.getWidgetHeight()).isEqualTo(expectedHeight);
     }
 
     private AppWidgetProviderInfo createProviderInfo() {
@@ -339,16 +329,16 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
                 contextCaptor.capture(), eq("com.example.widget")));
 
         Context capturedContext = contextCaptor.getValue();
-        assertNotNull(capturedContext);
+        assertThat(capturedContext).isNotNull();
 
-        assertTrue(capturedContext instanceof ContextWrapper);
+        assertThat(capturedContext).isInstanceOf(ContextWrapper.class);
 
         Context baseContext = ((ContextWrapper) capturedContext).getBaseContext();
-        assertTrue(baseContext instanceof android.view.ContextThemeWrapper);
+        assertThat(baseContext).isInstanceOf(android.view.ContextThemeWrapper.class);
 
         LayoutInflater inflater = capturedContext.getSystemService(LayoutInflater.class);
-        assertNotNull(inflater);
-        assertEquals(capturedContext, inflater.getContext());
+        assertThat(inflater).isNotNull();
+        assertThat(inflater.getContext()).isEqualTo(capturedContext);
     }
 
     private RemoteViews createMockRemoteViews() {
@@ -371,7 +361,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height);
         verifyLayoutParams(
@@ -393,7 +383,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultWidth =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_width);
         verifyLayoutParams(
@@ -415,7 +405,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultWidth =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_width);
         int defaultHeight =
@@ -444,7 +434,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height);
         verifyLayoutParams(
@@ -471,7 +461,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height);
         verifyLayoutParams(
@@ -502,7 +492,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height);
         verifyLayoutParams(
@@ -533,7 +523,7 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         mCarAppWidgetHostView.updateAppWidget(createMockRemoteViews());
 
         ViewGroup.LayoutParams lp = mCarAppWidgetHostView.getLayoutParams();
-        assertNotNull(lp);
+        assertThat(lp).isNotNull();
         int defaultHeight =
                 mContext.getResources().getDimensionPixelSize(R.dimen.default_widget_height);
         verifyLayoutParams(
@@ -578,8 +568,8 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         int expectedScaledWidth = Math.round(unscaledWidth / scaleFactor);
         int expectedScaledHeight = Math.round(unscaledHeight / scaleFactor);
 
-        assertEquals(expectedScaledWidth, lp.width);
-        assertEquals(expectedScaledHeight, lp.height);
-        assertEquals(Gravity.CENTER, lp.gravity);
+        assertThat(lp.width).isEqualTo(expectedScaledWidth);
+        assertThat(lp.height).isEqualTo(expectedScaledHeight);
+        assertThat(lp.gravity).isEqualTo(Gravity.CENTER);
     }
 }
