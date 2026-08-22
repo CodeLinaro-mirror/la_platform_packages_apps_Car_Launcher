@@ -28,7 +28,6 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
@@ -50,8 +49,8 @@ import org.mockito.ArgumentCaptor;
 public class BaseWidgetManagerTest {
 
     private Context mMockContext;
-    private ActivityManager mMockActivityManager;
     private BaseWidgetManager.Callback mMockCallback;
+    private TestClock mTestClock;
     private AppWidgetProviderInfo mInfo;
     private TestWidgetManager mManager;
 
@@ -60,14 +59,9 @@ public class BaseWidgetManagerTest {
         mMockContext = mock(Context.class);
         when(mMockContext.getApplicationContext()).thenReturn(mMockContext);
 
-        mMockActivityManager = mock(ActivityManager.class);
-        when(mMockContext.getSystemService(Context.ACTIVITY_SERVICE))
-                .thenReturn(mMockActivityManager);
-        when(mMockContext.getSystemService(ActivityManager.class))
-                .thenReturn(mMockActivityManager);
-
         mMockCallback = mock(BaseWidgetManager.Callback.class);
-        mManager = new TestWidgetManager(mMockContext, mMockCallback);
+        mTestClock = new TestClock();
+        mManager = new TestWidgetManager(mMockContext, mMockCallback, mTestClock);
 
         mInfo = new AppWidgetProviderInfo();
         mInfo.provider = new ComponentName("com.android.car.carlauncher", "FakeProvider");
@@ -221,19 +215,128 @@ public class BaseWidgetManagerTest {
     }
 
     @Test
+    public void testStart_sameConfigId_diffWidgetId_cancelsActiveRequest() {
+        String configId = "config_1";
+        int widgetId1 = 100;
+        int widgetId2 = 200;
+
+        mManager.start(configId, widgetId1, mInfo);
+        mManager.start(configId, widgetId2, mInfo);
+
+        verify(mMockCallback).onFailure(eq(widgetId1), eq(configId));
+        verifyNoMoreInteractions(mMockCallback);
+    }
+
+    @Test
+    public void testStart_sameRequest_alreadyStarting_ignored() {
+        String configId = "config_1";
+        int widgetId = 100;
+
+        // First start
+        mManager.start(configId, widgetId, mInfo);
+        verify(mMockContext, times(1)).startActivity(any(Intent.class));
+
+        // Second start immediately (same configId, within debounce interval)
+        mManager.start(configId, widgetId, mInfo);
+
+        // Verify startActivity was NOT called again (debounced)
+        verify(mMockContext, times(1)).startActivity(any(Intent.class));
+        verifyNoMoreInteractions(mMockCallback);
+    }
+
+    @Test
+    public void testStart_sameRequest_afterDebounceInterval_allowsRetry() {
+        String configId = "config_1";
+        int widgetId = 100;
+
+        // First start
+        mManager.start(configId, widgetId, mInfo);
+        verify(mMockContext, times(1)).startActivity(any(Intent.class));
+
+        // Advance time past DEBOUNCE_INTERVAL_MS (500ms)
+        mTestClock.advanceTime(600);
+
+        // Second start after debounce interval (allows retry)
+        mManager.start(configId, widgetId, mInfo);
+
+        // Verify startActivity was called again
+        verify(mMockContext, times(2)).startActivity(any(Intent.class));
+        verifyNoMoreInteractions(mMockCallback);
+    }
+
+    @Test
     public void testStart_sameRequest_doesNotCancelActiveRequest() {
         String configId = "config_1";
         int widgetId = 100;
 
+        // First start
         mManager.start(configId, widgetId, mInfo);
+        verify(mMockContext, times(1)).startActivity(any(Intent.class));
+
+        // Advance time past debounce interval
+        mTestClock.advanceTime(600);
+
+        // Second start after interval (retry for same configId)
         mManager.start(configId, widgetId, mInfo);
+
+        // Verify startActivity was called for both attempts
+        verify(mMockContext, times(2)).startActivity(any(Intent.class));
 
         // Verify that onFailure was NOT called for the active request
         verifyNoMoreInteractions(mMockCallback);
     }
 
     @Test
-    public void testTrampolineResult_staleRequest_ignored_andActiveRequestSucceeds() {
+    public void testStart_sameRequest_replacesActiveRequest_andSuccessWorks() {
+        String configId = "config_1";
+        int widgetId = 100;
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+
+        // First start
+        mManager.start(configId, widgetId, mInfo);
+        verify(mMockContext, times(1)).startActivity(intentCaptor.capture());
+        ResultReceiver receiver1 = intentCaptor.getValue()
+                .getParcelableExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER,
+                        ResultReceiver.class);
+
+        // Advance time past debounce interval
+        mTestClock.advanceTime(600);
+
+        // Second start (retry for same configId)
+        mManager.start(configId, widgetId, mInfo);
+        ArgumentCaptor<Intent> intentCaptor2 = ArgumentCaptor.forClass(Intent.class);
+        verify(mMockContext, times(2)).startActivity(intentCaptor2.capture());
+        ResultReceiver receiver2 = intentCaptor2.getAllValues().get(1)
+                .getParcelableExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER,
+                        ResultReceiver.class);
+
+        // Send late result for first attempt
+        Intent resultData1 = new Intent();
+        resultData1.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        Bundle bundle1 = new Bundle();
+        bundle1.putParcelable(Intent.EXTRA_INTENT, resultData1);
+        receiver1.send(Activity.RESULT_OK, bundle1);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        // Verify no callbacks triggered by late result from first attempt
+        verifyNoMoreInteractions(mMockCallback);
+
+        // Send result for second attempt
+        Intent resultData2 = new Intent();
+        resultData2.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        Bundle bundle2 = new Bundle();
+        bundle2.putParcelable(Intent.EXTRA_INTENT, resultData2);
+        receiver2.send(Activity.RESULT_OK, bundle2);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        // Verify onSuccess for second attempt
+        verify(mMockCallback).onSuccess(eq(widgetId), eq(mInfo), eq(configId));
+        verifyNoMoreInteractions(mMockCallback);
+    }
+
+    @Test
+    public void testTrampolineResult_staleRequest_diffConfig_ignored_andActiveSucceeds() {
         String configId1 = "config_1";
         int widgetId1 = 100;
         String configId2 = "config_2";
@@ -283,56 +386,23 @@ public class BaseWidgetManagerTest {
         verifyNoMoreInteractions(mMockCallback);
     }
 
-    @Test
-    public void testStart_sameRequest_alreadyStarting_ignored() {
-        String configId = "config_1";
-        int widgetId = 100;
+    private static class TestClock implements BaseWidgetManager.Clock {
+        private long mCurrentTime = 1000L;
 
-        // First start
-        mManager.start(configId, widgetId, mInfo);
-        verify(mMockContext, times(1)).startActivity(any(Intent.class));
+        @Override
+        public long uptimeMillis() {
+            return mCurrentTime;
+        }
 
-        // Second start (same configId)
-        mManager.start(configId, widgetId, mInfo);
-
-        // Verify startActivity was NOT called again (still only called 1 time)
-        verify(mMockContext, times(1)).startActivity(any(Intent.class));
-    }
-
-    @Test
-    public void testStart_sameRequest_bringsTaskToFront() {
-        String configId = "config_1";
-        int widgetId = 100;
-        int taskId = 999;
-
-        // First start
-        mManager.start(configId, widgetId, mInfo);
-
-        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
-        verify(mMockContext).startActivity(intentCaptor.capture());
-        ResultReceiver receiver = intentCaptor.getValue()
-                .getParcelableExtra(WidgetTrampolineActivity.EXTRA_RESULT_RECEIVER,
-                        ResultReceiver.class);
-
-        // Report task ID
-        Bundle statusData = new Bundle();
-        statusData.putInt(BaseWidgetManager.EXTRA_TASK_ID, taskId);
-        receiver.send(BaseWidgetManager.STATUS_STARTED, statusData);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-
-        // Second start (same configId)
-        mManager.start(configId, widgetId, mInfo);
-
-        // Verify it called moveTaskToFront on ActivityManager
-        verify(mMockActivityManager).moveTaskToFront(eq(taskId), eq(0));
-
-        // Verify startActivity was NOT called again (still only 1 time from first start)
-        verify(mMockContext, times(1)).startActivity(any(Intent.class));
+        void advanceTime(long deltaMs) {
+            mCurrentTime += deltaMs;
+        }
     }
 
     private static class TestWidgetManager extends BaseWidgetManager {
-        TestWidgetManager(@NonNull Context context, @NonNull Callback callback) {
-            super(context, callback);
+        TestWidgetManager(@NonNull Context context, @NonNull Callback callback,
+                @NonNull Clock clock) {
+            super(context, callback, clock);
         }
 
         @NonNull
