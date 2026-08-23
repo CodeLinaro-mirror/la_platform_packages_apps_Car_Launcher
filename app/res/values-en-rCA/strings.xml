@@ -69,4 +69,7 @@
     <string name="resize_handle_bottom_description" msgid="1655017142848000808">"Resize widget bottom"</string>
     <string name="resize_handle_left_description" msgid="5467548843959068861">"Resize widget left"</string>
     <string name="resize_handle_right_description" msgid="7063193051094484674">"Resize widget right"</string>
+    <string name="widget_category_vehicle" msgid="6258861640891711340">"Vehicle"</string>
+    <string name="widget_tire_pressure_unit" msgid="6566405343063238917">"PSI"</string>
+    <string name="widget_tire_pressure_error" msgid="7322595776960918692">"Unable to communicate with Car"</string>
 </resources>
