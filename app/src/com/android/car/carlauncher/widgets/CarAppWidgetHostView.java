@@ -32,10 +32,14 @@ import android.view.ContextThemeWrapper;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.RemoteViews;
+
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.android.car.carlauncher.R;
 import com.android.car.oem.tokens.Token;
@@ -60,13 +64,58 @@ public class CarAppWidgetHostView extends BaseLauncherAppWidgetHostView {
     private int mScaledWidth;
     private int mScaledHeight;
     private Context mThemedWindowContext;
+    private final LongPressDetector mLongPressDetector;
 
     public CarAppWidgetHostView(Context context) {
+        this(context, null);
+    }
+
+    @VisibleForTesting
+    CarAppWidgetHostView(Context context, @Nullable LongPressDetector detector) {
         super(context);
+        mLongPressDetector = detector != null ? detector : new LongPressDetector(this);
         float scaleFactor = getResources().getFloat(R.dimen.widget_scale_factor);
         setScaleX(scaleFactor);
         setScaleY(scaleFactor);
         setFocusable(true);
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        mLongPressDetector.onTouchEvent(ev);
+        return mLongPressDetector.hasPerformedLongPress() || super.onInterceptTouchEvent(ev);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        mLongPressDetector.onTouchEvent(ev);
+        boolean handled = super.onTouchEvent(ev);
+        if (!handled && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            cancelLongPress();
+        }
+        return handled;
+    }
+
+    @Override
+    public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+        if (disallowIntercept) {
+            cancelLongPress();
+        }
+        super.requestDisallowInterceptTouchEvent(disallowIntercept);
+    }
+
+    @Override
+    public void cancelLongPress() {
+        super.cancelLongPress();
+        if (mLongPressDetector != null) {
+            mLongPressDetector.cancelLongPress();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        cancelLongPress();
     }
 
     /**

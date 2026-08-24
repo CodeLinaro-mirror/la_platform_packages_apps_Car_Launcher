@@ -18,12 +18,15 @@ package com.android.car.carlauncher.widgets;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.verify;
+
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +41,7 @@ import android.content.pm.ApplicationInfo;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -555,6 +559,97 @@ public class CarAppWidgetHostViewTest extends AbstractExtendedMockitoTestCase {
         // Verify updateAppWidgetSize was only called once
         org.mockito.Mockito.verify(spyView, org.mockito.Mockito.times(1))
                 .updateAppWidgetSize(any(android.os.Bundle.class), any(java.util.List.class));
+    }
+
+    @Test
+    public void testOnInterceptTouchEvent_actionDown_doesNotInterceptImmediately() {
+        MotionEvent downEvent = MotionEvent.obtain(
+                0, 0, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        boolean intercepted = mCarAppWidgetHostView.onInterceptTouchEvent(downEvent);
+        assertThat(intercepted).isFalse();
+        downEvent.recycle();
+    }
+
+    @Test
+    public void testOnInterceptTouchEvent_afterLongPressPerformed_returnsTrue() {
+        LongPressDetector mockDetector = mock(LongPressDetector.class);
+        when(mockDetector.hasPerformedLongPress()).thenReturn(true);
+        CarAppWidgetHostView hostView = new CarAppWidgetHostView(mContext, mockDetector);
+
+        MotionEvent moveEvent = MotionEvent.obtain(
+                0, 0, MotionEvent.ACTION_MOVE, 10f, 10f, 0);
+        boolean intercepted = hostView.onInterceptTouchEvent(moveEvent);
+        assertThat(intercepted).isTrue();
+        moveEvent.recycle();
+    }
+
+    @Test
+    public void testOnTouchEvent_clickable_returnsTrue() {
+        MotionEvent downEvent = MotionEvent.obtain(
+                0, 0, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        mCarAppWidgetHostView.setClickable(true);
+        boolean handled = mCarAppWidgetHostView.onTouchEvent(downEvent);
+        assertThat(handled).isTrue();
+        downEvent.recycle();
+    }
+
+    @Test
+    public void testOnTouchEvent_actionDownUnhandled_cancelsLongPress() {
+        LongPressDetector mockDetector = mock(LongPressDetector.class);
+        CarAppWidgetHostView hostView = new CarAppWidgetHostView(mContext, mockDetector);
+        hostView.setClickable(false);
+        hostView.setLongClickable(false);
+
+        MotionEvent downEvent = MotionEvent.obtain(
+                0, 0, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        boolean handled = hostView.onTouchEvent(downEvent);
+        assertThat(handled).isFalse();
+        verify(mockDetector).cancelLongPress();
+        downEvent.recycle();
+    }
+
+    @Test
+    public void testOnTouchEvent_actionDownHandled_doesNotCancelLongPress() {
+        LongPressDetector mockDetector = mock(LongPressDetector.class);
+        CarAppWidgetHostView hostView = new CarAppWidgetHostView(mContext, mockDetector);
+        hostView.setClickable(true);
+
+        MotionEvent downEvent = MotionEvent.obtain(
+                0, 0, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        boolean handled = hostView.onTouchEvent(downEvent);
+        assertThat(handled).isTrue();
+        verify(mockDetector, never()).cancelLongPress();
+        downEvent.recycle();
+    }
+
+    @Test
+    public void testOnDetachedFromWindow_cancelsLongPress() {
+        LongPressDetector mockDetector = mock(LongPressDetector.class);
+        CarAppWidgetHostView hostView = new CarAppWidgetHostView(mContext, mockDetector);
+
+        hostView.onDetachedFromWindow();
+
+        verify(mockDetector).cancelLongPress();
+    }
+
+    @Test
+    public void testRequestDisallowInterceptTouchEvent_true_cancelsLongPress() {
+        LongPressDetector mockDetector = mock(LongPressDetector.class);
+        CarAppWidgetHostView hostView = new CarAppWidgetHostView(mContext, mockDetector);
+
+        hostView.requestDisallowInterceptTouchEvent(true);
+
+        verify(mockDetector).cancelLongPress();
+    }
+
+    @Test
+    public void testRequestDisallowInterceptTouchEvent_false_doesNotCancelLongPress() {
+        LongPressDetector mockDetector = mock(LongPressDetector.class);
+        CarAppWidgetHostView hostView = new CarAppWidgetHostView(mContext, mockDetector);
+
+        hostView.requestDisallowInterceptTouchEvent(false);
+
+        verify(mockDetector, never()).cancelLongPress();
     }
 
     /**
