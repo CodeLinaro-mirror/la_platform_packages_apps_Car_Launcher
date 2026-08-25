@@ -48,9 +48,7 @@ import androidx.annotation.NonNull;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.car.carlauncher.R;
-import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 import com.android.car.ui.AlertDialogBuilder;
-import com.android.dx.mockito.inline.extended.ExtendedMockito;
 
 import org.junit.After;
 import org.junit.Before;
@@ -85,8 +83,6 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
     private PendingIntent mMockReplyIntent;
     @Mock
     private PackageManager mMockPackageManager;
-    @Mock
-    private Intent mMockTrampolineIntent;
 
     private AlertDialogBuilder mMockBuilder;
     private RequestPinFlowHandler mHandler;
@@ -101,7 +97,6 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
     @Override
     protected void onSessionBuilder(@NonNull CustomMockitoSessionBuilder builder) {
         builder.mockStatic(WidgetRepository.class);
-        builder.mockStatic(WidgetTrampolineActivity.class);
         builder.mockStatic(PendingIntent.class);
     }
 
@@ -132,10 +127,6 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         // Set up WidgetRepository mock
         when(WidgetRepository.getInstance(any())).thenReturn(mMockRepository);
         when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
-
-        // Set up WidgetTrampolineActivity mock
-        when(WidgetTrampolineActivity.createConfigIntent(any(), anyInt(), any(PendingIntent.class)))
-                .thenReturn(mMockTrampolineIntent);
 
         // Set up AlertDialogBuilder mock
         mMockBuilder = mock(AlertDialogBuilder.class);
@@ -205,121 +196,49 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
     }
 
     @Test
-    public void dialog_addClick_noConfig_bindsAndPins() throws Exception {
-        sendBroadcast(mProvider, mMockReplyIntent);
-        assertNotNull(mPositiveListener);
+    public void onReceive_unknownProvider_repliesNegatively() throws Exception {
+        // Arrange
+        ComponentName unknownProvider = new ComponentName("com.unknown", ".Provider");
 
-        int widgetId = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId, mProvider)).thenReturn(true);
-        when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
+        // Act
+        sendBroadcast(unknownProvider, mMockReplyIntent);
 
-        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
-
-        verify(mMockRepository).addPinnedWidget(mProvider, widgetId);
-
-        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
-        verify(mMockReplyIntent).send(any(), anyInt(), intentCaptor.capture());
-        assertEquals(true, intentCaptor.getValue()
-                .getBooleanExtra(EXTRA_RESPONSE_ACCEPTED, false));
-    }
-
-    @Test
-    public void dialog_addClick_withConfig_startsConfigActivity() throws Exception {
-        mProviderInfo.configure = new ComponentName("com.example.app",
-                "com.example.app.ConfigActivity");
-        sendBroadcast(mProvider, mMockReplyIntent);
-        assertNotNull(mPositiveListener);
-
-        int widgetId = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId, mProvider))
-                .thenReturn(true);
-        when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
-
-        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
-
-        ArgumentCaptor<PendingIntent> pendingIntentCaptor =
-                ArgumentCaptor.forClass(PendingIntent.class);
-        ExtendedMockito.verify(() -> WidgetTrampolineActivity.createConfigIntent(
-                eq(mMockActivity), eq(widgetId), pendingIntentCaptor.capture()));
-        assertNotNull(pendingIntentCaptor.getValue());
-
-        verify(mMockTrampolineIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        verify(mMockActivity).startActivity(mMockTrampolineIntent);
-
-        verify(mMockRepository, never()).addPinnedWidget(any(), anyInt());
-        verify(mMockReplyIntent, never()).send(any(), anyInt(), any());
-    }
-
-    @Test
-    public void onWidgetConfigured_pinsAndReplies() throws Exception {
-        mProviderInfo.configure = new ComponentName("com.example.app",
-                "com.example.app.ConfigActivity");
-        sendBroadcast(mProvider, mMockReplyIntent);
-        assertNotNull(mPositiveListener);
-
-        int widgetId = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId, mProvider))
-                .thenReturn(true);
-        when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
-
-        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
-
-        ExtendedMockito.verify(() -> WidgetTrampolineActivity.createConfigIntent(
-                eq(mMockActivity), eq(widgetId), any(PendingIntent.class)));
-
-        Intent resultIntent = new Intent(RequestPinFlowHandler.ACTION_WIDGET_CONFIGURE_RESULT);
-        resultIntent.putExtra("extra_result_code", Activity.RESULT_OK);
-        resultIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        mReceiver.onReceive(mMockActivity, resultIntent);
-
-        verify(mMockRepository).addPinnedWidget(mProvider, widgetId);
-        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
-        verify(mMockReplyIntent).send(any(), anyInt(), intentCaptor.capture());
-        assertEquals(true, intentCaptor.getValue()
-                .getBooleanExtra(EXTRA_RESPONSE_ACCEPTED, false));
-    }
-
-    @Test
-    public void onWidgetConfigFailed_deletesIdAndReplies() throws Exception {
-        mProviderInfo.configure = new ComponentName("com.example.app",
-                "com.example.app.ConfigActivity");
-        sendBroadcast(mProvider, mMockReplyIntent);
-        assertNotNull(mPositiveListener);
-
-        int widgetId = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId, mProvider))
-                .thenReturn(true);
-        when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
-
-        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
-
-        ExtendedMockito.verify(() -> WidgetTrampolineActivity.createConfigIntent(
-                eq(mMockActivity), eq(widgetId), any(PendingIntent.class)));
-
-        Intent resultIntent = new Intent(RequestPinFlowHandler.ACTION_WIDGET_CONFIGURE_RESULT);
-        resultIntent.putExtra("extra_result_code", Activity.RESULT_CANCELED);
-        resultIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        mReceiver.onReceive(mMockActivity, resultIntent);
-
-        verify(mMockAppWidgetHost).deleteAppWidgetId(widgetId);
+        // Assert
+        verify(mMockBuilder, never()).show();
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mMockReplyIntent).send(any(), anyInt(), intentCaptor.capture());
         assertEquals(false, intentCaptor.getValue()
+                .getBooleanExtra(EXTRA_RESPONSE_ACCEPTED, false));
+    }
+
+    @Test
+    public void dialog_addClick_addsWidgetToRepositoryAndRepliesAccepted() throws Exception {
+        // Arrange
+        sendBroadcast(mProvider, mMockReplyIntent);
+        assertNotNull(mPositiveListener);
+
+        // Act
+        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
+
+        // Assert
+        verify(mMockRepository).addWidget(mProvider);
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mMockReplyIntent).send(any(), anyInt(), intentCaptor.capture());
+        assertEquals(true, intentCaptor.getValue()
                 .getBooleanExtra(EXTRA_RESPONSE_ACCEPTED, false));
     }
 
     @Test
     public void dialog_cancelClick_repliesNegatively() throws Exception {
+        // Arrange
         sendBroadcast(mProvider, mMockReplyIntent);
         assertNotNull(mNegativeListener);
 
+        // Act
         mNegativeListener.onClick(null, DialogInterface.BUTTON_NEGATIVE);
 
+        // Assert
+        verify(mMockRepository, never()).addWidget(any());
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mMockReplyIntent).send(any(), anyInt(), intentCaptor.capture());
         assertEquals(false, intentCaptor.getValue()
@@ -327,20 +246,16 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
     }
 
     @Test
-    public void dialog_bindFailure_deletesIdAndReplies() throws Exception {
+    public void dialog_onCancel_repliesNegatively() throws Exception {
+        // Arrange
         sendBroadcast(mProvider, mMockReplyIntent);
-        assertNotNull(mPositiveListener);
+        assertNotNull(mCancelListener);
 
-        int widgetId = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId, mProvider))
-                .thenReturn(false);
-        when(mMockAppWidgetManager.getInstalledProviders()).thenReturn(List.of(mProviderInfo));
+        // Act
+        mCancelListener.onCancel(null);
 
-        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
-
-        verify(mMockAppWidgetHost).deleteAppWidgetId(widgetId);
-        verify(mMockRepository, never()).addPinnedWidget(any(), anyInt());
+        // Assert
+        verify(mMockRepository, never()).addWidget(any());
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mMockReplyIntent).send(any(), anyInt(), intentCaptor.capture());
         assertEquals(false, intentCaptor.getValue()
@@ -348,7 +263,8 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
     }
 
     @Test
-    public void concurrentRequests_areQueued() throws Exception {
+    public void concurrentRequests_areQueuedAndProcessedSequentially() throws Exception {
+        // Arrange
         PendingIntent mockReplyIntent2 = mock(PendingIntent.class);
         ComponentName provider2 = new ComponentName("com.example.app2",
                 "com.example.app2.WidgetProvider");
@@ -356,12 +272,10 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         providerInfo2.provider = provider2;
         providerInfo2.providerInfo = mock(android.content.pm.ActivityInfo.class);
         when(providerInfo2.providerInfo.loadLabel(any())).thenReturn("Widget Label 2");
-
         when(mMockAppWidgetManager.getInstalledProviders())
                 .thenReturn(List.of(mProviderInfo, providerInfo2));
 
         sendBroadcast(mProvider, mMockReplyIntent);
-
         DialogInterface.OnClickListener posListener1 = mPositiveListener;
         assertNotNull(posListener1);
 
@@ -372,33 +286,20 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
 
         assertNull(mPositiveListener);
 
-        int widgetId1 = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId1);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId1, mProvider))
-                .thenReturn(true);
-
         posListener1.onClick(null, DialogInterface.BUTTON_POSITIVE);
 
-        verify(mMockRepository).addPinnedWidget(mProvider, widgetId1);
+        verify(mMockRepository).addWidget(mProvider);
         verify(mMockReplyIntent).send(any(), anyInt(), any());
-
         assertNotNull(mPositiveListener);
-
-        int widgetId2 = 456;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId2);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId2, provider2))
-                .thenReturn(true);
 
         mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
 
-        verify(mMockRepository).addPinnedWidget(provider2, widgetId2);
+        verify(mMockRepository).addWidget(provider2);
         verify(mockReplyIntent2).send(any(), anyInt(), any());
     }
 
     @Test
-    public void saveState_savesActiveRequestAndQueue() throws Exception {
-        mProviderInfo.configure = new ComponentName("com.example.app",
-                "com.example.app.ConfigActivity");
+    public void saveState_savesActiveRequestAndQueue() {
         PendingIntent mockReplyIntent2 = mock(PendingIntent.class);
         ComponentName provider2 = new ComponentName("com.example.app2",
                 "com.example.app2.WidgetProvider");
@@ -406,54 +307,32 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         providerInfo2.provider = provider2;
         providerInfo2.providerInfo = mock(android.content.pm.ActivityInfo.class);
         when(providerInfo2.providerInfo.loadLabel(any())).thenReturn("Widget Label 2");
-
         when(mMockAppWidgetManager.getInstalledProviders())
                 .thenReturn(List.of(mProviderInfo, providerInfo2));
 
-        // 1. Send first request -> active (shows dialog)
         sendBroadcast(mProvider, mMockReplyIntent);
-        assertNotNull(mPositiveListener);
-
-        // Accept dialog -> allocates ID (123)
-        int widgetId1 = 123;
-        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(widgetId1);
-        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(widgetId1, mProvider))
-                .thenReturn(true);
-        mPositiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
-
-        // 2. Send second request -> queued
         sendBroadcast(provider2, mockReplyIntent2);
 
-        // 3. Save state
         Bundle bundle = new Bundle();
         mHandler.saveState(bundle);
 
-        // 4. Verify bundle content
         ArrayList<ComponentName> providers = bundle.getParcelableArrayList(
                 RequestPinFlowHandler.KEY_PROVIDERS, ComponentName.class);
         ArrayList<PendingIntent> replyIntents = bundle.getParcelableArrayList(
                 RequestPinFlowHandler.KEY_REPLY_INTENTS, PendingIntent.class);
-        ArrayList<Integer> ids = bundle.getIntegerArrayList(RequestPinFlowHandler.KEY_IDS);
 
         assertNotNull(providers);
         assertNotNull(replyIntents);
-        assertNotNull(ids);
-
         assertEquals(2, providers.size());
         assertEquals(mProvider, providers.get(0));
         assertEquals(provider2, providers.get(1));
-
         assertEquals(2, replyIntents.size());
         assertEquals(mMockReplyIntent, replyIntents.get(0));
         assertEquals(mockReplyIntent2, replyIntents.get(1));
-
-        assertEquals(2, ids.size());
-        assertEquals(Integer.valueOf(123), ids.get(0));
-        assertEquals(Integer.valueOf(AppWidgetManager.INVALID_APPWIDGET_ID), ids.get(1));
     }
 
     @Test
-    public void restoreState_restoresActiveRequestAndQueue() throws Exception {
+    public void restoreState_restoresActiveRequestAndShowsDialog() {
         PendingIntent mockReplyIntent2 = mock(PendingIntent.class);
         ComponentName provider2 = new ComponentName("com.example.app2",
                 "com.example.app2.WidgetProvider");
@@ -461,59 +340,20 @@ public final class RequestPinFlowHandlerTest extends AbstractExtendedMockitoTest
         providerInfo2.provider = provider2;
         providerInfo2.providerInfo = mock(android.content.pm.ActivityInfo.class);
         when(providerInfo2.providerInfo.loadLabel(any())).thenReturn("Widget Label 2");
-
         when(mMockAppWidgetManager.getInstalledProviders())
                 .thenReturn(List.of(mProviderInfo, providerInfo2));
 
-        // Prepare bundle manually
         Bundle bundle = new Bundle();
-        ArrayList<ComponentName> providers = new ArrayList<>(
-                List.of(mProvider, provider2));
-        ArrayList<PendingIntent> replyIntents = new ArrayList<>(
-                List.of(mMockReplyIntent, mockReplyIntent2));
-        ArrayList<Integer> ids = new ArrayList<>(
-                List.of(123, AppWidgetManager.INVALID_APPWIDGET_ID));
+        bundle.putParcelableArrayList(RequestPinFlowHandler.KEY_PROVIDERS,
+                new ArrayList<>(List.of(mProvider, provider2)));
+        bundle.putParcelableArrayList(RequestPinFlowHandler.KEY_REPLY_INTENTS,
+                new ArrayList<>(List.of(mMockReplyIntent, mockReplyIntent2)));
+        bundle.putIntegerArrayList(RequestPinFlowHandler.KEY_IDS,
+                new ArrayList<>(List.of(AppWidgetManager.INVALID_APPWIDGET_ID,
+                        AppWidgetManager.INVALID_APPWIDGET_ID)));
 
-        bundle.putParcelableArrayList(RequestPinFlowHandler.KEY_PROVIDERS, providers);
-        bundle.putParcelableArrayList(RequestPinFlowHandler.KEY_REPLY_INTENTS, replyIntents);
-        bundle.putIntegerArrayList(RequestPinFlowHandler.KEY_IDS, ids);
-
-        // Restore state (active request has valid ID, so it shouldn't show dialog)
-        mHandler.restoreState(bundle);
-        assertNull(mPositiveListener); // No dialog shown
-
-        // Verify active request is restored by sending success broadcast for it
-        Intent resultIntent = new Intent(RequestPinFlowHandler.ACTION_WIDGET_CONFIGURE_RESULT);
-        resultIntent.putExtra("extra_result_code", Activity.RESULT_OK);
-        resultIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 123);
-        mReceiver.onReceive(mMockActivity, resultIntent);
-
-        verify(mMockRepository).addPinnedWidget(mProvider, 123);
-        verify(mMockReplyIntent).send(any(), anyInt(), any());
-
-        // Verify queue is restored: after active finishes, the next queued item should be
-        // processed (shows dialog)
-        assertNotNull(mPositiveListener); // Dialog shown for provider2
-    }
-
-    @Test
-    public void restoreState_activeRequestPendingConfirmation_reinitiatesFlow() throws Exception {
-        // Prepare bundle with active request having INVALID_APPWIDGET_ID
-        Bundle bundle = new Bundle();
-        ArrayList<ComponentName> providers = new ArrayList<>(List.of(mProvider));
-        ArrayList<PendingIntent> replyIntents = new ArrayList<>(
-                List.of(mMockReplyIntent));
-        ArrayList<Integer> ids = new ArrayList<>(
-                List.of(AppWidgetManager.INVALID_APPWIDGET_ID));
-
-        bundle.putParcelableArrayList(RequestPinFlowHandler.KEY_PROVIDERS, providers);
-        bundle.putParcelableArrayList(RequestPinFlowHandler.KEY_REPLY_INTENTS, replyIntents);
-        bundle.putIntegerArrayList(RequestPinFlowHandler.KEY_IDS, ids);
-
-        // Restore state
         mHandler.restoreState(bundle);
 
-        // Verify dialog is shown immediately (re-initiating the flow)
         assertNotNull(mPositiveListener);
     }
 
