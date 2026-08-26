@@ -35,7 +35,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.car.carlauncher.R;
-import com.android.car.carlauncher.widgets.host.WidgetTrampolineActivity;
 import com.android.car.ui.AlertDialogBuilder;
 
 import java.util.ArrayDeque;
@@ -55,9 +54,6 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
     private static final String EXTRA_RESPONSE_ACCEPTED = "response_accepted";
     private static final String EXTRA_APPWIDGET_PROVIDER = "appwidget_provider";
     private static final String EXTRA_REPLY_PENDING_INTENT = "reply_pending_intent";
-    @VisibleForTesting
-    static final String ACTION_WIDGET_CONFIGURE_RESULT =
-            "com.android.car.carlauncher.ACTION_WIDGET_CONFIGURE_RESULT";
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     static final String PERMISSION_REQUEST_PIN_WIDGET =
@@ -114,13 +110,6 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
                 }
                 mQueue.offer(request);
             }
-        } else if (ACTION_WIDGET_CONFIGURE_RESULT.equals(action)) {
-            int resultCode = intent.getIntExtra(WidgetTrampolineActivity.EXTRA_RESULT_CODE,
-                    Activity.RESULT_CANCELED);
-            Intent data = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
-            int appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
-                    AppWidgetManager.INVALID_APPWIDGET_ID);
-            handleConfigResult(resultCode, data, appWidgetId);
         }
     }
 
@@ -146,13 +135,6 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
                 PERMISSION_REQUEST_PIN_WIDGET,
                 null,
                 Context.RECEIVER_EXPORTED);
-
-        IntentFilter configResultFilter = new IntentFilter(ACTION_WIDGET_CONFIGURE_RESULT);
-        mActivity.registerReceiver(this,
-                configResultFilter,
-                null,
-                null,
-                Context.RECEIVER_NOT_EXPORTED);
     }
 
     /**
@@ -223,105 +205,12 @@ public class RequestPinFlowHandler extends BroadcastReceiver {
     }
 
     private void onConfirmationAccepted(AppWidgetProviderInfo targetInfo) {
-        int appWidgetId = mAppWidgetHost.allocateAppWidgetId();
-        mActiveRequest.mAppWidgetId = appWidgetId;
         if (DEBUG) {
-            Log.d(TAG, "Allocated appWidgetId: " + appWidgetId
-                    + " for manual pin after user confirmation");
+            Log.d(TAG, "Manual pin request accepted by user for: " + mActiveRequest.mProvider);
         }
-
-        if (!mAppWidgetManager.bindAppWidgetIdIfAllowed(appWidgetId, mActiveRequest.mProvider)) {
-            Log.e(TAG, "Failed to bind widget ID: " + appWidgetId);
-            mAppWidgetHost.deleteAppWidgetId(appWidgetId);
-            sendResponse(mActiveRequest.mReplyIntent, false);
-            checkQueue();
-            return;
-        }
-
-        if (targetInfo.configure == null) {
-            if (DEBUG) {
-                Log.d(TAG, "Manually pinned widget added successfully!");
-            }
-            mRepository.addPinnedWidget(mActiveRequest.mProvider, appWidgetId);
-            sendResponse(mActiveRequest.mReplyIntent, true);
-            checkQueue();
-            return;
-        }
-
-        if (DEBUG) {
-            Log.d(TAG, "Widget needs configuration, starting config activity via trampoline...");
-        }
-
-        Intent resultIntent = new Intent(ACTION_WIDGET_CONFIGURE_RESULT);
-        resultIntent.setPackage(mActivity.getPackageName());
-        resultIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-        PendingIntent replyPendingIntent = PendingIntent.getBroadcast(
-                mActivity,
-                appWidgetId,
-                resultIntent,
-                PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_MUTABLE
-        );
-
-        Intent trampolineIntent = WidgetTrampolineActivity.createConfigIntent(
-                mActivity, appWidgetId, replyPendingIntent);
-        trampolineIntent.putExtra(WidgetTrampolineActivity.EXTRA_LAUNCHER_TASK_ID,
-                mActivity.getTaskId());
-        trampolineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        mActivity.startActivity(trampolineIntent);
-    }
-
-    /**
-     * Called when the widget configuration activity finishes successfully.
-     */
-    public void onWidgetConfigured(int appWidgetId) {
-        if (mActiveRequest != null && mActiveRequest.mAppWidgetId == appWidgetId) {
-            if (DEBUG) {
-                Log.d(TAG, "Widget configured successfully, adding to repository: "
-                        + mActiveRequest.mProvider);
-            }
-            mRepository.addPinnedWidget(mActiveRequest.mProvider, appWidgetId);
-            sendResponse(mActiveRequest.mReplyIntent, true);
-            checkQueue();
-        } else {
-            Log.e(TAG, "onWidgetConfigured: Active request mismatch. Expected ID: "
-                    + (mActiveRequest != null ? mActiveRequest.mAppWidgetId : "null")
-                    + ", got: " + appWidgetId);
-        }
-    }
-
-    /**
-     * Called when the widget configuration activity fails or is cancelled.
-     */
-    public void onWidgetConfigFailed(int appWidgetId) {
-        if (mActiveRequest == null) {
-            return;
-        }
-        int idToDelete = appWidgetId;
-        if (idToDelete == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            idToDelete = mActiveRequest.mAppWidgetId;
-        } else if (idToDelete != mActiveRequest.mAppWidgetId) {
-            Log.e(TAG, "onWidgetConfigFailed: Active request mismatch. Expected ID: "
-                    + mActiveRequest.mAppWidgetId + ", got: " + appWidgetId);
-            return;
-        }
-
-        if (DEBUG) {
-            Log.d(TAG, "Widget configuration failed/cancelled, deleting ID: "
-                    + idToDelete);
-        }
-        mAppWidgetHost.deleteAppWidgetId(idToDelete);
-        sendResponse(mActiveRequest.mReplyIntent, false);
+        mRepository.addWidget(mActiveRequest.mProvider);
+        sendResponse(mActiveRequest.mReplyIntent, true);
         checkQueue();
-    }
-
-    private void handleConfigResult(int resultCode, @Nullable Intent data, int appWidgetId) {
-        if (resultCode == Activity.RESULT_OK
-                && appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            onWidgetConfigured(appWidgetId);
-        } else {
-            onWidgetConfigFailed(appWidgetId);
-        }
     }
 
     @VisibleForTesting

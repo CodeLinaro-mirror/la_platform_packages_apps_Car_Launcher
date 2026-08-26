@@ -55,13 +55,15 @@
 
     <!-- Core Info, Seekbar & Buttons Bundle -->
     <include
-        layout="@layout/control_bar_core"
+        layout="@layout/control_bar_media_core"
         android:id="@+id/core_controls"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginStart="@dimen/control_bar_edge_margin"
         android:layout_marginEnd="@dimen/control_bar_edge_margin"
+        android:layout_marginTop="@dimen/control_bar_edge_margin"
         android:layout_marginBottom="@dimen/control_bar_edge_margin"
+        app:layout_goneMarginTop="@dimen/control_bar_edge_margin"
         app:layout_constraintTop_toBottomOf="@id/album_art"
         app:layout_constraintBottom_toTopOf="@+id/additional_controls"
         app:layout_constraintStart_toStartOf="parent"

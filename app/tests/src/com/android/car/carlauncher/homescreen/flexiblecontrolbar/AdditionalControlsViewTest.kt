@@ -120,7 +120,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 scrim = rootView.findViewById(R.id.panel_scrim)
 
                 val params = FrameLayout.LayoutParams(
@@ -152,7 +152,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 overflowBtn = rootView.findViewById(R.id.overflow_button)
                 queueBtn = rootView.findViewById(R.id.queue_button)
                 historyBtn = rootView.findViewById(R.id.history_button)
@@ -188,7 +188,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 overflowBtn = rootView.findViewById(R.id.overflow_button)
                 scrim = rootView.findViewById(R.id.panel_scrim)
 
@@ -221,7 +221,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 overflowBtn = rootView.findViewById(R.id.overflow_button)
                 scrim = rootView.findViewById(R.id.panel_scrim)
 
@@ -255,7 +255,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 overflowBtn = rootView.findViewById(R.id.overflow_button)
                 queueBtn = rootView.findViewById(R.id.queue_button)
                 scrim = rootView.findViewById(R.id.panel_scrim)
@@ -286,7 +286,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 val params = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -314,7 +314,7 @@ class AdditionalControlsViewTest {
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(
                     activity
-                ).inflate(R.layout.control_bar_portrait, null, false)
+                ).inflate(R.layout.control_bar_media_portrait, null, false)
                 val overflowBtn = rootView.findViewById<ImageButton>(R.id.overflow_button)
 
                 val params = FrameLayout.LayoutParams(
@@ -392,7 +392,7 @@ class AdditionalControlsViewTest {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(activity)
-                    .inflate(R.layout.control_bar_portrait, null, false)
+                    .inflate(R.layout.control_bar_media_portrait, null, false)
                 val additionalControls = rootView.findViewById<ViewGroup>(R.id.additional_controls)
                 val customBtn = ImageButton(activity).apply {
                     id = View.generateViewId()
@@ -451,7 +451,7 @@ class AdditionalControlsViewTest {
         ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val rootView = LayoutInflater.from(activity)
-                    .inflate(R.layout.control_bar_portrait, null, false)
+                    .inflate(R.layout.control_bar_media_portrait, null, false)
                 val additionalControls = rootView.findViewById<ViewGroup>(R.id.additional_controls)
                 val customBtn = ImageButton(activity).apply {
                     id = View.generateViewId()

@@ -82,7 +82,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     private final Map<String, WidgetItem> mActiveWidgets = new HashMap<>();
     private final WidgetItem mAddWidgetButtonItem = new WidgetItem.AddWidgetButtonItem();
 
-    private final BaseWidgetManager.Callback mBindCallback = new BaseWidgetManager.Callback() {
+    final BaseWidgetManager.Callback mBindCallback = new BaseWidgetManager.Callback() {
         @Override
         public void onSuccess(int appWidgetId, @NonNull AppWidgetProviderInfo info,
                 @NonNull String widgetConfigId) {
@@ -95,16 +95,28 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         }
     };
 
-    private final BaseWidgetManager.Callback mConfigCallback = new BaseWidgetManager.Callback() {
+    final BaseWidgetManager.Callback mConfigCallback = new BaseWidgetManager.Callback() {
         @Override
         public void onSuccess(int appWidgetId, @NonNull AppWidgetProviderInfo info,
                 @NonNull String widgetConfigId) {
+            if (mWidgetRepository.getWidgetConfig(widgetConfigId) == null) {
+                mAppWidgetHost.deleteAppWidgetId(appWidgetId);
+                return;
+            }
             inflateAndRenderHostView(appWidgetId, info, widgetConfigId);
+            mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
         }
 
         @Override
         public void onFailure(int appWidgetId, @NonNull String widgetConfigId) {
-            cleanUpFailedWidget(appWidgetId, widgetConfigId);
+            if (mWidgetRepository.getWidgetConfig(widgetConfigId) == null) {
+                mAppWidgetHost.deleteAppWidgetId(appWidgetId);
+                return;
+            }
+            if (DEBUG) {
+                Log.d(TAG, "Widget configuration failed or was cancelled for ID: " + appWidgetId
+                        + ", retaining placeholder.");
+            }
         }
     };
 
@@ -160,6 +172,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
         owner.getLifecycle().removeObserver(this);
     }
 
+    private boolean mIsInitialSync = true;
+
     /**
      * Synchronizes the active layouts with the provided list of widget configurations.
      * Obsolete widgets not present in the new configuration list will be removed,
@@ -169,11 +183,12 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      */
     public void syncWidgets(List<WidgetConfiguration> newConfigs) {
         removeObsoleteWidgets(newConfigs);
-        processAndAllocateNewWidgets(newConfigs);
+        processAndAllocateNewWidgets(newConfigs, mIsInitialSync);
         if (Flags.widgetResizing()) {
             updateWidgetSizesInCache(newConfigs);
         }
         publishOrderedItems(newConfigs);
+        mIsInitialSync = false;
     }
 
     private void updateWidgetSizesInCache(List<WidgetConfiguration> newConfigs) {
@@ -216,7 +231,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
     /**
      * Processes new configurations, allocating and binding system resources for any new widgets.
      */
-    private void processAndAllocateNewWidgets(List<WidgetConfiguration> newConfigs) {
+    private void processAndAllocateNewWidgets(List<WidgetConfiguration> newConfigs,
+            boolean isInitialSync) {
         Map<ComponentName, AppWidgetProviderInfo> providerCmpToInfoMap = getInstalledProviders();
 
         for (WidgetConfiguration config : newConfigs) {
@@ -236,7 +252,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
                 appWidgetId = mAppWidgetHost.allocateAppWidgetId();
             }
 
-            setupNewWidget(appWidgetId, info, config.id(), isNewWidget);
+            setupNewWidget(appWidgetId, info, config.id(), isNewWidget, isInitialSync);
         }
     }
 
@@ -247,9 +263,11 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      * @param appWidgetId    the system-allocated widget ID.
      * @param info           metadata of the widget provider.
      * @param widgetConfigId the configuration ID associated with the widget.
+     * @param isNewWidget    whether the widget is newly added or restored without a valid ID.
+     * @param isInitialSync  whether this setup is triggered by the initial startup sync.
      */
     private void setupNewWidget(int appWidgetId, AppWidgetProviderInfo info,
-            String widgetConfigId, boolean isNewWidget) {
+            String widgetConfigId, boolean isNewWidget, boolean isInitialSync) {
         if (DEBUG) {
             Log.d(TAG, "setupNewWidget: appWidgetId=" + appWidgetId + ", configId=" + widgetConfigId
                     + ", isNewWidget=" + isNewWidget + ", provider=" + info.provider);
@@ -261,7 +279,8 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
                     Log.d(TAG, "Widget ID: " + appWidgetId + " is already bound to "
                             + boundInfo.provider);
                 }
-                setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget);
+                setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget,
+                        isInitialSync);
                 return;
             }
         }
@@ -277,7 +296,7 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
             return;
         }
 
-        setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget);
+        setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget, isInitialSync);
     }
 
     /**
@@ -287,18 +306,37 @@ public class WidgetFlowController implements DefaultLifecycleObserver, WidgetInt
      * @param appWidgetId    the system-allocated widget ID.
      * @param info           metadata of the widget provider.
      * @param widgetConfigId the configuration ID associated with the widget.
+     * @param isNewWidget    whether the widget is newly added.
      */
     public void setupAndConfigureWidget(int appWidgetId, AppWidgetProviderInfo info,
             String widgetConfigId, boolean isNewWidget) {
+        setupAndConfigureWidget(appWidgetId, info, widgetConfigId, isNewWidget,
+                /* isInitialSync= */ false);
+    }
+
+    /**
+     * Completes widget binding, updates persistent repository configuration, and auto-launches
+     * the widget configuration activity if required. Otherwise proceeds to render the widget view.
+     *
+     * @param appWidgetId    the system-allocated widget ID.
+     * @param info           metadata of the widget provider.
+     * @param widgetConfigId the configuration ID associated with the widget.
+     * @param isNewWidget    whether the widget is newly added.
+     * @param isInitialSync  whether this setup is triggered by the initial startup sync.
+     */
+    public void setupAndConfigureWidget(int appWidgetId, AppWidgetProviderInfo info,
+            String widgetConfigId, boolean isNewWidget, boolean isInitialSync) {
         if (DEBUG) {
             Log.d(TAG, "setupAndConfigureWidget: appWidgetId=" + appWidgetId + ", configId="
-                    + widgetConfigId + ", isNewWidget=" + isNewWidget);
+                    + widgetConfigId + ", isNewWidget=" + isNewWidget + ", isInitialSync="
+                    + isInitialSync);
         }
         if (info.configure != null && isNewWidget) {
             inflateAndRenderPlaceholder(appWidgetId, info, widgetConfigId,
                     PendingWidgetView.State.NEEDS_CONFIG);
-            mWidgetRepository.updateWidgetId(widgetConfigId, appWidgetId);
-            mConfigManager.start(widgetConfigId, appWidgetId, info);
+            if (!isInitialSync) {
+                mConfigManager.start(widgetConfigId, appWidgetId, info);
+            }
             return;
         }
         inflateAndRenderHostView(appWidgetId, info, widgetConfigId);

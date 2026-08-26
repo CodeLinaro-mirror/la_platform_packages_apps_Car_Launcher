@@ -195,6 +195,7 @@ class AdaptiveMediaControlBarViewTest {
                 val params = FrameLayout.LayoutParams(widthPx, heightPx)
                 activity.setContentView(mediaView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
             scenario.onActivity {
                 val albumArt = mediaView.findViewById<View>(R.id.album_art)
@@ -397,9 +398,7 @@ class AdaptiveMediaControlBarViewTest {
                     appIcon = null
                 )
                 mediaView.setMediaUiState(state)
-            }
 
-            scenario.onActivity {
                 val skipNextBtn = mediaView.findViewById<View>(R.id.playback_action_id2)
                 val skipPrevBtn = mediaView.findViewById<View>(R.id.playback_action_id1)
 
@@ -517,8 +516,7 @@ class AdaptiveMediaControlBarViewTest {
                     customActions = listOf(action)
                 )
                 mediaView.setMediaUiState(state)
-            }
-            scenario.onActivity {
+
                 val overflowBtn = mediaView.findViewById<View>(R.id.overflow_button)
                 assertEquals(true, overflowBtn.isEnabled)
                 assertEquals(1.0f, overflowBtn.alpha, 0.01f)
@@ -538,8 +536,7 @@ class AdaptiveMediaControlBarViewTest {
                     customActions = emptyList()
                 )
                 mediaView.setMediaUiState(state)
-            }
-            scenario.onActivity {
+
                 val overflowBtn = mediaView.findViewById<View>(R.id.overflow_button)
                 assertEquals(false, overflowBtn.isEnabled)
                 assertEquals(
@@ -561,6 +558,7 @@ class AdaptiveMediaControlBarViewTest {
                 val params = FrameLayout.LayoutParams(600, 300)
                 activity.setContentView(mediaView, params)
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
             scenario.onActivity {
                 val state = MediaUiState(
@@ -575,12 +573,11 @@ class AdaptiveMediaControlBarViewTest {
                     isSeekable = false
                 )
                 mediaView.setMediaUiState(state)
-            }
 
-            scenario.onActivity {
                 val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
                 assertEquals(View.VISIBLE, seekbar.visibility)
                 assertEquals(false, seekbar.isInteractive)
+                seekbar.isPlaying = false
             }
         }
     }
@@ -796,6 +793,23 @@ class AdaptiveMediaControlBarViewTest {
                 val seekbar = mediaView.findViewById<ResponsiveSeekBar>(R.id.playback_seek_bar)
                 assertEquals(true, seekbar.isPlaying)
                 seekbar.isPlaying = false
+            }
+        }
+    }
+
+    @Test
+    fun testAdjustPortraitLayout_withExtremeDimensions_handlesNegativeUsableSpaceSafely() {
+        ActivityScenario.launch(CarLauncherViewModelTest.TestActivity::class.java).use { scenario ->
+            lateinit var mediaView: AdaptiveMediaControlBarView
+            scenario.onActivity { activity ->
+                mediaView = AdaptiveMediaControlBarView(activity)
+                // Attach with 1x1 px bounds where layout margins exceed container bounds
+                val params = FrameLayout.LayoutParams(1, 1)
+                activity.setContentView(mediaView, params)
+            }
+            scenario.onActivity {
+                // Verify view measured and inflated without throwing IllegalArgumentException
+                assertNotNull(mediaView.findViewById<View>(R.id.title))
             }
         }
     }

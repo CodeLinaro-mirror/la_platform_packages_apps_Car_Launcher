@@ -264,7 +264,43 @@ public final class WidgetFlowControllerTest {
     }
 
     @Test
-    public void testSyncWidgets_newWidget_requiresConfiguration_rendersPlaceholder() {
+    public void testSyncWidgets_initialSync_unconfiguredWidget_rendersPlaceholderWithoutConfig() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(true);
+
+        mController.syncWidgets(configs);
+
+        verify(mMockAppWidgetHost).allocateAppWidgetId();
+        verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
+        verify(mMockConfigManager, never()).start(any(), anyInt(), any());
+        verify(mMockWidgetRepository, never()).updateWidgetId(any(), anyInt());
+
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.HomeCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.appWidgetId() == newAppWidgetId
+                && widget.widgetView() instanceof PendingWidgetView
+                && ((PendingWidgetView) widget.widgetView()).getState()
+                        == PendingWidgetView.State.NEEDS_CONFIG
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
+        ));
+    }
+
+    @Test
+    public void testSyncWidgets_newWidgetAddedAfterInitialSync_bindsAndStartsConfig() {
+        mController.syncWidgets(Collections.emptyList());
+
         int newAppWidgetId = 456;
         String configId = "config_new";
         WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
@@ -283,6 +319,7 @@ public final class WidgetFlowControllerTest {
         verify(mMockAppWidgetHost).allocateAppWidgetId();
         verify(mMockAppWidgetManager).bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1);
         verify(mMockConfigManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
+        verify(mMockWidgetRepository, never()).updateWidgetId(any(), anyInt());
 
         verify(mMockAdapter).setItems(argThat(list ->
                 list.size() == 3
@@ -294,6 +331,170 @@ public final class WidgetFlowControllerTest {
                         == PendingWidgetView.State.NEEDS_CONFIG
                 && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
         ));
+    }
+
+    @Test
+    public void testConfigCallback_onSuccess_inflatesHostViewAndUpdatesRepo() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(true);
+        when(mMockAppWidgetHost.createView(any(), eq(newAppWidgetId), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(config);
+
+        mController.syncWidgets(configs);
+        clearInvocations(mMockAdapter);
+
+        mController.mConfigCallback.onSuccess(newAppWidgetId, mInfo1, configId);
+
+        verify(mMockAppWidgetHost).createView(any(), eq(newAppWidgetId), eq(mInfo1));
+        verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(newAppWidgetId));
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.HomeCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.appWidgetId() == newAppWidgetId
+                && widget.widgetView() == mMockHostView
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
+        ));
+    }
+
+    @Test
+    public void testConfigCallback_onFailure_retainsPlaceholderInActiveWidgets() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        when(mMockAppWidgetHost.allocateAppWidgetId()).thenReturn(newAppWidgetId);
+        when(mMockAppWidgetManager.bindAppWidgetIdIfAllowed(newAppWidgetId, mProvider1))
+                .thenReturn(true);
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(config);
+
+        mController.syncWidgets(configs);
+        clearInvocations(mMockAdapter);
+
+        mController.mConfigCallback.onFailure(newAppWidgetId, configId);
+
+        verify(mMockWidgetRepository, never()).removeWidget(any());
+        verify(mMockAppWidgetHost, never()).deleteAppWidgetId(anyInt());
+        verify(mMockWidgetRepository, never()).updateWidgetId(any(), anyInt());
+    }
+
+    @Test
+    public void testBindCallback_onSuccess_withConfigRequired_startsConfigManager() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        mController.mBindCallback.onSuccess(newAppWidgetId, mInfo1, configId);
+
+        verify(mMockConfigManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.HomeCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.appWidgetId() == newAppWidgetId
+                && widget.widgetView() instanceof PendingWidgetView
+                && ((PendingWidgetView) widget.widgetView()).getState()
+                        == PendingWidgetView.State.NEEDS_CONFIG
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
+        ));
+    }
+
+    @Test
+    public void testBindCallback_onSuccess_withoutConfig_inflatesHostViewAndUpdatesRepo() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        WidgetConfiguration config = new WidgetConfiguration(configId, mProvider1,
+                AppWidgetManager.INVALID_APPWIDGET_ID, -1, -1);
+        List<WidgetConfiguration> configs = Collections.singletonList(config);
+        when(mMockWidgetRepository.getWidgets()).thenReturn(configs);
+
+        mInfo1.configure = null;
+        when(mMockAppWidgetHost.createView(any(), eq(newAppWidgetId), eq(mInfo1)))
+                .thenReturn(mMockHostView);
+
+        mController.mBindCallback.onSuccess(newAppWidgetId, mInfo1, configId);
+
+        verify(mMockAppWidgetHost).createView(any(), eq(newAppWidgetId), eq(mInfo1));
+        verify(mMockWidgetRepository).updateWidgetId(eq(configId), eq(newAppWidgetId));
+        verify(mMockAdapter).setItems(argThat(list ->
+                list.size() == 3
+                && list.get(0) instanceof WidgetItem.HomeCardItem
+                && list.get(1) instanceof WidgetItem.AppWidgetItem widget
+                && widget.appWidgetId() == newAppWidgetId
+                && widget.widgetView() == mMockHostView
+                && list.get(2) instanceof WidgetItem.AddWidgetButtonItem
+        ));
+    }
+
+    @Test
+    public void testBindCallback_onFailure_cleansUpFailedWidget() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+
+        mController.mBindCallback.onFailure(newAppWidgetId, configId);
+
+        verify(mMockWidgetRepository).removeWidget(eq(configId));
+        verify(mMockAppWidgetHost).deleteAppWidgetId(eq(newAppWidgetId));
+    }
+
+    @Test
+    public void testSetupAndConfigureWidget_withoutInitialSyncFlag_startsConfigManager() {
+        int newAppWidgetId = 456;
+        String configId = "config_new";
+        mInfo1.configure = new ComponentName("com.android.car.carlauncher",
+                ".TestConfigActivity");
+
+        mController.setupAndConfigureWidget(newAppWidgetId, mInfo1, configId,
+                /* isNewWidget= */ true);
+
+        verify(mMockConfigManager).start(eq(configId), eq(newAppWidgetId), eq(mInfo1));
+    }
+
+    @Test
+    public void testConfigCallback_onSuccess_widgetRemovedDuringConfig_deletesAppWidgetId() {
+        int newAppWidgetId = 456;
+        String configId = "config_removed";
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(null);
+
+        mController.mConfigCallback.onSuccess(newAppWidgetId, mInfo1, configId);
+
+        verify(mMockAppWidgetHost).deleteAppWidgetId(eq(newAppWidgetId));
+        verify(mMockWidgetRepository, never()).updateWidgetId(any(), anyInt());
+        verify(mMockAppWidgetHost, never()).createView(any(), anyInt(), any());
+    }
+
+    @Test
+    public void testConfigCallback_onFailure_widgetRemovedDuringConfig_deletesAppWidgetId() {
+        int newAppWidgetId = 456;
+        String configId = "config_removed";
+        when(mMockWidgetRepository.getWidgetConfig(configId)).thenReturn(null);
+
+        mController.mConfigCallback.onFailure(newAppWidgetId, configId);
+
+        verify(mMockAppWidgetHost).deleteAppWidgetId(eq(newAppWidgetId));
     }
 
     @Test
