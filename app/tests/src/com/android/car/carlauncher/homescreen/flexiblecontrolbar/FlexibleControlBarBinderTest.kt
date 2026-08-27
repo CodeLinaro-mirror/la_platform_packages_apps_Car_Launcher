@@ -17,7 +17,6 @@
 package com.android.car.carlauncher.homescreen.flexiblecontrolbar
 
 import android.telecom.Call
-import android.telecom.CallAudioState
 import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ActivityScenario
@@ -36,6 +35,7 @@ import org.junit.runner.RunWith
 import org.mockito.Mock
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.spy
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.MockitoAnnotations
@@ -59,7 +59,7 @@ class FlexibleControlBarBinderTest {
     private val mediaProgressLiveData = MutableLiveData<PlaybackProgress>()
 
     private val dialerUiStateLiveData = MediatorLiveData<DialerUiState>()
-    private val callAudioStateLiveData = MutableLiveData<CallAudioState>()
+    private val isMutedLiveData = MutableLiveData<Boolean>()
     private val primaryCallLiveData = MutableLiveData<Call>()
 
     private lateinit var closeable: AutoCloseable
@@ -72,7 +72,7 @@ class FlexibleControlBarBinderTest {
         `when`(mediaViewModel.progressLiveData).thenReturn(mediaProgressLiveData)
 
         `when`(dialerViewModel.dialerUiStateLiveData).thenReturn(dialerUiStateLiveData)
-        `when`(dialerViewModel.callAudioStateLiveData).thenReturn(callAudioStateLiveData)
+        `when`(dialerViewModel.isMutedLiveData).thenReturn(isMutedLiveData)
         `when`(dialerViewModel.primaryCallLiveData).thenReturn(primaryCallLiveData)
     }
 
@@ -97,14 +97,43 @@ class FlexibleControlBarBinderTest {
                 )
                 binder.bind()
 
-                // Emit active call -> dialer mode should turn on
                 val mockCall = mock(Call::class.java)
+                val mockDetails = mock(Call.Details::class.java)
+                `when`(mockCall.details).thenReturn(mockDetails)
+
+                // Ringing call (incoming, not answered yet) -> dialer mode should remain off
+                `when`(mockDetails.state).thenReturn(Call.STATE_RINGING)
+                primaryCallLiveData.value = mockCall
+                verify(controlBar).setDialerMode(false)
+
+                // Dialing call -> dialer mode should turn on
+                `when`(mockDetails.state).thenReturn(Call.STATE_DIALING)
                 primaryCallLiveData.value = mockCall
                 verify(controlBar).setDialerMode(true)
 
-                // Emit null call -> dialer mode should turn off
+                // Connecting call -> dialer mode should remain on
+                `when`(mockDetails.state).thenReturn(Call.STATE_CONNECTING)
+                primaryCallLiveData.value = mockCall
+                verify(controlBar, times(2)).setDialerMode(true)
+
+                // Active call -> dialer mode should remain on
+                `when`(mockDetails.state).thenReturn(Call.STATE_ACTIVE)
+                primaryCallLiveData.value = mockCall
+                verify(controlBar, times(3)).setDialerMode(true)
+
+                // Held call -> dialer mode should remain on
+                `when`(mockDetails.state).thenReturn(Call.STATE_HOLDING)
+                primaryCallLiveData.value = mockCall
+                verify(controlBar, times(4)).setDialerMode(true)
+
+                // Disconnected call -> dialer mode should turn off
+                `when`(mockDetails.state).thenReturn(Call.STATE_DISCONNECTED)
+                primaryCallLiveData.value = mockCall
+                verify(controlBar, times(2)).setDialerMode(false)
+
+                // Null call -> dialer mode should turn off
                 primaryCallLiveData.value = null
-                verify(controlBar).setDialerMode(false)
+                verify(controlBar, times(3)).setDialerMode(false)
             }
         }
     }
@@ -194,12 +223,7 @@ class FlexibleControlBarBinderTest {
                 )
                 binder.bind()
 
-                val audioState = CallAudioState(
-                    true,
-                    CallAudioState.ROUTE_EARPIECE,
-                    CallAudioState.ROUTE_EARPIECE
-                )
-                callAudioStateLiveData.value = audioState
+                isMutedLiveData.value = true
                 verify(dialerViewSpy).setCallAudioState(true)
             }
         }

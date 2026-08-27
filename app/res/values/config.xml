@@ -103,4 +103,9 @@
     <string-array name="config_vehicle_widget_providers" translatable="false">
         <item>com.android.car.carlauncher/com.android.car.carlauncher.widgets.system.tirepressure.TirePressureWidgetProvider</item>
     </string-array>
+
+    <!-- Default package name for the automotive dialer application (OEM overlayable). -->
+    <string name="config_carDialerPackage" translatable="false">com.android.car.dialer</string>
+    <!-- In-call active call activity class for direct DTMF dialpad launch (OEM overlayable). -->
+    <string name="config_carDialerInCallActivity" translatable="false">com.android.car.dialer.ui.activecall.InCallActivity</string>
 </resources>

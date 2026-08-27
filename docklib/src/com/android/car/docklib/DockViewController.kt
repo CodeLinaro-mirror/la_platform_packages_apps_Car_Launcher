@@ -215,7 +215,11 @@ open class DockViewController(
     override fun appLaunched(componentName: ComponentName) =
             dockViewModel.addDynamicItem(componentName)
 
+    @Suppress("DEPRECATION")
     override fun launchApp(componentName: ComponentName, isMediaApp: Boolean) {
+        // Dismiss open system dialogs before launching the application.
+        userContext.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
+
         val intent = if (isMediaApp) {
             MediaUtils.createLaunchIntent(componentName)
         } else {

@@ -43,6 +43,7 @@ android_library {
         "androidx-constraintlayout_constraintlayout-solver",
         "androidx-constraintlayout_constraintlayout",
         "androidx.lifecycle_lifecycle-extensions",
+        "androidx.core_core-telecom",
         "car-media-common-no-overlayable",
         "car-qc-lib",
         "car-ui-lib-no-overlayable",
@@ -64,6 +65,10 @@ android_library {
     ],
 
     enforce_uses_libs: false,
+
+    kotlincflags: [
+        "-opt-in=androidx.core.telecom.util.ExperimentalAppActions",
+    ],
 
     manifest: "AndroidManifest.xml",
     // TODO(b/319708040): re-enable use_resource_processor
@@ -108,6 +113,10 @@ android_app {
     ],
 
     enforce_uses_libs: false,
+
+    kotlincflags: [
+        "-opt-in=androidx.core.telecom.util.ExperimentalAppActions",
+    ],
 
     optimize: {
         enabled: false,
