@@ -467,7 +467,7 @@ public class CarLauncher extends FragmentActivity {
     private boolean isPassengerDisplay() {
         UserManager um = getSystemService(UserManager.class);
         return getDisplayId() != Display.DEFAULT_DISPLAY
-                || um.isVisibleBackgroundUsersOnDefaultDisplaySupported();
+                || um.isVisibleBackgroundFullUsersOnDefaultDisplaySupported();
     }
 
     /** Returns {@code true} if the declarative launcher configuration is active. */
