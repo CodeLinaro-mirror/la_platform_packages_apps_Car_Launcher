@@ -298,6 +298,51 @@ class TosAppsDataSourceImplTest {
         verify(contentResolverSpy).unregisterContentObserver(observerCapture.value)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun testGetTosState_disabledComponentInRestrictedPackage_isFilteredOut() = scope.runTest {
+        val disabledComponent =
+            ComponentName(EXPECTED_MATCH_TOS_DISABLED_PACKAGE_NAME_1, "DisabledAlias")
+        val disabledResolveInfo = getResolveInfo(disabledComponent).apply {
+            activityInfo.enabled = false
+        }
+        val customPackageManager: PackageManager = mock {
+            on {
+                queryIntentActivities(
+                    any(), any<PackageManager.ResolveInfoFlags>()
+                )
+            } doReturn listOf(
+                getResolveInfo(INSTALLED_COMPONENT_NAME_1),
+                disabledResolveInfo,
+                getResolveInfo(INSTALLED_COMPONENT_NAME_3),
+            )
+        }
+        Settings.Secure.putString(
+            contentResolver,
+            KEY_USER_TOS_ACCEPTED,
+            TOS_NOT_ACCEPTED
+        )
+        Settings.Secure.putString(
+            contentResolver,
+            CarSettings.Secure.KEY_UNACCEPTED_TOS_DISABLED_APPS,
+            "$EXPECTED_MATCH_TOS_DISABLED_PACKAGE_NAME_1$TOS_DISABLED_APPS_SEPARATOR" +
+                EXPECTED_MATCH_TOS_DISABLED_PACKAGE_NAME_2
+        )
+        val tosDataSource = TosDataSourceImpl(contentResolver, customPackageManager, bgDispatcher)
+        val flows = mutableListOf<TosState>()
+
+        launch(StandardTestDispatcher(testScheduler)) {
+            tosDataSource.getTosState().toList(flows)
+        }
+        advanceUntilIdle()
+        coroutineContext.cancelChildren()
+
+        assertThat(flows).hasSize(1)
+        val actualClassNames = flows[0].restrictedApps.map { it.activityInfo.name }
+        assertThat(actualClassNames).containsExactly("ExampleClass1", "ExampleClass3")
+        assertThat(actualClassNames).doesNotContain("DisabledAlias")
+    }
+
     companion object {
         // packageNames listed in Settings.Secure for tos disabled apps
         private const val EXPECTED_MATCH_TOS_DISABLED_PACKAGE_NAME_1 = "com.test.example1"
