@@ -65,11 +65,11 @@
     <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"Završavanje poziva"</string>
     <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"Isključivanje zvuka"</string>
     <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"Telefonska tastatura"</string>
-    <string name="resize_handle_top_description" msgid="878715141608159610">"Promjeni veličinu widgeta s gornje strane"</string>
-    <string name="resize_handle_bottom_description" msgid="1655017142848000808">"Promjeni veličinu widgeta s donje strane"</string>
-    <string name="resize_handle_left_description" msgid="5467548843959068861">"Promijeni veličinu widgeta ulijevo"</string>
-    <string name="resize_handle_right_description" msgid="7063193051094484674">"Promijeni veličinu widgeta udesno"</string>
+    <string name="resize_handle_top_description" msgid="878715141608159610">"Promjena veličine vidžeta s gornje strane"</string>
+    <string name="resize_handle_bottom_description" msgid="1655017142848000808">"Promjena veličine vidžeta s donje strane"</string>
+    <string name="resize_handle_left_description" msgid="5467548843959068861">"Promjena veličine vidžeta s lijeve strane"</string>
+    <string name="resize_handle_right_description" msgid="7063193051094484674">"Promjena veličine vidžeta s desne strane"</string>
     <string name="widget_category_vehicle" msgid="6258861640891711340">"Vozilo"</string>
-    <string name="widget_tire_pressure_unit" msgid="6566405343063238917">"PSI"</string>
-    <string name="widget_tire_pressure_error" msgid="7322595776960918692">"Komunikacija s automobilom nije uspjela"</string>
+    <string name="widget_tire_pressure_unit" msgid="6566405343063238917">"psi"</string>
+    <string name="widget_tire_pressure_error" msgid="7322595776960918692">"Nije moguće komunicirati s automobilom"</string>
 </resources>

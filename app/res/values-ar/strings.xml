@@ -70,6 +70,6 @@
     <string name="resize_handle_left_description" msgid="5467548843959068861">"تغيير حجم التطبيق المصغّر من الحافة اليسرى"</string>
     <string name="resize_handle_right_description" msgid="7063193051094484674">"تغيير حجم التطبيق المصغّر من الحافة اليمنى"</string>
     <string name="widget_category_vehicle" msgid="6258861640891711340">"مركَبة"</string>
-    <string name="widget_tire_pressure_unit" msgid="6566405343063238917">"ر. ق/بوصة²"</string>
+    <string name="widget_tire_pressure_unit" msgid="6566405343063238917">"رطل/بوصة²"</string>
     <string name="widget_tire_pressure_error" msgid="7322595776960918692">"يتعذّر الاتصال بالسيارة"</string>
 </resources>

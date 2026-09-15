@@ -65,18 +65,11 @@
     <string name="control_bar_dialer_hang_up_description" msgid="2862076586341802125">"Zakończ połączenie"</string>
     <string name="control_bar_dialer_mute_description" msgid="4812690125599987437">"Wycisz"</string>
     <string name="control_bar_dialer_dialpad_description" msgid="6554188486999918028">"Klawiatura"</string>
-    <!-- no translation found for resize_handle_top_description (878715141608159610) -->
-    <skip />
-    <!-- no translation found for resize_handle_bottom_description (1655017142848000808) -->
-    <skip />
-    <!-- no translation found for resize_handle_left_description (5467548843959068861) -->
-    <skip />
-    <!-- no translation found for resize_handle_right_description (7063193051094484674) -->
-    <skip />
-    <!-- no translation found for widget_category_vehicle (6258861640891711340) -->
-    <skip />
-    <!-- no translation found for widget_tire_pressure_unit (6566405343063238917) -->
-    <skip />
-    <!-- no translation found for widget_tire_pressure_error (7322595776960918692) -->
-    <skip />
+    <string name="resize_handle_top_description" msgid="878715141608159610">"Zmień rozmiar widżetu od góry"</string>
+    <string name="resize_handle_bottom_description" msgid="1655017142848000808">"Zmień rozmiar widżetu od dołu"</string>
+    <string name="resize_handle_left_description" msgid="5467548843959068861">"Zmień rozmiar widżetu od lewej"</string>
+    <string name="resize_handle_right_description" msgid="7063193051094484674">"Zmień rozmiar widżetu od prawej"</string>
+    <string name="widget_category_vehicle" msgid="6258861640891711340">"Pojazd"</string>
+    <string name="widget_tire_pressure_unit" msgid="6566405343063238917">"PSI"</string>
+    <string name="widget_tire_pressure_error" msgid="7322595776960918692">"Nie można połączyć się z samochodem"</string>
 </resources>
