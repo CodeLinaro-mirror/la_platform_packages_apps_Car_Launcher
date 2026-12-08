@@ -303,6 +303,7 @@ class AppGridFragment : Fragment(), PageSnapListener, AppItemDragListener, Dimen
                     requireContext().unbindService(serviceConnection)
                 },
                 requireContext().packageManager,
+                requireContext().packageName,
                 IO
             )
         val uxRestrictionDataSource: UXRestrictionDataSource = UXRestrictionDataSourceImpl(
