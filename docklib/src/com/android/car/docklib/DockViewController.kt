@@ -42,6 +42,7 @@ import com.android.car.docklib.events.DockPackageChangeReceiver
 import com.android.car.docklib.media.MediaUtils
 import com.android.car.docklib.task.DockTaskStackChangeListener
 import com.android.car.docklib.view.DockAdapter
+import com.android.car.docklib.view.DockDragListener
 import com.android.car.docklib.view.DockView
 import com.android.launcher3.icons.IconFactory
 import com.android.systemui.shared.system.TaskStackChangeListeners
@@ -264,5 +265,9 @@ open class DockViewController(
             )
             return listOf()
         }
+    }
+
+    override fun setDragSessionToken(token: String?) {
+        DockDragListener.activeSessionToken = token
     }
 }
